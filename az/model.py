@@ -43,6 +43,24 @@ def logits(ws: list[W], x: th.Tensor) -> th.Tensor:
     return th.einsum("bnj,bij->bni", h, Wo)
 
 
+def trace(w: W, x: th.Tensor, jacobian: bool = False):
+    """One model on x (N, 10): logits (N, 10), pre-activations (N, 10, 16), and d logits / dx (N, 10, 10) if asked."""
+    Wi, Wh, Wo = (th.tensor(a, dtype=x.dtype, device=x.device) for a in w)
+    h = th.zeros(len(x), D_HID, dtype=x.dtype, device=x.device)
+    J = th.zeros(len(x), D_HID, N_IN, dtype=x.dtype, device=x.device) if jacobian else None
+    pre = []
+    for t in range(N_IN):
+        z = h @ Wh.T + x[:, t, None] * Wi
+        pre.append(z)
+        on = (z > 0).to(x.dtype)
+        if jacobian:
+            J = th.einsum("ij,njk->nik", Wh, J)
+            J[:, :, t] += Wi
+            J = J * on[:, :, None]
+        h = z * on
+    return h @ Wo.T, th.stack(pre, 1), (th.einsum("oi,nik->nok", Wo, J) if jacobian else None)
+
+
 def correct(ws: list[W], x: th.Tensor) -> th.Tensor:
     """(B, N) bool: model predicts the position of the second-largest input."""
     return logits(ws, x).argmax(-1) == x.argsort(-1)[..., -2]

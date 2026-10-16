@@ -4,7 +4,8 @@ Canonical numbers; other docs point here. Protocol and invariants: `CLAUDE.md`.
 `mse/samp` < 1 means the estimator beats sampling at equal ops. ARC's bar is < 1 across budgets.
 
 ## Scoreboard: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
-Reproduce: `python -m az.bench NAME --budgets ...`
+Reproduce: `python -m az.bench NAME --budgets ...`; full rows per budget in `results/bench/NAME_sigma0.002.json` ([sampling](results/bench/sampling_sigma0.002.json), [adf](results/bench/adf_sigma0.002.json)).
+Each estimator's idea and status: `research/angles/`.
 
 | Estimator | Mechanistic | Ops | RMSE | Bias | Sampling RMSE, same ops | mse/samp |
 |---|---|---|---|---|---|---|

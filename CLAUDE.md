@@ -5,22 +5,30 @@ ARC's bar: a mechanistic (deductive, sample-free) estimate of its accuracy whose
 `az/model.py` weights → `az/estimators/NAME.py` `estimate(w, budget)` → `python -m az.bench NAME` → MSE vs sampling.
 
 ## Read by task
-- **Where things live:** `architecture.md`
-- **Scoreboard and every number:** `benchmarks.md`, canonical
-- **What is known about the model, and which estimator ideas failed and why:** `research.md`
-- **Sources:** `Grounding.txt`; downloaded copies in `_ext/`
+- **Starting any research task:** `research/README.md`, the map. Each linked file opens with a summary; stop there unless you need the evidence.
+- **What is known about the model:** `research/findings/`. **Estimator ideas, live and dead:** `research/angles/`.
+- **Scoreboard and estimator numbers:** `benchmarks.md`, canonical.
+- **Where code and data live:** `architecture.md`
+- **Terms (p, q, M, S, suite, ops, mse/samp, core, route):** `research/notation.md`
 
 ## Invariants
 - An estimator is mechanistic: deterministic and deductive from the weights. No random or pseudorandom sampling inside one (`sampling.py` is the baseline only). Running the model on chosen inputs is allowed only to deduce exact facts about the region around them.
 - No per-model advice: one code path for every suite model. An estimator never reads truth files, base accuracies, or anything fitted to a particular model.
 - Ops are multiply-adds, counted by the estimator itself; transcendental and CDF costs live in `az/ops.py`. Sampling costs `SAMPLE_OPS` = 2880 per input, Hilton's convention.
-- Suite: 6 base models × 32 draws of N(0, 0.002²) added to every weight; truth is 2^24 float64 samples per model, cached in `data/`.
-- W_hh is fragile: σ = 0.01 noise drops accuracy from 95% to 63%. An estimator for the noisy suite must use W_hh exactly.
+- Suite: 6 base models × 32 draws of N(0, 0.002²) on every weight; truth is 2^24 float64 samples per model.
+- W_hh is fragile (`research/findings/noise.md`). An estimator for the noisy suite must use W_hh exactly.
+
+## Research records
+- One fact, one home. Measured facts live in `research/findings/<topic>.md`, each linked to its raw output; estimator numbers live in `benchmarks.md`; everything else links to those.
+- Every number comes from a committed experiment. `experiments/NAME.py` opens with its question and a `Finding:` line; run it as `python -m experiments.NAME > results/experiments/NAME.txt` and commit both.
+- Research files open with `# Title`, a blank line, then a `>` summary of ≤ 5 lines whose first line (≤ 140 characters) is the index entry. Angles carry `**Status:** active|proposed|parked|dead`.
+- Caps: 150 lines per doc, 80 for `research/README.md`. Past a cap, split by topic and link; never append a log. Docs state current state, not history.
+- Data: `data/models.npz` and everything in `results/` are committed. Regenerable caches go in `data/cache/` (gitignored), with the command that rebuilds them stated where they are read.
 
 ## Gates
 ```bash
+python -m az.check --fix                        # every change: doc lint and index rebuild, then estimator math vs brute force, about 10 s
 python -m az.bench sampling --budgets 1e5,1e6   # harness: mse/samp ≈ 1
-python -m az.check                              # estimator math against brute force, about 10 s
 ```
 
 ## Traps
@@ -28,4 +36,4 @@ python -m az.check                              # estimator math against brute f
 
 ## Environment
 - Windows 11, Git Bash. Python 3.14, torch 2.11 with CUDA (RTX 5080), numpy, scipy.
-- Run from the repo root without `-I` (`az` is a local package). Use `-I` only for scripts that read `_ext/`, which holds untrusted downloads.
+- Run from the repo root without `-I` (`az` and `experiments` are local packages). Use `-I` only for scripts that read `_ext/`, which holds untrusted downloads (gitignored; sources in `research/prior-work.md`).

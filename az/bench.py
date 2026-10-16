@@ -3,7 +3,8 @@
 python -m az.bench ESTIMATOR [--sigma S] [--draws D] [--budgets 1e4,1e5,...]
 
 Suite: each base model in NAMES, plus `draws` noisy copies per model when sigma > 0.
-Truth: 2^24-sample accuracy per suite model, cached in data/.
+Truth: 2^24-sample accuracy per suite model, cached in data/cache/ (regenerable, gitignored).
+Output: results/bench/NAME_sigmaS.json (committed).
 Sampling with k = ops // SAMPLE_OPS samples has MSE p(1-p)/k exactly, so the baseline is analytic.
 An estimator module az/estimators/NAME.py defines estimate(w, budget) -> (estimate, ops).
 """
@@ -30,7 +31,7 @@ def suite(sigma: float, draws: int) -> tuple[list[str], list]:
 
 
 def truth(sigma: float, draws: int) -> np.ndarray:
-    path = DATA / f"truth_sigma{sigma}_draws{draws}_n{TRUTH_N}.npy"
+    path = DATA / "cache" / f"truth_sigma{sigma}_draws{draws}_n{TRUTH_N}.npy"
     if path.exists():
         return np.load(path)
     _, ws = suite(sigma, draws)
@@ -71,7 +72,7 @@ def main() -> None:
     for w in r["rows"]:
         print(f"{w['budget']:8.0e} {w['ops']:9.2e} {w['rmse']:8.5f} {w['bias']:+8.5f} "
               f"{w['rmse_sampling']:9.5f} {w['mse_ratio']:8.3f} {w['secs']:6.1f}")
-    out = DATA.parent / "results" / f"{a.estimator}_sigma{a.sigma}.json"
+    out = DATA.parent / "results" / "bench" / f"{a.estimator}_sigma{a.sigma}.json"
     out.write_text(json.dumps(r, indent=1))
 
 

@@ -1,8 +1,10 @@
-"""Gate: estimator math against brute force. python -m az.check"""
+"""Gate: doc structure, then estimator math against brute force. python -m az.check [--fix]"""
+import sys
+
 import numpy as np
 from scipy.stats import multivariate_normal
 
-from az import gauss
+from az import docs, gauss
 
 
 def close(name, got, want, tol):
@@ -12,8 +14,12 @@ def close(name, got, want, tol):
 
 
 def main():
+    errs = docs.lint(fix="--fix" in sys.argv)
+    for e in errs:
+        print("FAIL", e)
+    print(f"{'ok ' if not errs else 'FAIL'} docs: {len(errs)} problems")
     rng = np.random.default_rng(0)
-    ok = True
+    ok = not errs
     h, k = rng.normal(size=200) * 1.5, rng.normal(size=200) * 1.5
     r = np.concatenate([rng.uniform(-0.999, 0.999, 190), [0.95, -0.95, 0.99, -0.99, 0.9999, -0.9999, 0.5, 0, 0.93, -0.93]])
     want = [multivariate_normal(cov=[[1, ri], [ri, 1]]).cdf([-hi, -ki]) for hi, ki, ri in zip(h, k, r)]

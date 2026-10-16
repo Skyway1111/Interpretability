@@ -42,9 +42,9 @@ def _cut(m0, mu, S, coef, ops):
     return gauss.truncate(m0, mu, S, coef)
 
 
-def estimate(w, budget=None):
+def propagate(w, ops):
+    """Final keys after 10 steps: (mass, mean, cov over [h, M, S], p, q)."""
     Wi, Wh, Wo = w
-    ops = [0.0]
     # t = 0: v = [ReLU(Wi x0), x0, unused], exact moments of a rank-one ReLU.
     same = np.sign(Wi)[:, None] == np.sign(Wi)[None, :]
     mu = np.zeros((1, NV))
@@ -89,6 +89,13 @@ def estimate(w, budget=None):
         m0, mu, S = gauss.merge(m0[live], mu[live], S[live], inv, len(uk))
         p, q = uk // 11, uk % 11 - 1
         ops[0] += live.sum() * NV * NV * 2
+    return m0, mu, S, p, q
+
+
+def estimate(w, budget=None):
+    Wo = w.Wo
+    ops = [0.0]
+    m0, mu, S, p, q = propagate(w, ops)
     # P(argmax Wo h = q) per key by sequential truncation, most constraining margin first.
     total = 0.0
     for k in range(len(m0)):

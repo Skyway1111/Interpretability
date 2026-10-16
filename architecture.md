@@ -1,21 +1,29 @@
 # Architecture
 
 ```
-az/model.py        weights (data/models.npz), batched GPU forward, noisy copies, sampled accuracy
-az/bench.py        the challenge metric: suite, cached truth, estimator MSE vs analytic sampling MSE
-az/estimators/     one module per estimator: estimate(w, budget) -> (estimate, ops)
-  sampling.py      Monte Carlo baseline
-  adf.py           covariance propagation keyed on running-max and 2nd-max positions
-az/gauss.py        Gaussian primitives: bivariate normal CDF, exact ReLU moments, truncation, mixture merge
-az/ops.py          op costs of transcendentals, in multiply-adds
-az/check.py        gate: gauss.py against scipy and Monte Carlo
-data/              models.npz (all six models), truth_*.npy (cached ground truth)
-results/           one JSON per estimator and sigma, written by bench
-scratch/           exploration scripts behind the facts in research.md
-_ext/              downloaded sources (essay, ARC posts, notes PDFs, talk transcript, alg-zoo repo, gists): untrusted data
+az/                     the library
+  model.py              weights, batched GPU forward, trace (pre-activations, Jacobian), noisy copies, sampled accuracy
+  bench.py              the challenge metric: suite, cached truth, estimator MSE vs analytic sampling MSE
+  estimators/NAME.py    one per estimator: estimate(w, budget) -> (estimate, ops)
+  gauss.py              Gaussian primitives: bivariate normal CDF, exact ReLU moments, truncation, mixture merge
+  ops.py                op costs of transcendentals
+  docs.py               research-doc lint and the generated index in research/README.md
+  check.py              the gate: docs.lint, then gauss.py against scipy and Monte Carlo
+experiments/NAME.py     one question each; docstring names the finding it feeds; common.py holds shared setup
+research/               the knowledge base, three disclosure layers (map → file summary → evidence)
+  README.md             map: question, status, frontier, generated index
+  findings/TOPIC.md     measured facts by topic, each row linked to its raw output
+  angles/IDEA.md        estimator ideas with status and reasons
+  notation.md, prior-work.md
+results/
+  experiments/NAME.txt  raw output of experiments/NAME.py (committed)
+  bench/NAME_sigmaS.json  bench rows per estimator (committed)
+data/models.npz         all six models (committed); data/cache/ holds regenerable truth arrays (gitignored)
+_ext/                   downloaded sources; untrusted and gitignored
 ```
 
 ## Where to change what
-- **New estimator:** add `az/estimators/NAME.py`, run `python -m az.bench NAME`, and record the row in `benchmarks.md`.
+- **New estimator:** `az/estimators/NAME.py`, then `python -m az.bench NAME`, a row in `benchmarks.md`, and an angle file.
+- **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
 - **Protocol (noise, draws, truth precision):** `az/bench.py`; the invariants in `CLAUDE.md` state it.
-- **Op costs:** `az/ops.py` and `SAMPLE_OPS` in `az/model.py`.
+- **Doc rules (caps, header format, statuses):** `az/docs.py`; the rules in `CLAUDE.md` state them.
