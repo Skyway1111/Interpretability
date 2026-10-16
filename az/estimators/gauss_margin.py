@@ -32,19 +32,25 @@ LADDER = [(5, 6), (7, 8), (9, 10), (12, 12)]  # (T bins, gap bins per axis), by 
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
 
+def t_edges(n_t: int) -> np.ndarray:
+    """Edges of the T bins: the low-tail quantiles in TAIL, then equal mass."""
+    t = np.arange(-3.0, 3.5, 0.01)
+    f_t = 360 * norm.pdf(t) * norm.cdf(t) ** 7 * (1 - norm.cdf(t)) ** 2  # density of the 3rd largest of 10
+    cdf_t = np.cumsum(f_t) * 0.01
+    cdf_t /= cdf_t[-1]
+    qs = np.concatenate([TAIL, TAIL[-1] + (1 - TAIL[-1]) * np.arange(1, n_t - len(TAIL) + 2) / (n_t - len(TAIL) + 1)])
+    e = np.interp(qs, cdf_t, t)
+    e[0], e[-1] = -np.inf, np.inf
+    return e
+
+
 @cache
 def quadrature(n_t: int, n_g: int):
     """Cells of the (T, g1, g2) grid: masses (exact up to the lattice) and mass-weighted node values."""
     t = np.arange(-3.0, 3.5, 0.01)
     g = np.arange(0.0025, 3.0, 0.005)
-    f_t = 360 * norm.pdf(t) * norm.cdf(t) ** 7 * (1 - norm.cdf(t)) ** 2  # density of the 3rd largest of 10
-    cdf_t = np.cumsum(f_t) * 0.01
-    cdf_t /= cdf_t[-1]
-    qs = np.concatenate([TAIL, TAIL[-1] + (1 - TAIL[-1]) * np.arange(1, n_t - len(TAIL) + 2) / (n_t - len(TAIL) + 1)])
-    t_edges = np.interp(qs, cdf_t, t)
-    t_edges[0], t_edges[-1] = -np.inf, np.inf
     ge = np.array(GAP_EDGES[n_g])
-    bt = np.clip(np.searchsorted(t_edges, t, side="right") - 1, 0, n_t - 1)
+    bt = np.clip(np.searchsorted(t_edges(n_t), t, side="right") - 1, 0, n_t - 1)
     bg = np.clip(np.searchsorted(ge, g, side="right") - 1, 0, n_g - 1)
     mass = np.zeros((n_t, n_g, n_g))
     mt = np.zeros_like(mass)
@@ -82,11 +88,8 @@ def design_inputs(n_t: int, n_g: int) -> th.Tensor:
     return th.tensor(inputs_for(quadrature(n_t, n_g)[1]).reshape(-1, N_IN), dtype=th.float64, device=DEV)
 
 
-def estimate(w, budget):
-    level = LADDER[0]
-    for n_t, n_g in LADDER:
-        if n_t * n_g * n_g * len(FAMS) * len(DESIGN) * SAMPLE_OPS <= budget:
-            level = (n_t, n_g)
+def moments(w, level):
+    """Design mean and sd of the margin, (cells, families), at a LADDER level."""
     mass, nodes = quadrature(*level)
     X = design_inputs(*level)
     qt = th.tensor(Q, device=DEV).repeat(len(nodes)).repeat_interleave(len(DESIGN))
@@ -98,8 +101,16 @@ def estimate(w, budget):
             other[th.arange(len(L), device=DEV), qt[c : c + 2**18]] = -1e9
             m.append(L[th.arange(len(L), device=DEV), qt[c : c + 2**18]] - other.max(1).values)
     m = th.cat(m).reshape(len(nodes), len(FAMS), len(DESIGN))
-    mu, sd = m.mean(2), m.std(2).clamp(min=1e-9)
-    p_wrong = th.tensor(norm.cdf(-(mu / sd).cpu().numpy()))  # (cells, families)
-    acc = 1 - float((th.tensor(mass)[:, None] * p_wrong).sum() / len(FAMS))
-    ops = len(X) * SAMPLE_OPS + len(nodes) * len(FAMS) * FN
-    return acc, ops
+    return m.mean(2), m.std(2).clamp(min=1e-9)
+
+
+def estimate(w, budget):
+    level = LADDER[0]
+    for n_t, n_g in LADDER:
+        if n_t * n_g * n_g * len(FAMS) * len(DESIGN) * SAMPLE_OPS <= budget:
+            level = (n_t, n_g)
+    mass, _ = quadrature(*level)
+    mu, sd = moments(w, level)
+    p_wrong = norm.cdf(-(mu / sd).cpu().numpy())  # (cells, families)
+    acc = 1 - float((mass[:, None] * p_wrong).sum() / len(FAMS))
+    return acc, len(mass) * len(FAMS) * (len(DESIGN) * SAMPLE_OPS + FN)
