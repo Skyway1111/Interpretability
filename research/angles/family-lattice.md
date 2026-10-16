@@ -1,9 +1,9 @@
 # Family-stratified lattice
 
-> Enumerate the 720 families, stratify the top three by their exact laws, lattice the rest: under sampling's MSE at every budget, 2.7e5–3e10.
-> `az/estimators/lattice.py`, one forward pass per node. The exact structure of input space does the work; the lattice is deterministic cubature over the remaining coordinates, counted as mechanistic by ruling (2026-10-16). Designed on a held-out suite.
+> Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE; the baseline, not an estimate.
+> `az/estimators/lattice.py`, one forward pass per node. Not a mechanistic estimate: it reads nothing from the weights except by running them, and the same point set serves any model of the task. It is the baseline a mechanistic estimate must now beat. Designed on a held-out suite.
 
-**Status:** active
+**Status:** parked
 
 ## Idea
 Input space factors exactly ([margin-gaussian](margin-gaussian.md)): the family (p, q, r), uniform over 720; T, the 3rd largest value; M given T; S given (T, M); and the seven lower inputs, i.i.d. N(0, 1) truncated above at T. The estimator enumerates the families and splits (T, M | T) into k_T × k_M strata of equal mass. One node per stratum takes its position in the stratum, S, and the lower inputs from Roberts' Kronecker sequence over the (family, stratum) index, through the exact inverse CDFs, and the model's correctness at the node is averaged. Below one node per family it uses the 90 families (p, q, L[p][q]) of an idempotent Latin square, which balance every pair of positions. No random numbers are drawn anywhere.

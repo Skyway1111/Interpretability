@@ -15,6 +15,7 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 ## Invariants
 - An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.
 - An estimator is deterministic and deductive from the weights. No sampling inside one (`sampling.py` is the baseline only); running the model on chosen inputs is allowed to deduce exact facts about the region around them. Structure found on a base model (roles, routes, families) may be reused; an estimator never reads truth files or accuracies.
+- Averaging the model's output over a point set is sampling whatever generated the points. An estimator's error must come from a presumption about the model's structure, not from the equidistribution of its inputs: if it would score the same on a model with different weights and the same accuracy profile, it is a baseline (`lattice.py`, `sline.py`), not an estimate.
 - Ops are multiply-adds, counted by the estimator itself; transcendental and CDF costs live in `az/ops.py`. Sampling costs `SAMPLE_OPS` = 2880 per input, Hilton's convention.
 - Suite: 6 base models × 32 draws of N(0, 0.002²) on every weight; truth is 2^24 float64 samples per model.
 - W_hh is fragile (`research/findings/noise.md`). An estimator for the noisy suite must use W_hh exactly.
