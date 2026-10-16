@@ -7,6 +7,7 @@ az/                     the library
   bench.py              the accuracy control: suite, cached truth, estimator MSE vs analytic sampling MSE
   estimators/NAME.py    one per estimator: tail(w, budget) -> (estimates per level, ops); estimate(w, budget) for accuracy
   gauss.py              Gaussian primitives: bivariate normal CDF, exact ReLU moments, truncation, mixture merge
+  osp.py                order-statistic gap proposals: laws on input directions with exact angular density, EM fit
   ops.py                op costs of transcendentals
   zoo.py                fetches the zoo seeds' training checkpoints into data/checkpoints.npz; checkpoint(seed, n)
   docs.py               research-doc lint and the generated index in research/README.md

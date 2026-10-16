@@ -1,16 +1,16 @@
 """Importance sampling over the failure modes: a mixture of order-statistic gap proposals (az/osp.py) per level.
 
-The tail sits in nameable modes that differ by base (research/findings/errors.md): near-tie wedges at the T end and the
-M end, inputs with at most one positive value whose last input is the 2nd largest, one dominant input, and the top two tied.
-Each is a region of the top three's positions, the 2nd largest's value and the gaps around it, which is what an
-order-statistic gap proposal describes with an exact angular density. The library holds, per base and level, a K-component
-mixture fitted by EM to the events of fresh noisy copies of that base (noise seeds 9000 + base index, outside both suites):
-structure found on the base, never on a suite copy. A copy is matched to its base by its weights; the estimate is
-importance sampling from BETA of the nominal law plus the base's components at every level, with weights by the balance
-heuristic, so each sample serves every level.
+The tail sits at ties, in modes that differ by base (research/findings/tail.md): near-tie wedges at the T end and the M end,
+inputs with at most one positive value whose last input is the 2nd largest, one dominant input, the top two tied. Each is a
+region of the top three's positions, the 2nd largest's value and the gaps around it, which a gap proposal describes with
+an exact angular density. Per base and level the library holds K[level] components fitted by EM to the events of fresh
+noisy copies of that base (noise seeds 9000 + base index, outside both suites): structure found on the base, never on a
+suite copy. A copy is matched to its base by its weights. The estimate is importance sampling from BETA of the nominal law
+plus the base's components, weighted by the balance heuristic, so each point serves every level. Each part of the mixture
+gets a fixed count of points from a randomly shifted Kronecker lattice, seeded by the copy's weights.
 Events: data/cache/modes_events.pt, built by events() when missing (about a minute on an RTX 5080); library() fits them.
-Ops per sample: the forward pass and |x| (TAIL_OPS), drawing the point, the shared gap statistics, and per component a
-quadratic form over the gaps (ten lower positions), two logs or roots, the K9 lookup and an exp.
+Ops per point: the forward pass and |x| (TAIL_OPS), 13 inverse normal CDFs, the shared gap statistics, and per component
+a quadratic form over the gaps, two logs or roots, the K9 lookup and an exp (research/angles/mode-mixture.md).
 """
 import zlib
 from functools import cache
@@ -29,7 +29,7 @@ K = {2.0: 8, 4.0: 4, 6.0: 4, 8.0: 4}  # components per level
 FRESH, CAP, DRAWS = 16, 3000, 2**26  # fresh copies per base, events kept per copy and level, inputs per copy
 SHARE = {2.0: 0.6, 4.0: 0.2, 6.0: 0.1, 8.0: 0.1}  # of the non-nominal samples, per level's components
 BETA = 0.2
-DRAW_OPS, GAP_OPS, COMP_OPS = 20 + 13 * FN, 60, 25 + 3 * FN  # a point: 13 inverse normal CDFs and the gaps
+DRAW_OPS, GAP_OPS, COMP_OPS = 20 + 13 * FN, 60 + 2 * FN, 25 + 3 * FN  # see the docstring; GAP_OPS holds the final log and exp
 DEV = osp.DEV
 CHUNK = 2**20
 

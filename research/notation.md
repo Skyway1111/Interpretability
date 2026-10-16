@@ -19,5 +19,7 @@
 | ops | multiply-adds; one forward pass = 2880 (`SAMPLE_OPS`) |
 | mse/samp | estimator MSE over sampling's MSE at the same ops; below 1 beats sampling (accuracy control) |
 | level c | the rare event max_{j≠q} l_j − l_q ≥ c·\|x\|, confidently wrong; scale-free; c = 0 is the error rate; levels 0, 2, 4, 6, 8 ([az/rare.py](../az/rare.py)) |
+| mode | a region of the confident-error tail named by its mechanism: a tie wedge, the all-negative inputs, a dominant input ([tail.md](findings/tail.md)) |
+| gap proposal | a law on directions: orders (p, q, r), the 2nd largest S, and half-normal gaps to M, to T and below T, with exact angular density ([az/osp.py](../az/osp.py)) |
 | ops to 10% | ops an estimator needs for 10% relative RMSE on a level; its advantage is sampling's ops to 10% over its own |
 | mechanistic | deduced from the weights and the circuit, not read off samples; an estimator's mechanism is the structure it reads, named in its benchmarks.md row |

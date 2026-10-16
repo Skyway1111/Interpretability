@@ -42,4 +42,5 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 - The rest of the error variance comes from the low ranks and from activation patterns: [linearity.md](linearity.md).
 - This is why low-dimensional surrogates carry a bias: [low-dim-surrogates](../angles/low-dim-surrogates.md).
 - Along S the error set is the two end wedges, so its integral is exact and cheap: [family-lattice](../angles/family-lattice.md).
+- The confident-error tail by mode and level, and the ties that fix its margins: [tail.md](tail.md).
 - For the zoo seeds a lower input's gates are thresholds on that input alone, so the route over the lower inputs is a chain of interval choices; the example's satellite gates read the accumulated state instead. What this bounds for an estimator: [requirements.md](../requirements.md).

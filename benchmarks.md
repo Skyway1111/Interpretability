@@ -11,8 +11,9 @@ Truth is float32 counts on 2^31 inputs per copy; the rarest copy at c = 8 has 3,
 | truth, median probability | — | 1.3e-1 | 4.8e-3 | 3.5e-4 | 5.8e-5 | 8.8e-6 |
 | sampling, analytic: ops to 10% | no | 2.3e6 | 7.3e7 | 1.0e9 | 8.4e9 | 4.8e10 |
 | sampling, measured: ops to 10%; advantage | no | 2.2e6; 1.02 | 7.6e7; 0.97 | 1.2e9; 0.82 | 8.9e9; 0.95 | 4.2e10; 1.14 |
+| **modes**, ops to 10%; advantage | yes: the failure modes per base, as order-statistic gap proposals fitted on fresh noisy copies | 5.6e6; 0.41 | 4.3e7; **1.72** | 1.8e8; **5.77** | 2.8e8; **30.5** | 2.6e8; **183** |
 
-Sampling's measured advantage is 1 up to noise at every level, which confirms the harness. No other estimator is scored yet.
+Sampling's measured advantage is 1 up to noise at every level, which confirms the harness. modes (`az/estimators/modes.py`) is importance sampling from a mixture over each base's failure modes, with exact angular densities ([mode-mixture](research/angles/mode-mixture.md)). Its advantage rises from 1.72 at c = 2 to 183 at c = 8, so it meets the yardstick's bar. Its design was settled on the held-out suite, where it scores 2.03, 7.64, 31.4 and 99.5 at c = 2, 4, 6, 8 ([held-out rows](results/bench/modes_rare_heldout.json), [bench rows](results/bench/modes_rare_bench.json)). Past the 10% crossing its relative RMSE falls more slowly than ops^−½ at c = 8: the events its components miss reach it only through the nominal share, so from 1e10 ops the advantage extrapolates to about 60 at c = 8.
 
 ## Accuracy control: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
 `mse/samp` < 1 means the estimator beats sampling at equal ops.
