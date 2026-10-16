@@ -1,3 +1,4 @@
 _ext/
 __pycache__/
 data/cache/
+explorer/_*.png

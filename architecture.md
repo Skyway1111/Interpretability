@@ -19,12 +19,14 @@ research/               the knowledge base, three disclosure layers (map → fil
 results/
   experiments/NAME.txt  raw output of experiments/NAME.py (committed)
   bench/NAME_sigmaS.json  bench rows per estimator (committed)
+explorer/               the explorer: open index.html (three.js from a CDN, no build); build.py writes data.js from the weights and results/
 data/models.npz         all six models; data/checkpoints.npz: 5 seeds x 12 checkpoints (both committed)
 data/cache/             regenerable truth arrays (gitignored)
 _ext/                   downloaded sources; untrusted and gitignored
 ```
 
 ## Where to change what
+- **The explorer's facts or descriptions:** `explorer/build.py`, then `python -m explorer.build`; the page reads only `data.js`.
 - **New estimator:** `az/estimators/NAME.py`, then `python -m az.bench NAME`, a row in `benchmarks.md`, and an angle file.
 - **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
 - **Protocol (noise, draws, truth precision):** `az/bench.py`; the invariants in `CLAUDE.md` state it.
