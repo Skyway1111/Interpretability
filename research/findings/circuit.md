@@ -4,6 +4,7 @@
 > In canonical form the core takes ≤ 0.23 from the satellites, but satellites run at O(10–30). Cutting that feedback drops accuracy to 51%, and cutting their readout drops it to chance.
 > Every zoo seed computes the same core quantities, but mostly spread across neurons: only the example stores them in clean single neurons.
 > On two-impulse inputs the readout is a 2-D phase code (positions at −45° steps in W_oh's top singular plane, the state on its position's angle), but on Gaussian inputs the decision is full-rank: the top two directions agree with the model only 37% of the time.
+> Near a tie the decision is a cascade: gates as fixed thresholds on their own input get 89% of the seeds' decisions, and each round of gates retuning later gates adds the rest over three to five rounds; the example's satellites read the state, so no fixed-threshold account exists for it.
 
 ## Evidence
 Canonical form: neurons with |W_hi| > 0.5 rescaled to W_hi = ±1 ([notation.md](../notation.md)). Raw matrices: [canonical_form](../../results/experiments/canonical_form.txt).
@@ -58,6 +59,21 @@ On two-impulse inputs, then, position is a phase read by matched filters. On Gau
 
 So the plane vector is a small residual of large cancellations, and the decision uses all ten readout directions: the satellites, read at 1–7 but running at O(10–30), carry as much of every logit as the comparators do. Positions 8 and 9 fall off the wheel even on two-impulse inputs and lean on the increment neuron's vote.
 
+## The cascade near a tie
+Treat each (step, neuron) gate as a station. Round 0 freezes every gate at a reference route (lower inputs at equally spaced quantiles of their law), so the model is linear; round 1 computes each gate from the reference state and the actual input, a fixed threshold on that step's input; round k computes the gates from round k − 1's states, so stations shift later stations' thresholds; the rounds converge to the model. 256 configurations (family, T, M) at the tie S = T, 4,096 draws of the lower inputs each. Raw output: [station_rounds](../../results/experiments/station_rounds.txt).
+
+| Share of draws whose correctness the round gets right; its P(wrong) bias | s0/0 | example/0 | s4/0 |
+|---|---|---|---|
+| Round 0, the reference route | 0.83; +0.08 | 0.84; −0.01 | 0.80; +0.10 |
+| Round 1, fixed thresholds on each step's input | 0.89; +0.04 | 0.80; +0.00 | 0.86; +0.08 |
+| Round 2 | 0.96; +0.01 | 0.88; +0.02 | 0.92; +0.04 |
+| Round 3 | 0.99; +0.001 | 0.94; +0.02 | 0.97; +0.02 |
+| Round 4; round 6 | 0.999; 1.000 | 0.97; 0.99 | 0.99; 0.9998 |
+| Draws on the reference route in every gate | 0.10 | 0.05 | 0.14 |
+
+So for the seeds a fixed set of stations, each a threshold on one input with a broadcast fixed by the reference route, accounts for 89% of near-tie decisions, and the rest is stations retuning stations, three rounds for 99% and five for 99.9%. Round 1 overestimates the error by 4–8 points: the later gates compensate for earlier deviations, so the cascade is self-correcting. The example's satellites take almost no direct input (|W_hi| 0.05–0.3) and read the core's state instead, so round 1 is worse than round 0 for it and the cascade runs past six rounds. Round 1 alone is a box partition of the lower inputs and could be integrated in closed form; every later round needs the actual states, so the account is as long as the computation ([requirements.md](../requirements.md)).
+
 ## Open
 - What each satellite computes is answered at the level of tuning: each is a place cell for the age of the max and of the 2nd max ([votes.md](votes.md)). Not yet: why the readout rows take the shapes they do.
 - Which gate sequence after the 2nd-max event makes the two-impulse rotation 45° per step.
+- Which stations carry the cascade: the (step, neuron) gates whose flips at round 1 most often change later rounds' gates, per model.
