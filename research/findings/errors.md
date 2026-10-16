@@ -35,6 +35,8 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 | Same, with the lower inputs read before the first of M, S, T exact instead (six models): bias; share of draws whose sign it gets right | −0.008 to +0.025; 0.88–0.93 | same |
 | Pairwise interaction of the lower inputs in m_T: share of its variance between slots 1, at most 2, at most 3 steps apart | 0.41–0.50, 0.63–0.70, 0.78–0.81 | same |
 | Pairs whose 1-D effects both lower m_T: share with a positive pairwise term; its mean against the two effects' sum; R² of the term on the two effects | 0.57; +0.11 to +0.16 against −1.3 to −1.5; 0.002–0.019 | same |
+| Confidently wrong at level c ([notation](../notation.md)), one copy per base: probability at c = 0, 2, 4, 6, 8 | 0.08–0.20; 1.6e-3–1.4e-2; 8e-5–2.1e-3; 1e-5–2.8e-4; 2.3e-6–4.8e-5 | [tail_structure](../../results/experiments/tail_structure.txt) |
+| Events at c ≥ 4: share with at most one positive input (1.1% of mass); predicting the max; predicting rank 4 or lower; with the max at position 7–9 (30% of mass) | 0.00–0.90; 0.13–0.76; 0.03–0.59; 0.05–0.60 | same |
 
 ## Connections
 - The rest of the error variance comes from the low ranks and from activation patterns: [linearity.md](linearity.md).

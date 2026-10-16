@@ -1,7 +1,7 @@
-# What a winning estimator must do
+# Why structure loses on accuracy
 
-> What a mechanistic estimate must do to beat the baseline, each constraint pinned to a committed number, and the three shapes it could take.
-> Nothing tried meets them. The one asymmetry found, that exactness is cheap at the end of the sequence, is worth the size of a lattice shift and ties the baseline.
+> Why no estimate built from the model's structure beats sampling on accuracy, the common-event control, each constraint pinned to a number.
+> Nothing tried meets them, and the stratified lattice holds the event without reading the model, so accuracy is a control and rare events are the yardstick ([benchmarks.md](../benchmarks.md)). The one asymmetry found, that exactness is cheap at the end of the sequence, is worth the size of a lattice shift.
 
 ## The accounting
 Sampling's MSE at C ops is p(1 − p) · 2880 / C. The family-stratified lattice sits at 0.35 of it from 1e8 ops up, and that constant is the share of the indicator's variance inside a (family, T, M) cell, 30–41% ([sharing_limits](../results/experiments/sharing_limits.txt)): stratification removes the between-cell variance for free, and the within-cell part, which S and the seven lower inputs decide through gate flips, converges at the sampling rate, slope −0.6 ([family-lattice](angles/family-lattice.md)). So a winning estimator must either remove part of that residual by deduction at under one pass per node, or converge faster than N^−0.6 on it.

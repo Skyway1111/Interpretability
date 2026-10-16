@@ -1,7 +1,7 @@
 # Family-stratified lattice
 
-> Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE; the baseline, not an estimate.
-> `az/estimators/lattice.py`, one forward pass per node; `az/estimators/sweep.py` adds the last input's exact integral for a quarter of a pass and ties it within luck. Not mechanistic estimates: they read nothing from the weights except by running them, and the same point set serves any model of the task. They are the baseline a mechanistic estimate must beat. Designed on a held-out suite.
+> Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE on the accuracy control.
+> `az/estimators/lattice.py`, one forward pass per node; `az/estimators/sweep.py` adds the last input's exact integral for a quarter of a pass and ties it within luck. They read nothing from the weights except by running them, and the same point set serves any model of the task, so their gain is a constant factor. Designed on a held-out suite; not yet scored on the rare-event yardstick.
 
 **Status:** parked
 

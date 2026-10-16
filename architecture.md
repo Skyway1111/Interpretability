@@ -3,8 +3,9 @@
 ```
 az/                     the library
   model.py              weights, batched GPU forward, trace (pre-activations, Jacobian), noisy copies, sampled accuracy
-  bench.py              the challenge metric: suite, cached truth, estimator MSE vs analytic sampling MSE
-  estimators/NAME.py    one per estimator: estimate(w, budget) -> (estimate, ops)
+  rare.py               the yardstick: confident-error levels, cached float32 truths, ops to 10% relative RMSE vs sampling
+  bench.py              the accuracy control: suite, cached truth, estimator MSE vs analytic sampling MSE
+  estimators/NAME.py    one per estimator: tail(w, budget) -> (estimates per level, ops); estimate(w, budget) for accuracy
   gauss.py              Gaussian primitives: bivariate normal CDF, exact ReLU moments, truncation, mixture merge
   ops.py                op costs of transcendentals
   zoo.py                fetches the zoo seeds' training checkpoints into data/checkpoints.npz; checkpoint(seed, n)
@@ -27,7 +28,7 @@ _ext/                   downloaded sources; untrusted and gitignored
 
 ## Where to change what
 - **The explorer's facts or descriptions:** `explorer/build.py`, then `python -m explorer.build`; the page reads only `data.js`.
-- **New estimator:** `az/estimators/NAME.py`, then `python -m az.bench NAME`, a row in `benchmarks.md`, and an angle file.
+- **New estimator:** `az/estimators/NAME.py` with `tail(w, budget)`, then `python -m az.rare NAME --suite heldout` to settle its design and `python -m az.rare NAME` once, a row in `benchmarks.md`, and an angle file.
 - **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
-- **Protocol (noise, draws, truth precision):** `az/bench.py`; the invariants in `CLAUDE.md` state it.
+- **Protocol (noise, draws, levels, truth precision):** `az/rare.py` and `az/bench.py`; the invariants in `CLAUDE.md` state it.
 - **Doc rules (caps, header format, statuses):** `az/docs.py`; the rules in `CLAUDE.md` state them.

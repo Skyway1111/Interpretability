@@ -1,13 +1,25 @@
 # Benchmarks
 
 Canonical numbers; other docs point here. Protocol and invariants: `CLAUDE.md`.
-`mse/samp` < 1 means the estimator beats sampling at equal ops. ARC's bar is < 1 across budgets.
 
-## Scoreboard: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
+## Yardstick: rare events
+Event at level c: the best other logit beats the label's by at least c·|x| (`az/rare.py`, terms in `research/notation.md`). The score is the ops an estimator needs for 10% relative RMSE over the 192 bench copies, against sampling's; its advantage is sampling's ops over its own. Progress is an advantage above 1 that grows with c. Reproduce: `python -m az.rare NAME [--suite heldout]`; full rows per budget in `results/bench/NAME_rare_SUITE.json` ([sampling, bench](results/bench/sampling_rare_bench.json), [sampling, held-out](results/bench/sampling_rare_heldout.json)).
+Truth is float32 counts on 2^31 inputs per copy; the rarest copy at c = 8 has 3,544 hits, a relative error of 1.7%.
+
+| Estimator | Reads the model's structure | c = 0 | c = 2 | c = 4 | c = 6 | c = 8 |
+|---|---|---|---|---|---|---|
+| truth, median probability | — | 1.3e-1 | 4.8e-3 | 3.5e-4 | 5.8e-5 | 8.8e-6 |
+| sampling, analytic: ops to 10% | no | 2.3e6 | 7.3e7 | 1.0e9 | 8.4e9 | 4.8e10 |
+| sampling, measured: ops to 10%; advantage | no | 2.2e6; 1.02 | 7.6e7; 0.97 | 1.2e9; 0.82 | 8.9e9; 0.95 | 4.2e10; 1.14 |
+
+Sampling's measured advantage is 1 up to noise at every level, which confirms the harness. No other estimator is scored yet.
+
+## Accuracy control: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
+`mse/samp` < 1 means the estimator beats sampling at equal ops.
 Reproduce: `python -m az.bench NAME --budgets ...`; full rows per budget in `results/bench/NAME_sigma0.002.json` ([sampling](results/bench/sampling_sigma0.002.json), [adf](results/bench/adf_sigma0.002.json), [gauss_margin](results/bench/gauss_margin_sigma0.002.json), [sline](results/bench/sline_sigma0.002.json), [lattice](results/bench/lattice_sigma0.002.json), [sweep](results/bench/sweep_sigma0.002.json)).
 Each estimator's idea and status: `research/angles/`.
 
-| Estimator | Mechanistic | Ops | RMSE | Bias | Sampling RMSE, same ops | mse/samp |
+| Estimator | Reads the model's structure | Ops | RMSE | Bias | Sampling RMSE, same ops | mse/samp |
 |---|---|---|---|---|---|---|
 | sampling | no | 9.8e4 | 0.0566 | +0.0074 | 0.0586 | 0.93 |
 | sampling | no | 1.0e6 | 0.0172 | +0.0013 | 0.0184 | 0.88 |
@@ -40,4 +52,4 @@ Each estimator's idea and status: `research/angles/`.
 | sweep, budget 1e10 | no: stratified deterministic sampling | 1.0e10 | 0.00012 | −0.0000 | 0.00018 | 0.42 |
 | constant 0.859 (reference, not an estimator) | — | 0 | 0.0653 | 0 | — | — |
 
-Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. lattice, sline and sweep are stratified deterministic sampling, not mechanistic estimates: they read nothing from the weights except by running them, and the same point set serves any model of the task (research/angles/family-lattice.md). They are the honest baseline a mechanistic estimate must beat, at 0.3–0.6 of random sampling's MSE. The sweep, the last input's exact integral at each lattice root for a quarter of a pass, ties the lattice within its luck here (0.32–0.42 against 0.26–0.52) after a 1.3× at 1e9 on the held-out suite. Their designs were settled on a held-out suite and budgets fixed before the run. Near and above 1e10 the RMSE meets the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.
+Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. lattice, sline and sweep are stratified deterministic sampling: they read nothing from the weights except by running them, and the same point set serves any model of the task (research/angles/family-lattice.md). Their 0.3–0.6 of random sampling's MSE is a constant factor on a common event, which is why accuracy is the control and not the yardstick. The sweep, the last input's exact integral at each lattice root for a quarter of a pass, ties the lattice within its luck here (0.32–0.42 against 0.26–0.52) after a 1.3× at 1e9 on the held-out suite. Their designs were settled on a held-out suite and budgets fixed before the run. Near and above 1e10 the RMSE meets the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.
