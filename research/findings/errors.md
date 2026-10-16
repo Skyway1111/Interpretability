@@ -19,7 +19,9 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 | s0 clean / noisy: error rate near / far | 22% / 2.1%; 39–43% / 9–12% | same |
 | Error variance explained by gaps; + (p,q); + (p,q,r); + sign count | 0.15; 0.24; 0.38; 0.53 | [error_set_dimension](../../results/experiments/error_set_dimension.txt) |
 | Same for noisy example, clean s0, noisy s0 (all features) | 0.68, 0.47, 0.63 | same |
+| Moving only S from T to M (s0/0, example/0, s4/0 copies): error share at the T end; lines with at most two correctness switches | 0.70, 0.84, 0.73; 0.99 | [sline_structure](../../results/experiments/sline_structure.txt) |
 
 ## Connections
 - The rest of the error variance comes from the low ranks and from activation patterns: [linearity.md](linearity.md).
 - This is why low-dimensional surrogates carry a bias: [low-dim-surrogates](../angles/low-dim-surrogates.md).
+- Along S the error set is the two end wedges, so its integral is exact and cheap: [sline-lattice](../angles/sline-lattice.md).
