@@ -28,18 +28,21 @@
 | [training-dynamics](angles/training-dynamics.md) | active | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.bench` keeps whatever lowers mse/samp. |
 | [exact-accuracy](angles/exact-accuracy.md) | proposed | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
-| [spike-slab-mixture](angles/spike-slab-mixture.md) | proposed | ADF keyed also on which neurons are active, so inactive ones stay exactly 0: fixes ADF's main failure, but cost is the risk. |
 | [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
 | [margin-gaussian](angles/margin-gaussian.md) | parked | Given the family and top three magnitudes, the margin is Gaussian over the lower inputs; the estimator reaches RMSE 0.0021, not sampling. |
 | [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
 | [verification-bnb](angles/verification-bnb.md) | parked | Certify input boxes correct by bound propagation, split the rest: boxes straddling the 9-D boundary shrink like N^(-1/9). |
 | [adf](angles/adf.md) | dead | Gaussian projections of the state smear exact zeros and exact linear relations, and the error compounds over 10 steps. |
+| [advice-noise-kernel](angles/advice-noise-kernel.md) | dead | Reuse work done on a copy's base model and pay per copy only for the noise's effect: no cheap per-copy form follows the copy. |
+| [exact-suffix](angles/exact-suffix.md) | dead | Correctness is piecewise constant along any line; integrating the last inputs or a great circle exactly is cheap, but what is left is not. |
 | [low-dim-surrogates](angles/low-dim-surrogates.md) | dead | Every surrogate in natural low-dimensional coordinates misses accuracy by 2–5 points, exactly on the error set. |
 | [region-enumeration](angles/region-enumeration.md) | dead | Linear regions are too many and too evenly weighted: the top 10^5 activation patterns cover only 56% of the mass. |
 | [route-mixture](angles/route-mixture.md) | dead | Label splits alone give 3^10 components; with ReLU splits the mixture passes 2×10^5 components by step 3. |
 | [route-polytope](angles/route-polytope.md) | dead | One linear route per (p, q) makes the accuracy a sum of polytope masses; measured first, it sits 0.09–0.30 below the zoo seeds' copies. |
+| [spike-slab-mixture](angles/spike-slab-mixture.md) | dead | ADF keyed on the running top three and the activation pattern: the cells are few, but a Gaussian per cell loses the decision. |
 | [tie-wedge](angles/tie-wedge.md) | dead | Gap density integrated over designed inputs; built and scored: it loses to sampling at every budget, by a bias the lower magnitudes set. |
+| [value-sketch](angles/value-sketch.md) | dead | P(correct | the first t inputs) is exact for one input left, but near-binary in the state: no low-dimensional sketch holds it. |
 
 ### Findings
 | Finding | Summary |
