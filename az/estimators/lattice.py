@@ -82,19 +82,19 @@ def latin_families() -> np.ndarray:
 
 
 @cache
-def inputs(kt: int, km: int):
-    """All 720 families, kt x km strata each: inputs (720 kt km, 10) and label slots."""
-    u, T, M = family_nodes(kt, km, 10)
+def inputs(kt: int, km: int, shift: tuple = (0.5,) * 10):
+    """All 720 families, kt x km strata each: inputs (720 kt km, 10) and label slots. shift is the lattice's offset."""
+    u, T, M = family_nodes(kt, km, 10, shift)
     S = norm.ppf(norm.cdf(T) + (norm.cdf(M) - norm.cdf(T)) * u[..., 9])
     z = norm.ppf(norm.cdf(T)[..., None] * u[..., 2:9])
     return th.tensor(place(T, M, S, z).reshape(-1, 10), device=DEV), th.tensor(np.repeat(Q, kt * km), device=DEV)
 
 
 @cache
-def latin_inputs(m: int):
-    """The 90 Latin families, m nodes each stratified in T: inputs (90 m, 10) and label slots."""
+def latin_inputs(m: int, shift: tuple = (0.5,) * 10):
+    """The 90 Latin families, m nodes each stratified in T: inputs (90 m, 10) and label slots. shift is the lattice's offset."""
     fams = latin_families()
-    u = (0.5 + np.arange(len(fams) * m)[:, None] * roberts(10)) % 1.0
+    u = (np.asarray(shift) + np.arange(len(fams) * m)[:, None] * roberts(10)) % 1.0
     t, cdf = _cdf_t()
     T = np.interp((np.arange(len(u)) % m + u[:, 0]) / m, cdf, t)
     M = norm.ppf(norm.cdf(T) + (1 - norm.cdf(T)) * np.sqrt(u[:, 1]))

@@ -35,7 +35,19 @@ Hold everything but S and move it from T to M: the model is piecewise linear wit
 | Passes per line, mean and 90th percentile | 4.9, 9.3 | 7.7, 14.5 | 4.4, 8.2 |
 
 ## Lattice luck
-The S-line variant's lattice was first chosen on the bench suite. Under random Cranley-Patterson shifts its expected mse/samp is 0.94 at 5e7 (2 of 8 shifts above 1), 0.66 at 1.1e8, 0.65 at 4.5e8 and 0.56 at 1.8e9 ([sline_shifts](../../results/experiments/sline_shifts.txt)). That is why this estimator's design was settled on the held-out suite before the bench run.
+With the lattice's offset replaced by 16 random Cranley-Patterson shifts, the shipped offset proves typical ([lattice_shifts](../../results/experiments/lattice_shifts.txt)):
+
+| Budget | Bench suite: mean (range) | Held-out suite: mean (range) |
+|---|---|---|
+| 3e5 | 0.66 (0.47–1.02) | 0.65 (0.46–0.98) |
+| 1e6 | 0.78 (0.60–1.03) | 0.75 (0.61–0.93) |
+| 3e6 | 0.64 (0.35–1.41) | 0.63 (0.37–1.28) |
+| 1e7 | 0.55 (0.43–0.86) | 0.51 (0.37–0.73) |
+| 1e8 | 0.35 (0.27–0.49) | 0.35 (0.24–0.56) |
+| 1e9 | 0.33 (0.26–0.39) | 0.32 (0.24–0.42) |
+| 1e10 | 0.47 (0.36–0.60) | 0.48 (0.38–0.59) |
+
+From 1e7 up every shift beats sampling on both suites; below, 1–2 of 16 lose. The S-line variant's lattice, chosen on the bench suite before this design, was luckier than typical ([sline_shifts](../../results/experiments/sline_shifts.txt)).
 
 ## Strict rules lose
 Without a lattice the integral over the lower inputs keeps a bias. Gauss and graded rules in (T, M) with gauss_margin's 16-run design score mse/samp 11–795; the nearest strict variant, a 64-row design spread across families, scores 4.4, its RMSE stuck at 0.0011 ([sline_strict](../../results/experiments/sline_strict.txt)). The integrand turns sharply as the largest lower input nears T, and the other six need their spread too, so only point sets with a distinct, spread configuration at every node track it. Such a design is a Latin hypercube, a lattice again.
