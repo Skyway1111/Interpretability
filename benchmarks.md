@@ -1,0 +1,17 @@
+# Benchmarks
+
+Canonical numbers; other docs point here. Protocol and invariants: `CLAUDE.md`.
+`mse/samp` < 1 means the estimator beats sampling at equal ops. ARC's bar is < 1 across budgets.
+
+## Scoreboard: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
+Reproduce: `python -m az.bench NAME --budgets ...`
+
+| Estimator | Mechanistic | Ops | RMSE | Bias | Sampling RMSE, same ops | mse/samp |
+|---|---|---|---|---|---|---|
+| sampling | no | 9.8e4 | 0.0566 | +0.0074 | 0.0586 | 0.93 |
+| sampling | no | 1.0e6 | 0.0172 | +0.0013 | 0.0184 | 0.88 |
+| sampling | no | 1.0e7 | 0.0058 | +0.0002 | 0.0058 | 1.00 |
+| adf | yes | 2.3e7 | 0.5455 | −0.5284 | 0.0039 | 20068 |
+| constant 0.859 (reference, not an estimator) | — | 0 | 0.0653 | 0 | — | — |
+
+Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models.
