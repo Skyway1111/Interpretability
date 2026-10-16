@@ -5,7 +5,7 @@ grid, four error masses, each summed over families:
   truth:   2^27 Gaussian inputs binned into the cells, the share wrong;
   node:    mass x P(wrong) at the cell's node, 256 draws of the lower inputs per family (truncated normal below T);
   oracle:  mass x Phi(-mu / sd) with the moments of those draws;
-  design:  mass x Phi(-mu / sd) with the 8-run design's moments (the estimator).
+  design:  mass x Phi(-mu / sd) with the estimator's design moments (gauss_margin.moments), without the cell spread.
 So truth - node is the grid's error, node - oracle the presumption's, oracle - design the design's.
 Errors are in accuracy units (estimate - truth), so positive means the estimate is too high.
 

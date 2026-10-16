@@ -1,15 +1,16 @@
 # Gaussian margin over the lower inputs
 
-> Given the family and top three magnitudes, the margin is Gaussian over the lower inputs; as an estimator it reaches RMSE 0.0037.
-> An 8-run Hadamard design at the truncated mean ± sd recovers the moments to within 0.003 of error mass. Built as `az/estimators/gauss_margin.py`: exact quadrature over (T, M − S, S − T), uniform families, Φ(−μ/σ) per cell. It converges to a few thousandths high but at 1e10 ops, where sampling is 1e-4.
+> Given the family and top three magnitudes, the margin is Gaussian over the lower inputs; the estimator reaches RMSE 0.0021, not sampling.
+> `az/estimators/gauss_margin.py` integrates (T, M − S, S − T) on a grid over all 720 families, with a 16-run design that places the largest lower input by its law and the cell's spread of the mean added to the variance.
+> It cannot meet sampling at any budget, by measurement: the presumption removes only 30–41% of the indicator's variance, holds only on fine cells, and no family can stand for another, so its cost floor is about 1e10 ops.
 
-**Status:** active
+**Status:** parked
 
 ## The chain it completes
-Working back from ARC's bar: the error set is a far part (whole failing orderings) and a near part (wedges around the tie surfaces); region-by-region certification has the wrong rate on this model (mass covered grows like N^0.3 while sampling's error falls like N^−0.5); so the near part must be integrated analytically over whole families of routes; that needs the wedge width as a function of few coordinates; the only candidates left are the model's own, the ages and top magnitudes, with the seven lower inputs summarized statistically. This angle tests that last link and builds the estimator on it.
+The error set is a far part (whole failing orderings) and a near part (wedges around the tie surfaces). Region-by-region certification has the wrong rate on this model, so the near part must be integrated analytically over whole families of routes. That needs the wedge width as a function of few coordinates: the ages and top magnitudes, with the seven lower inputs summarized statistically. This angle tests that last link and builds the estimator on it.
 
-## Evidence
-Configurations: 720 families × a 6 × 6 grid over the two gaps, T at its mean; the lower inputs i.i.d. N(0,1) truncated above at T, which is their exact conditional law; 256 draws per configuration. Raw output: [margin_gaussianity](../../results/experiments/margin_gaussianity.txt), [margin_moments_design](../../results/experiments/margin_moments_design.txt).
+## The presumption
+Configurations: 720 families × a 6 × 6 grid over the two gaps, T at its mean; the lower inputs i.i.d. N(0,1) truncated above at T, their exact conditional law; 256 draws per configuration. Raw output: [margin_gaussianity](../../results/experiments/margin_gaussianity.txt), [margin_moments_design](../../results/experiments/margin_moments_design.txt).
 
 | Near-tie error mass (mass-weighted over the grid) | example | s0 | s4 | example/0 | s0/0 | s4/0 |
 |---|---|---|---|---|---|---|
@@ -17,21 +18,49 @@ Configurations: 720 families × a 6 × 6 grid over the two gaps, T at its mean; 
 | Gaussian with the empirical moments | 0.0293 | 0.0781 | 0.0950 | 0.0622 | 0.1891 | 0.1834 |
 | Gaussian, moments from one pass at the symmetric reference | 0.0319 | 0.0985 | 0.1186 | 0.0611 | 0.1888 | 0.1894 |
 | Gaussian, moments from the 8-run Hadamard design | 0.0299 | 0.0772 | 0.0997 | 0.0595 | 0.1858 | 0.1881 |
-| Same, 16-run fold-over | 0.0298 | 0.0765 | 0.0980 | 0.0591 | 0.1845 | 0.1865 |
 
-Skewness of the margin over the lower inputs is 0.6–0.8 and does not matter at this precision. One pass underestimates the sd by 10–40% because route flips add spread; the design sees them. Per cell, the design's RMS error on P(wrong) is 0.06–0.08 against 0.18–0.24 for one pass.
+One pass underestimates the sd by 10–40% because route flips add spread. Over all of gauss_margin's (7, 8) nodes, the presumption with the empirical moments errs by 0.0007 RMS in accuracy over six models ([design_variants](../../results/experiments/design_variants.txt)).
 
 ## The estimator
-Cells of a (T, g1, g2) grid with exact bin masses and mass-weighted nodes, a dense low-T tail where accuracy falls steeply, all 720 families, 8 passes per cell and family. Errors on four models by level, from `az.bench`-style runs:
+Cells of a (T, g1, g2) grid with exact masses, mass-weighted nodes and covariances; all 720 families; 16 forward passes per cell and family. P(wrong) = Φ(−μ / √(sd² + a′Ca)), where a is μ's gradient between neighbouring nodes and C the cell's covariance. Suite scores: [benchmarks.md](../../benchmarks.md).
 
-| Level (T bins, gap bins) | Ops | example | example/0 | s0/0 | s4/0 |
-|---|---|---|---|---|---|
-| (5, 6) | 3.0e9 | +0.0065 | +0.0117 | +0.0120 | +0.0023 |
-| (7, 8) | 7.4e9 | +0.0037 | +0.0081 | +0.0061 | +0.0034 |
-| (9, 10) | 1.5e10 | +0.0021 | +0.0063 | +0.0044 | +0.0025 |
-| (12, 12) | 2.9e10 | +0.0016 | +0.0057 | +0.0041 | +0.0013 |
+Where the error sits. The split is at level (12, 12) without the spread term, 12 models ([gauss_margin_bias](../../results/experiments/gauss_margin_bias.txt)); the spread term then removes most of the grid's part.
 
-Suite scores are in [benchmarks.md](../../benchmarks.md): RMSE 0.0083 → 0.0037 across the four levels, of which bias is +0.0077 → +0.0028. The remaining error is a few thousandths, positive, and sits in the presumption and the design rather than the grid. It is the first mechanistic estimator of this model with sub-percent error, and 1,500× ADF's MSE better, at budgets where sampling is 1e-4.
+| Part of the error | Mean | Per model | What addresses it |
+|---|---|---|---|
+| Grid: Φ at the node ignores μ's spread across the cell | +0.0017 | +0.0013 to +0.0022 | the a′Ca term: against a fine grid, +0.0020 → +0.0003 at (9, 10) and +0.0012 → +0.0001 at (12, 12); level (5, 6) overshoots to −0.0067 ([cell_spread](../../results/experiments/cell_spread.txt)) |
+| Presumption | 0.0000 | −0.0008 to +0.0010 | none |
+| Design moments | +0.0011 | −0.0004 to +0.0042 | the order-statistic design; at the (7, 8) nodes, six models, H8 errs +0.0015 mean and 0.0026 RMS, this design +0.0007 and 0.0012 ([margin_design_mechanism](../../results/experiments/margin_design_mechanism.txt)) |
 
-## What would make it competitive
-The cost is 720 families × cells × 8 passes. Sampling at 1e10 ops has RMSE 1e-4, so the estimator would need either a 100× cheaper way to the moments (sharing designs across cells by the margin's linearity in the gaps within a route) or a budget band where 0.004 wins, which is below 2e7 ops: 350× fewer passes than the coarsest level. Both are open.
+## Why the 8-run design missed the spread
+The design's mean is right, but its sd runs 4–13% low, and no central design fixes that: the full 2^7 factorial, an OA(27, 7, 3, 2) and the 3^7 Gauss tensor rule all err +0.0035 to +0.0041, worse than H8. Korobov lattices reach the empirical moments only at 31–61 runs ([design_variants](../../results/experiments/design_variants.txt)). The cause is the largest lower input ([margin_design_mechanism](../../results/experiments/margin_design_mechanism.txt)):
+
+| Fact | Number |
+|---|---|
+| Share of the margin's variance over the lower inputs that is linear in them; additive (s0/0; example/0) | 0.56, 0.80; 0.44, 0.75 |
+| H8's median sd over the empirical sd, lower inputs truncated at T, T − 0.15, T − 0.4 (s0/0; example/0) | 0.86, 0.93, 0.96; 0.87, 0.91, 0.93 |
+| H8's accuracy error on example/0 at the same truncations | +0.0050, +0.0011, +0.0004 |
+
+H8 puts every lower input at its mean ± sd, so the largest sits about 0.36 below T. When it comes within about 0.1 of T, the margin drops and that input's own position often becomes the competitor. The 16-run design puts the largest lower input at 16 quantiles of its law (Φ(v) / Φ(T))^7, one slot per run in turn, and the other six at mean ± sd below it.
+
+## Why it cannot reach the bar
+Sampling's MSE at C ops is about 346 / C in accuracy² (p(1 − p) ≈ 0.12, 2880 ops per input). The estimator's error falls with cells about as sampling's falls with ops, from a constant 300–800 times worse. Each way to share work was measured ([sharing_limits](../../results/experiments/sharing_limits.txt), [gap_plane_sharing](../../results/experiments/gap_plane_sharing.txt), [fold_cells](../../results/experiments/fold_cells.txt)):
+
+| Limit | Number |
+|---|---|
+| Share of the indicator's variance inside (family, node), the most the presumption can remove (six models) | 0.30–0.41 |
+| Oracle presumption over larger cells: accuracy error at 1, 9, 25, 75, 448 cells per family | −0.024, −0.0085, −0.0057, −0.0039, −0.0010 |
+| The same with a mean linear in (T, g1, g2) per cell, at 1, 9, 25, 75 cells | −0.016, −0.0066, −0.0046, −0.0027 |
+| Scale-free cells, gaps over \|T\| and the margin over \|T\|, 128 per family | −0.061 |
+| A balanced 90-family Latin subset against all 720, on the true per-family rates, RMS | 0.0053 |
+| Each run's logit differences interpolated from 25 gap nodes against a 24 × 24 lattice, RMS | 0.0022 |
+| The fold (each cell's (T, g) spread as three more design factors, 12 runs), 3 × 3 cells, Latin 90 families | RMSE 0.0074 at 2.8e7 ops, mse/samp 4.5 |
+| The fold with 5 × 5 cells, all 720 families | bias +0.0062, mse/samp 90 |
+
+So with 16 runs per node, the quadrature over (family, T, g) would have to beat Monte Carlo by about 10 times in variance just to tie, and it cannot coarsen: the presumption fails on any cell much larger than the (7, 8) grid's. The fold comes nearest only by cancellation. Over 3 × 3 cells its presumption errs −0.0085 and its design about +0.011, and refining the cells undoes the balance.
+
+## Do not repeat
+Sharing the gap plane by interpolation, central designs over the lower inputs, the presumption or the fold on coarse cells, scale-free cells, Latin family subsets. Each is measured above.
+
+## What would revive it
+A closed-form law for the margin over a whole cell or family that is not Gaussian: the oracle errors above are negative at every size, so the true law has lighter wrong-side tails than the Gaussian fit. Or an exact integral of each family's near-tie boundary. Either would let one evaluation cover far more mass than a fine cell.

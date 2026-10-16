@@ -17,7 +17,7 @@ import torch as th
 from scipy.stats import norm
 
 from az.bench import suite
-from az.estimators.gauss_margin import DESIGN, FAMS, FREE, Q
+from az.estimators.gauss_margin import FAMS, FREE, H8 as DESIGN, Q
 from az.model import logits
 from experiments.common import DEV
 
