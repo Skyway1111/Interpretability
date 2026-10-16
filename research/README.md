@@ -12,6 +12,7 @@
 - Why the readout rows take their shapes: the decoder of the age code, derived rather than read off.
 - The near-tie residual as gate flips of the reference route. Its shape is measured: a cascade, with fixed thresholds on each input giving 89% of the seeds' decisions and three to five rounds of gates retuning gates giving the rest; the stations sit at the early steps, before the max arrives, and the first input's sign is the largest of them ([circuit](findings/circuit.md)). The explorer shows it for any input (`why this answer`).
 - The explorer shows neurons, links, votes per input, what-if per weight, and the cascade behind an answer. Not yet: the zoo seeds, whose stations are satellites rather than the core.
+- The cascade generalized to GPT-2 small on indirect-object identification, one round per layer with settle depths by direct effect: the sibling project `../Cascade` (its `results/ioi.txt`).
 - Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
 
 ## How this tree works
