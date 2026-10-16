@@ -14,4 +14,5 @@
 - **`experiments.common` turns autograd off on import.** Wrap gradient code in `th.enable_grad()`.
 - **Check the gate's exit status, not its piped output.** `python -m az.check --fix | head` always exits 0, so a doc failure can slip into a commit.
 - **Importing an experiment runs it.** Experiments are scripts with their body at module level; to reuse one's functions (`merge_ladder` reuses `error_cells`), guard the body with `if __name__ == "__main__":` first.
+- **In-sample R² on a fine key is inflated by about (cells − 1) / draws, and split-half R² collapses below ~10 draws per cell.** `tent_law`'s 0.49–0.58 for m_T on the largest lower input (112 cells, 1,024 draws) is 0.42–0.57 split-half; a key with 1,000 cells needs 2^15 draws per configuration (`experiments/lower_ladder.py`). Build composite keys by multiplication, never by integer division of a wider key.
 - **Along the 2nd max's line the error set is not only the two end wedges.** Lines correct at both ends and wrong between hold 1.5–3% of the error mass, a bias of 3×10^-3 for any method that tracks inward from the ends and stops (`results/experiments/tent_law.txt`).

@@ -62,7 +62,7 @@ Sampling's MSE at C ops is about 346 / C in accuracy² (p(1 − p) ≈ 0.12, 288
 So with 16 runs per node, the quadrature over (family, T, g) would have to beat Monte Carlo by about 10 times in variance just to tie, and it cannot coarsen: the presumption fails on any cell much larger than the (7, 8) grid's. The fold comes nearest only by cancellation. Over 3 × 3 cells its presumption errs −0.0085 and its design about +0.011, and refining the cells undoes the balance.
 
 ## Do not repeat
-Sharing the gap plane by interpolation, central designs over the lower inputs, the presumption or the fold on coarse cells, scale-free cells, Latin family subsets. Each is measured above.
+Sharing the gap plane by interpolation, central designs over the lower inputs, the presumption or the fold on coarse cells, scale-free cells, Latin family subsets. Each is measured above. A presumption keyed on route features (the two largest lower inputs' slots and values, the sign count, the record history) is measured too: it reaches a per-configuration rms of 0.006–0.017 only with oracle moments in 1,344 cells per configuration ([errors.md](../findings/errors.md), [requirements.md](../requirements.md)).
 
 ## The wedge law, tested
 The revival named here was a closed-form law for the wedge widths over the lower inputs, so that one evaluation covers a coarse cell. Measured at the T end: the tie margin m_T (l_q minus the best other logit at S = T) and its slope, 512 configurations (family, T, M) with 1,024 draws of the lower inputs each. Raw output: [tent_law](../../results/experiments/tent_law.txt).

@@ -1,0 +1,120 @@
+s0/0
+  S and the lower inputs drawn: P(wrong) 0.1919; within-config variance 0.1111, share of p(1-p) 0.717
+    S bin (16)                                       cells per config     16.0 (1024.0 draws each)   explained 0.502
+    + count of positive lower inputs                 cells per config    112.8 ( 145.2 draws each)   explained 0.522
+    + sign pattern of the lower inputs               cells per config   1775.3 (   9.2 draws each)   explained 0.554
+    + record history of the free slots               cells per config   5437.0 (   3.0 draws each)   explained 0.485
+    + largest lower: slot, 8 value bins              cells per config  18665.3 (   0.9 draws each)   explained 0.234
+    + 2nd largest lower: slot, 4 value bins          cells per config  27541.8 (   0.6 draws each)   explained 0.070
+    largest lower only (with the S bin)              cells per config    896.0 (  18.3 draws each)   explained 0.580
+    two largest lower only (with the S bin)          cells per config  16814.0 (   1.0 draws each)   explained 0.205
+    gate pattern at the lower-input steps            cells per config   4332.8 (   3.8 draws each)   explained 0.519
+    gate pattern at all steps                        cells per config   7802.8 (   2.1 draws each)   explained 0.486
+  at the tie S = T: P(wrong) 0.5881; m_T within-config sd 1.51, mean -0.72
+   indicator at the tie:
+    + count of positive lower inputs                 cells per config      7.4 (2202.9 draws each)   explained 0.059
+    + sign pattern of the lower inputs               cells per config    119.3 ( 137.4 draws each)   explained 0.216
+    + record history of the free slots               cells per config    558.9 (  29.3 draws each)   explained 0.246
+    + largest lower: slot, 8 value bins              cells per config   4587.0 (   3.6 draws each)   explained 0.323
+    + 2nd largest lower: slot, 4 value bins          cells per config  12582.6 (   1.3 draws each)   explained 0.212
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.324
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.412
+    gate pattern at the lower-input steps            cells per config   1438.4 (  11.4 draws each)   explained 0.234
+    gate pattern at all steps                        cells per config   3021.3 (   5.4 draws each)   explained 0.301
+   tie margin m_T:
+    + count of positive lower inputs                 cells per config      7.4 (2202.9 draws each)   explained 0.097
+    + sign pattern of the lower inputs               cells per config    119.3 ( 137.4 draws each)   explained 0.308
+    + record history of the free slots               cells per config    558.9 (  29.3 draws each)   explained 0.362
+    + largest lower: slot, 8 value bins              cells per config   4587.0 (   3.6 draws each)   explained 0.478
+    + 2nd largest lower: slot, 4 value bins          cells per config  12582.6 (   1.3 draws each)   explained 0.317
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.423
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.544
+    gate pattern at the lower-input steps            cells per config   1438.4 (  11.4 draws each)   explained 0.367
+    gate pattern at all steps                        cells per config   3021.3 (   5.4 draws each)   explained 0.499
+   P(m_T < 0) per configuration from a Gaussian residual with oracle moments inside each feature cell:
+    no feature                               bias +0.0061, per-config rms 0.0404
+    largest lower: slot, 8 value bins        bias +0.0001, per-config rms 0.0173
+    two largest lower: slots, bins           bias -0.0005, per-config rms 0.0107
+   variable gates (flip rate in (0.02, 0.98)) per config: mean 38.5; by step [1536, 1213, 715, 467, 314, 240, 176, 114, 91, 63]; at steps reading M, S, T, a lower input: [354, 346, 285, 3944]
+   a variable gate's pre-activation (435 gates in 16 configurations), R^2 on the step's own input: median 0.961, share above 0.9 0.540; on all seven lower inputs linearly: median 0.994, share above 0.9 0.720
+   the same at lower-input steps after the first of M, S, T (116 gates): own input median 0.975, share above 0.9 0.664; all seven median 0.990
+example/0
+  S and the lower inputs drawn: P(wrong) 0.0947; within-config variance 0.0722, share of p(1-p) 0.842
+    S bin (16)                                       cells per config     16.0 (1024.0 draws each)   explained 0.568
+    + count of positive lower inputs                 cells per config    107.7 ( 152.2 draws each)   explained 0.587
+    + sign pattern of the lower inputs               cells per config   1678.1 (   9.8 draws each)   explained 0.597
+    + record history of the free slots               cells per config   4864.3 (   3.4 draws each)   explained 0.522
+    + largest lower: slot, 8 value bins              cells per config  17299.2 (   0.9 draws each)   explained 0.294
+    + 2nd largest lower: slot, 4 value bins          cells per config  26987.7 (   0.6 draws each)   explained 0.093
+    largest lower only (with the S bin)              cells per config    896.0 (  18.3 draws each)   explained 0.661
+    two largest lower only (with the S bin)          cells per config  16819.9 (   1.0 draws each)   explained 0.272
+    gate pattern at the lower-input steps            cells per config   7030.4 (   2.3 draws each)   explained 0.533
+    gate pattern at all steps                        cells per config  11306.2 (   1.4 draws each)   explained 0.453
+  at the tie S = T: P(wrong) 0.6038; m_T within-config sd 1.71, mean -1.26
+   indicator at the tie:
+    + count of positive lower inputs                 cells per config      7.2 (2282.0 draws each)   explained 0.058
+    + sign pattern of the lower inputs               cells per config    113.5 ( 144.3 draws each)   explained 0.226
+    + record history of the free slots               cells per config    484.0 (  33.9 draws each)   explained 0.259
+    + largest lower: slot, 8 value bins              cells per config   4191.3 (   3.9 draws each)   explained 0.340
+    + 2nd largest lower: slot, 4 value bins          cells per config  11737.1 (   1.4 draws each)   explained 0.228
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.326
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.433
+    gate pattern at the lower-input steps            cells per config   2746.8 (   6.0 draws each)   explained 0.328
+    gate pattern at all steps                        cells per config   5369.7 (   3.1 draws each)   explained 0.327
+   tie margin m_T:
+    + count of positive lower inputs                 cells per config      7.2 (2282.0 draws each)   explained 0.099
+    + sign pattern of the lower inputs               cells per config    113.5 ( 144.3 draws each)   explained 0.327
+    + record history of the free slots               cells per config    484.0 (  33.9 draws each)   explained 0.379
+    + largest lower: slot, 8 value bins              cells per config   4191.3 (   3.9 draws each)   explained 0.618
+    + 2nd largest lower: slot, 4 value bins          cells per config  11737.1 (   1.4 draws each)   explained 0.439
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.566
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.711
+    gate pattern at the lower-input steps            cells per config   2746.8 (   6.0 draws each)   explained 0.564
+    gate pattern at all steps                        cells per config   5369.7 (   3.1 draws each)   explained 0.590
+   P(m_T < 0) per configuration from a Gaussian residual with oracle moments inside each feature cell:
+    no feature                               bias +0.0022, per-config rms 0.0449
+    largest lower: slot, 8 value bins        bias +0.0009, per-config rms 0.0108
+    two largest lower: slots, bins           bias +0.0003, per-config rms 0.0056
+   variable gates (flip rate in (0.02, 0.98)) per config: mean 48.9; by step [1232, 1169, 858, 675, 609, 527, 421, 318, 248, 205]; at steps reading M, S, T, a lower input: [484, 422, 466, 4890]
+   a variable gate's pre-activation (822 gates in 16 configurations), R^2 on the step's own input: median 0.009, share above 0.9 0.345; on all seven lower inputs linearly: median 0.933, share above 0.9 0.541
+   the same at lower-input steps after the first of M, S, T (209 gates): own input median 0.006, share above 0.9 0.191; all seven median 0.891
+s4/0
+  S and the lower inputs drawn: P(wrong) 0.1682; within-config variance 0.0999, share of p(1-p) 0.714
+    S bin (16)                                       cells per config     16.0 (1024.0 draws each)   explained 0.455
+    + count of positive lower inputs                 cells per config    111.4 ( 147.1 draws each)   explained 0.476
+    + sign pattern of the lower inputs               cells per config   1738.7 (   9.4 draws each)   explained 0.521
+    + record history of the free slots               cells per config   4909.5 (   3.3 draws each)   explained 0.468
+    + largest lower: slot, 8 value bins              cells per config  17818.9 (   0.9 draws each)   explained 0.256
+    + 2nd largest lower: slot, 4 value bins          cells per config  27213.1 (   0.6 draws each)   explained 0.077
+    largest lower only (with the S bin)              cells per config    896.0 (  18.3 draws each)   explained 0.585
+    two largest lower only (with the S bin)          cells per config  16818.1 (   1.0 draws each)   explained 0.221
+    gate pattern at the lower-input steps            cells per config   3478.8 (   4.7 draws each)   explained 0.538
+    gate pattern at all steps                        cells per config   5881.7 (   2.8 draws each)   explained 0.524
+  at the tie S = T: P(wrong) 0.5323; m_T within-config sd 1.21, mean -0.39
+   indicator at the tie:
+    + count of positive lower inputs                 cells per config      7.3 (2235.8 draws each)   explained 0.039
+    + sign pattern of the lower inputs               cells per config    116.8 ( 140.3 draws each)   explained 0.194
+    + record history of the free slots               cells per config    505.1 (  32.4 draws each)   explained 0.219
+    + largest lower: slot, 8 value bins              cells per config   4308.3 (   3.8 draws each)   explained 0.323
+    + 2nd largest lower: slot, 4 value bins          cells per config  12114.5 (   1.4 draws each)   explained 0.192
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.322
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.404
+    gate pattern at the lower-input steps            cells per config   1265.6 (  12.9 draws each)   explained 0.246
+    gate pattern at all steps                        cells per config   2507.7 (   6.5 draws each)   explained 0.335
+   tie margin m_T:
+    + count of positive lower inputs                 cells per config      7.3 (2235.8 draws each)   explained 0.073
+    + sign pattern of the lower inputs               cells per config    116.8 ( 140.3 draws each)   explained 0.256
+    + record history of the free slots               cells per config    505.1 (  32.4 draws each)   explained 0.328
+    + largest lower: slot, 8 value bins              cells per config   4308.3 (   3.8 draws each)   explained 0.528
+    + 2nd largest lower: slot, 4 value bins          cells per config  12114.5 (   1.4 draws each)   explained 0.371
+    largest lower only (with the S bin)              cells per config     56.0 ( 292.6 draws each)   explained 0.471
+    two largest lower only (with the S bin)          cells per config   1344.0 (  12.2 draws each)   explained 0.588
+    gate pattern at the lower-input steps            cells per config   1265.6 (  12.9 draws each)   explained 0.460
+    gate pattern at all steps                        cells per config   2507.7 (   6.5 draws each)   explained 0.558
+   P(m_T < 0) per configuration from a Gaussian residual with oracle moments inside each feature cell:
+    no feature                               bias +0.0024, per-config rms 0.0526
+    largest lower: slot, 8 value bins        bias -0.0001, per-config rms 0.0276
+    two largest lower: slots, bins           bias -0.0001, per-config rms 0.0165
+   variable gates (flip rate in (0.02, 0.98)) per config: mean 33.1; by step [1312, 1119, 633, 388, 281, 198, 124, 88, 62, 37]; at steps reading M, S, T, a lower input: [316, 334, 353, 3239]
+   a variable gate's pre-activation (515 gates in 16 configurations), R^2 on the step's own input: median 0.779, share above 0.9 0.476; on all seven lower inputs linearly: median 0.976, share above 0.9 0.635
+   the same at lower-input steps after the first of M, S, T (100 gates): own input median 0.965, share above 0.9 0.660; all seven median 0.989
