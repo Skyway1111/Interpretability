@@ -25,7 +25,7 @@ def check_osp():
     want = [math.log(2**4 * 24), 3200 + 0.5 * math.log(2 * math.pi) + 9 * math.log(80) + math.log1p(36 / 6400), math.log(math.factorial(9)) - 10 * math.log(80)]
     ok = close("logk9 vs closed forms", osp.logk9(s).cpu().numpy(), want, 1e-3)
     pi = osp.valid_keys().double() * (th.arange(osp.KEYS, device=osp.DEV) % 100 // 10 == 9)
-    comp = osp.OSP(pi / pi.sum(), -0.5, 0.1, 0.5, 0.05, 0.2)  # label at 9, near the all-negative vertex
+    comp = osp.OSP(pi / pi.sum(), -0.5, 0.1, 0.5, 0.05, th.linspace(0.1, 0.6, 10))  # label at 9, near the all-negative vertex
     gen = th.Generator(device=osp.DEV).manual_seed(0)
     n = 2**20
     x = th.cat([th.randn(n, 10, generator=gen, device=osp.DEV, dtype=th.float64), comp.sample(n, gen)])

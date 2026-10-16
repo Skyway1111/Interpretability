@@ -1,7 +1,7 @@
 """Order-statistic gap proposals: laws on input directions built from the top three values and their gaps, with exact density.
 
 A component draws positions (p, q, r) of the largest, 2nd and 3rd from pi, the 2nd largest S ~ N(mu, sig^2), and
-nonnegative gaps: M = S + tm|z|, T = S - tt|z|, every lower input T - tl|z_i|. The order p > q > r > lowers holds by
+nonnegative gaps: M = S + tm|z|, T = S - tt|z|, the lower input at position i T - tl_i|z_i|. The order p > q > r > lowers holds by
 construction, so at a direction u whose top three sit at (p, q, r) the density along the ray is q(r u) = exp(C - A r^2 + B r),
 and the angular density is closed form: int_0^inf q(r u) r^9 dr = e^C (2A)^-5 K9(B / sqrt(2A)),
 K9(s) = int_0^inf t^9 exp(-t^2/2 + s t) dt. The event is scale-free, so this radial integral is exact Rao-Blackwellization.
@@ -58,24 +58,32 @@ class Gaps:
         self.key = idx[:, 0] * 100 + idx[:, 1] * 10 + idx[:, 2]
         self.S, T = v[:, 1], v[:, 2]
         self.dm2, self.dt2 = (v[:, 0] - self.S) ** 2, (self.S - T) ** 2
-        self.dl2 = ((T[:, None] - v[:, 3:]) ** 2).sum(1)
+        self.low = (T[:, None] - u) ** 2  # squared gap below T at every position
+        self.low.scatter_(1, idx[:, :3], 0.0)
 
 
 class OSP:
     def __init__(self, pi, mu, sig, tm, tt, tl):
         self.pi = th.as_tensor(pi, dtype=th.float64, device=DEV).reshape(KEYS)
-        self.lpi = th.log(self.pi.clamp(min=1e-300))
-        self.mu, self.sig, self.tm, self.tt, self.tl = (float(v) for v in (mu, sig, tm, tt, tl))
-        self.c = (-math.log(self.sig * math.sqrt(2 * math.pi)) + 9 * H - math.log(self.tm * self.tt) - 7 * math.log(self.tl)
-                  - self.mu**2 / (2 * self.sig**2))
+        self.cdf = self.pi.cumsum(0) / self.pi.sum()
+        self.mu, self.sig, self.tm, self.tt = (float(v) for v in (mu, sig, tm, tt))
+        self.tl = th.as_tensor(tl, dtype=th.float64, device=DEV).expand(10).clone()  # lower-gap scale per position
+        a = th.arange(KEYS, device=DEV)
+        top = self.tl.log()[th.stack([a // 100, (a // 10) % 10, a % 10], 1)].sum(1)  # the three positions not below T
+        self.ckey = (th.log(self.pi.clamp(min=1e-300)) - self.tl.log().sum() + top - math.log(self.sig * math.sqrt(2 * math.pi)) + 9 * H
+                     - math.log(self.tm * self.tt) - self.mu**2 / (2 * self.sig**2))
 
     def params(self):
-        return self.pi.cpu().numpy(), self.mu, self.sig, self.tm, self.tt, self.tl
+        return self.pi.cpu().numpy(), self.mu, self.sig, self.tm, self.tt, self.tl.cpu().numpy()
 
     def sample(self, n: int, gen: th.Generator) -> th.Tensor:
-        k = th.multinomial(self.pi, n, replacement=True, generator=gen)
+        return self.place(th.rand(n, generator=gen, device=DEV, dtype=th.float64), th.randn(n, 13, generator=gen, device=DEV, dtype=th.float64))
+
+    def place(self, ukey: th.Tensor, z: th.Tensor) -> th.Tensor:
+        """Points from a uniform choosing (p, q, r) by pi's inverse CDF and 13 standard normals z, so that lattices apply."""
+        k = th.searchsorted(self.cdf, ukey.contiguous(), right=True).clamp(max=KEYS - 1)
+        n = len(k)
         p, q, r = k // 100, (k // 10) % 10, k % 10
-        z = th.randn(n, 13, generator=gen, device=DEV, dtype=th.float64)
         S = self.mu + self.sig * z[:, 10]
         T = S - self.tt * z[:, 11].abs()
         x = T[:, None] - self.tl * z[:, :10].abs()
@@ -84,28 +92,31 @@ class OSP:
         return x
 
     def _quad(self, g: Gaps):
-        return g.S**2 / (2 * self.sig**2) + g.dm2 / (2 * self.tm**2) + g.dt2 / (2 * self.tt**2) + g.dl2 / (2 * self.tl**2)
+        return g.S**2 / (2 * self.sig**2) + g.dm2 / (2 * self.tm**2) + g.dt2 / (2 * self.tt**2) + g.low @ (0.5 / self.tl**2)
 
     def log_ang(self, g: Gaps) -> th.Tensor:
         """log angular density w.r.t. surface measure at unit directions."""
         A2 = 2 * self._quad(g)
-        return self.lpi[g.key] + self.c - 5 * th.log(A2) + logk9(self.mu * g.S / self.sig**2 / th.sqrt(A2))
+        return self.ckey[g.key] - 5 * th.log(A2) + logk9(self.mu * g.S / self.sig**2 / th.sqrt(A2))
 
     def log_x(self, g: Gaps) -> th.Tensor:
         """log density at points x (not directions), for EM."""
-        return self.lpi[g.key] + self.c + self.mu * g.S / self.sig**2 - self._quad(g)
+        return self.ckey[g.key] + self.mu * g.S / self.sig**2 - self._quad(g)
 
 
 def fit(x: th.Tensor, w: th.Tensor, smooth: float = 0.5) -> OSP:
-    """Weighted maximum likelihood of one component from points x; pi is smoothed toward uniform over the 720 orders."""
+    """Weighted maximum likelihood of one component from points x; pi is smoothed toward uniform over the 720 orders and
+    each position's lower-gap scale toward the pooled one, by `smooth` of the weight in pseudo-counts."""
     g = Gaps(x)
     W = w.sum()
     pi = (th.bincount(g.key, weights=w, minlength=KEYS) + smooth * W / 720) * valid_keys()
     mu = (w * g.S).sum() / W
     sig = ((w * (g.S - mu) ** 2).sum() / W).sqrt()
     tm, tt = ((w * g.dm2).sum() / W).sqrt(), ((w * g.dt2).sum() / W).sqrt()
-    tl = ((w * g.dl2).sum() / (7 * W)).sqrt()
-    return OSP(pi / pi.sum(), mu, *(max(v.item(), FLOOR) for v in (sig, tm, tt, tl)))
+    below = (g.low > 0).double()
+    pooled = (w @ g.low).sum() / (w @ below).sum()
+    tl = ((w @ g.low + smooth * W * pooled) / (w @ below + smooth * W)).sqrt().clamp(min=FLOOR)
+    return OSP(pi / pi.sum(), mu, *(max(v.item(), FLOOR) for v in (sig, tm, tt)), tl)
 
 
 def em(x: th.Tensor, k: int, iters: int = 30, seed: int = 0):
