@@ -43,6 +43,8 @@ The design's mean is right, but its sd runs 4–13% low, and no central design f
 
 H8 puts every lower input at its mean ± sd, so the largest sits about 0.36 below T. When it comes within about 0.1 of T, the margin drops and that input's own position often becomes the competitor. The 16-run design puts the largest lower input at 16 quantiles of its law (Φ(v) / Φ(T))^7, one slot per run in turn, and the other six at mean ± sd below it.
 
+The presumption's own floor is the law's shape. With the draws' moments, the Gaussian errs 0.00067 RMS over six models, an Edgeworth expansion with the skewness 0.00030, and with the kurtosis too 0.00015. With the 16- or 64-run design's moments the expansion gains little, 0.0012–0.0013 to 0.0008–0.0010, because the design's moments are the larger error ([margin_higher_moments](../../results/experiments/margin_higher_moments.txt)).
+
 ## Why it cannot reach the bar
 Sampling's MSE at C ops is about 346 / C in accuracy² (p(1 − p) ≈ 0.12, 2880 ops per input). The estimator's error falls with cells about as sampling's falls with ops, from a constant 300–800 times worse. Each way to share work was measured ([sharing_limits](../../results/experiments/sharing_limits.txt), [gap_plane_sharing](../../results/experiments/gap_plane_sharing.txt), [fold_cells](../../results/experiments/fold_cells.txt)):
 
