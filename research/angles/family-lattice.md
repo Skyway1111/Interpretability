@@ -53,5 +53,5 @@ From 1e7 up every shift beats sampling on both suites; below, 1–2 of 16 lose. 
 Without a lattice the integral over the lower inputs keeps a bias. Gauss and graded rules in (T, M) with gauss_margin's 16-run design score mse/samp 11–795; the nearest strict variant, a 64-row design spread across families, scores 4.4, its RMSE stuck at 0.0011 ([sline_strict](../../results/experiments/sline_strict.txt)). The integrand turns sharply as the largest lower input nears T, and the other six need their spread too, so only point sets with a distinct, spread configuration at every node track it. Such a design is a Latin hypercube, a lattice again.
 
 ## Open
-- Below 2.7e5 ops there are fewer nodes than Latin families; smaller balanced family designs are the next thing to test.
+- Below 2.7e5 ops there are fewer nodes than the 90 Latin families, and no smaller design covers every (p, q) pair, which carries 39–84% of the across-family variance ([family_variance](../../results/experiments/family_variance.txt)); that floor is structural.
 - The constant: about 0.3–0.6 of sampling's MSE. More structure in the strata did not help; a cheaper exact integral per node might.
