@@ -9,7 +9,7 @@
 
 **Frontier.**
 - A representation that keeps exact zeros: [spike-slab-mixture](angles/spike-slab-mixture.md).
-- What the satellites compute: [circuit.md](findings/circuit.md).
+- What the satellites compute: [circuit.md](findings/circuit.md). What training adds after the skeleton is done, where the unexplained accuracy is learned: [training-dynamics](angles/training-dynamics.md).
 - The high-compute anchor: [exact-accuracy](angles/exact-accuracy.md).
 
 ## How this tree works
@@ -23,6 +23,7 @@
 ### Angles
 | Angle | Status | Summary |
 |---|---|---|
+| [training-dynamics](angles/training-dynamics.md) | active | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.bench` keeps whatever lowers mse/samp. |
 | [exact-accuracy](angles/exact-accuracy.md) | proposed | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
 | [spike-slab-mixture](angles/spike-slab-mixture.md) | proposed | ADF keyed also on which neurons are active, so inactive ones stay exactly 0: fixes ADF's main failure, but cost is the risk. |
@@ -42,4 +43,5 @@
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
 | [linearity](findings/linearity.md) | Locally linear, not low-dimensional: patterns stay diverse with the input ordering fixed, and no natural coordinates linearize margins. |
 | [noise](findings/noise.md) | W_hh is the fragile matrix: N(0, 0.002²) noise costs 2–11 points of accuracy, while W_hi and W_oh shrug it off. |
+| [training](findings/training.md) | The skeleton is done by 2^24 sequences, at about 75% accuracy; the last 14–22 points come over the remaining 98% of training. |
 <!-- index:end -->

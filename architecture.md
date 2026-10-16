@@ -7,6 +7,7 @@ az/                     the library
   estimators/NAME.py    one per estimator: estimate(w, budget) -> (estimate, ops)
   gauss.py              Gaussian primitives: bivariate normal CDF, exact ReLU moments, truncation, mixture merge
   ops.py                op costs of transcendentals
+  zoo.py                fetches the zoo seeds' training checkpoints into data/checkpoints.npz; checkpoint(seed, n)
   docs.py               research-doc lint and the generated index in research/README.md
   check.py              the gate: docs.lint, then gauss.py against scipy and Monte Carlo
 experiments/NAME.py     one question each; docstring names the finding it feeds; common.py holds shared setup
@@ -18,7 +19,8 @@ research/               the knowledge base, three disclosure layers (map → fil
 results/
   experiments/NAME.txt  raw output of experiments/NAME.py (committed)
   bench/NAME_sigmaS.json  bench rows per estimator (committed)
-data/models.npz         all six models (committed); data/cache/ holds regenerable truth arrays (gitignored)
+data/models.npz         all six models; data/checkpoints.npz: 5 seeds x 12 checkpoints (both committed)
+data/cache/             regenerable truth arrays (gitignored)
 _ext/                   downloaded sources; untrusted and gitignored
 ```
 
