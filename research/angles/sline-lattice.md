@@ -1,6 +1,6 @@
 # Exact S-lines on a family-stratified lattice
 
-> Families enumerated, order statistics stratified, the rest on a lattice: 1.5–8× under sampling's MSE at 1e8–5e10, but quasi-Monte Carlo.
+> Families enumerated, order statistics stratified, the rest on a lattice: 1.5–8× under sampling's MSE at 2e6–5e10, but quasi-Monte Carlo.
 > The exact S-line integral it carries is correct and cheap, yet the same strata with plain correct/incorrect inputs do as well at equal ops. What wins is the family and order-statistic structure plus a lattice; strict rules lose.
 
 **Status:** active
@@ -28,7 +28,7 @@ At matched ops on the whole suite (mse/samp):
 | Families enumerated, strata, lattice, one correct/incorrect input per node | 0.44 | 0.32 |
 | Same with the exact S-line (the estimator) | 0.42 | 0.49 |
 
-Enumerating the 720 families and stratifying by the order statistics' exact laws is what beats sampling; the exact S-line adds nothing at equal ops. Against a 2^30-input truth on twelve models both converge faster than sampling: the estimator with slope −0.64, mse/samp 0.47 at 2e8 to 0.13 at 5e10; the plain-input version with slope −0.60, 0.49 at 1e8 to 0.13 at 3e10. So the gain is stratified quasi-Monte Carlo on the problem's exact symmetry.
+Enumerating the 720 families and stratifying by the order statistics' exact laws is what beats sampling; the exact S-line adds nothing at equal ops. With one correct/incorrect input per node it reaches down to one node per family: mse/samp 0.57 at 2.1e6 ops, 0.65 at 8.3e6, 0.59 at 1.9e7, 0.40 at 5.2e7. Against a 2^30-input truth on twelve models both converge faster than sampling: the estimator with slope −0.64, mse/samp 0.47 at 2e8 to 0.13 at 5e10; the plain-input version with slope −0.60, 0.49 at 1e8 to 0.13 at 3e10. So the gain is stratified quasi-Monte Carlo on the problem's exact symmetry.
 
 ## Lattice luck
 The shipped offset (Roberts' 1/2) was adopted after an earlier lattice plateaued on this same suite. Under random Cranley-Patterson shifts the expected mse/samp is 0.94 at 5e7 (2 of 8 shifts above 1), 0.66 at 1.1e8, 0.65 at 4.5e8 and 0.56 at 1.8e9, every shift below 1 from 1.1e8 up. Counting comparisons as ops on both sides would multiply the ratio by about 1.1.
