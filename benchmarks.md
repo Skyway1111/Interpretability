@@ -4,7 +4,7 @@ Canonical numbers; other docs point here. Protocol and invariants: `CLAUDE.md`.
 `mse/samp` < 1 means the estimator beats sampling at equal ops. ARC's bar is < 1 across budgets.
 
 ## Scoreboard: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
-Reproduce: `python -m az.bench NAME --budgets ...`; full rows per budget in `results/bench/NAME_sigma0.002.json` ([sampling](results/bench/sampling_sigma0.002.json), [adf](results/bench/adf_sigma0.002.json), [gauss_margin](results/bench/gauss_margin_sigma0.002.json), [sline](results/bench/sline_sigma0.002.json), [lattice](results/bench/lattice_sigma0.002.json)).
+Reproduce: `python -m az.bench NAME --budgets ...`; full rows per budget in `results/bench/NAME_sigma0.002.json` ([sampling](results/bench/sampling_sigma0.002.json), [adf](results/bench/adf_sigma0.002.json), [gauss_margin](results/bench/gauss_margin_sigma0.002.json), [sline](results/bench/sline_sigma0.002.json), [lattice](results/bench/lattice_sigma0.002.json), [sweep](results/bench/sweep_sigma0.002.json)).
 Each estimator's idea and status: `research/angles/`.
 
 | Estimator | Mechanistic | Ops | RMSE | Bias | Sampling RMSE, same ops | mse/samp |
@@ -32,6 +32,12 @@ Each estimator's idea and status: `research/angles/`.
 | sline, budget 1e8 | no: stratified deterministic sampling | 7.4e7 | 0.0015 | −0.0001 | 0.0021 | 0.46 |
 | sline, budget 1e9 | no: stratified deterministic sampling | 8.9e8 | 0.00045 | +0.0002 | 0.00061 | 0.54 |
 | sline, budget 1e10 | no: stratified deterministic sampling | 9.7e9 | 0.00012 | +0.0000 | 0.00019 | 0.44 |
+| sweep, budget 3e7 | no: stratified deterministic sampling | 2.4e7 | 0.0025 | +0.0001 | 0.0038 | 0.42 |
+| sweep, budget 1e8 | no: stratified deterministic sampling | 9.5e7 | 0.0011 | +0.0004 | 0.0019 | 0.37 |
+| sweep, budget 3e8 | no: stratified deterministic sampling | 2.9e8 | 0.00061 | −0.0002 | 0.0011 | 0.32 |
+| sweep, budget 1e9 | no: stratified deterministic sampling | 9.5e8 | 0.00034 | −0.0001 | 0.00059 | 0.32 |
+| sweep, budget 3e9 | no: stratified deterministic sampling | 3.0e9 | 0.00020 | −0.0001 | 0.00034 | 0.36 |
+| sweep, budget 1e10 | no: stratified deterministic sampling | 1.0e10 | 0.00012 | −0.0000 | 0.00018 | 0.42 |
 | constant 0.859 (reference, not an estimator) | — | 0 | 0.0653 | 0 | — | — |
 
-Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. lattice and sline are stratified deterministic sampling, not mechanistic estimates: they read nothing from the weights except by running them, and the same point set serves any model of the task (research/angles/family-lattice.md). They are the honest baseline a mechanistic estimate must beat, at 0.3–0.6 of random sampling's MSE. Their design was settled on a held-out suite and budgets fixed before the run. Near and above 1e10 the RMSE meets the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.
+Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. lattice, sline and sweep are stratified deterministic sampling, not mechanistic estimates: they read nothing from the weights except by running them, and the same point set serves any model of the task (research/angles/family-lattice.md). They are the honest baseline a mechanistic estimate must beat, at 0.3–0.6 of random sampling's MSE. The sweep, the last input's exact integral at each lattice root for a quarter of a pass, ties the lattice within its luck here (0.32–0.42 against 0.26–0.52) after a 1.3× at 1e9 on the held-out suite. Their designs were settled on a held-out suite and budgets fixed before the run. Near and above 1e10 the RMSE meets the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.

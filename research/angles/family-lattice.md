@@ -1,7 +1,7 @@
 # Family-stratified lattice
 
 > Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE; the baseline, not an estimate.
-> `az/estimators/lattice.py`, one forward pass per node. Not a mechanistic estimate: it reads nothing from the weights except by running them, and the same point set serves any model of the task. It is the baseline a mechanistic estimate must now beat. Designed on a held-out suite.
+> `az/estimators/lattice.py`, one forward pass per node; `az/estimators/sweep.py` adds the last input's exact integral for a quarter of a pass and ties it within luck. Not mechanistic estimates: they read nothing from the weights except by running them, and the same point set serves any model of the task. They are the baseline a mechanistic estimate must beat. Designed on a held-out suite.
 
 **Status:** parked
 
@@ -35,6 +35,19 @@ Hold everything but S and move it from T to M: the model is piecewise linear wit
 | Passes per line, mean and 90th percentile | 4.9, 9.3 | 7.7, 14.5 | 4.4, 8.2 |
 
 Tracking inward from the two ends until the first correctness switch, instead of the whole line, does not pay ([tent_law](../../results/experiments/tent_law.txt), part 1): it costs 3.5–3.9 passes against 4.4–7.5, because the pieces are created late in the line's steps and the full tracking already shares the early ones; and it misses the lines that are correct at both ends and wrong between, 1.5–3% of the error mass, a bias of +0.0028 to +0.0031. A third of the lines need more than one piece from an end.
+
+## Cheaper nodes: the last input's sweep, and prefix trees
+Exact integration is cheap at the end of the sequence: given h_9 the last pre-activations are affine in x_9, so the logits are affine between at most 16 kinks and the correct set is an interval per segment, 0.27 of a pass on top of the nine-step prefix. `az/estimators/sweep.py` does that at each lattice root, whatever rank position 9 holds; it checks against 4,000 nodes per line to 2e-4. Prefix-sharing trees branch position 9, or 8 and 9, into stratified leaves under one prefix (leaves weighted exactly when the two are order-adjacent). Held-out suite, equal ops ([cheap_suffix](../../results/experiments/cheap_suffix.txt)):
+
+| Variant | Passes per root | 1e7 | 1e8 | 1e9 |
+|---|---|---|---|---|
+| Lattice | 1.04 | 0.43 | 0.39 | 0.36 |
+| Sweep | 1.27 | 0.40 | 0.40 (0.31 with (5, 6) strata) | 0.26 |
+| Tree on 9, two or four leaves | 1.21, 1.51 | 0.39, 0.50 | 0.39, 0.37 | 0.34, 0.37 |
+| Tree on 8 and 9, 2 × 2 | 1.66 | 0.67 | 0.47 | 0.38 |
+| Tree on 8 with 9 swept | 1.81 | 0.45 | 0.45 | 0.41 |
+
+The sweep removes about 45% of the variance for a quarter of a pass: 1.3× at 1e9 on the held-out suite, within the lattice's luck at 1e8, and on the bench suite a tie, 0.32–0.42 against the lattice's 0.26–0.52 over 3e7–1e10 ([benchmarks.md](../../benchmarks.md)). The exact deduction is real and its gain is the size of a lattice shift. Trees give nothing: a shared step saves a tenth of a pass, and leaves under one prefix are correlated, so each costs more than it saves. What this bounds, and what a solution must do instead: [requirements.md](../requirements.md).
 
 ## Lattice luck
 With the lattice's offset replaced by 16 random Cranley-Patterson shifts, the shipped offset proves typical ([lattice_shifts](../../results/experiments/lattice_shifts.txt)):
