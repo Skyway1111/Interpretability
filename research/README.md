@@ -5,7 +5,7 @@
 
 **Question.** What does each neuron and weight of ARC's M_{16,10} do, how does it decide, and what does changing a weight do, stated mechanistically and well enough for a human to explore? ARC's bar, an accuracy estimate that matches sampling at equal ops on the noisy suite, is a yardstick ([prior-work.md](prior-work.md), terms in [notation.md](notation.md)).
 
-**Where it stands.** The account has four parts, each deduced from the weights and checked on Gaussian inputs. A six-neuron core computes the running max, the increment, and comparators ([circuit.md](findings/circuit.md)). Every neuron is a place cell for when the max and the 2nd max arrived, its tuning the impulse response of the gated recurrence, and the readout turns those into votes: each input votes for its own position by its value, the max against itself; one reference route per (p, q) is the model on 92% of inputs ([votes.md](findings/votes.md)). Weight noise smooths each input's margin by a width the weights give, and which weights matter follows from 270 reference inputs ([noise.md](findings/noise.md), [whatif.md](findings/whatif.md)). No estimator beats sampling ([benchmarks.md](../benchmarks.md)); the residual is near-tie gate flips ([errors.md](findings/errors.md)).
+**Where it stands.** The account has four parts, each deduced from the weights and checked on Gaussian inputs. A six-neuron core computes the running max, the increment, and comparators ([circuit.md](findings/circuit.md)). Every neuron is a place cell for when the max and the 2nd max arrived, its tuning the impulse response of the gated recurrence, and the readout turns those into votes: each input votes for its own position by its value, the max against itself; one reference route per (p, q) is the model on 92% of inputs ([votes.md](findings/votes.md)). Weight noise smooths each input's margin by a width the weights give, and which weights matter follows from 270 reference inputs ([noise.md](findings/noise.md), [whatif.md](findings/whatif.md)). No estimator beats sampling ([benchmarks.md](../benchmarks.md)); the residual is near-tie gate flips ([errors.md](findings/errors.md)), and a designed-input estimator over the gaps was built and loses at every budget by the bias the lower magnitudes set ([tie-wedge](angles/tie-wedge.md)).
 
 **Frontier.**
 - Why the readout rows take their shapes: the decoder of the age code, derived rather than read off.
@@ -31,12 +31,12 @@
 | [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
 | [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
-| [tie-wedge](angles/tie-wedge.md) | parked | Error mass as an integral over tie hyperplanes of margin / slope: continuous instead of an indicator, but still 9-D. |
 | [verification-bnb](angles/verification-bnb.md) | parked | Certify input boxes correct by bound propagation, split the rest: boxes straddling the 9-D boundary shrink like N^(-1/9). |
 | [adf](angles/adf.md) | dead | Gaussian projections of the state smear exact zeros and exact linear relations, and the error compounds over 10 steps. |
 | [low-dim-surrogates](angles/low-dim-surrogates.md) | dead | Every surrogate in natural low-dimensional coordinates misses accuracy by 2–5 points, exactly on the error set. |
 | [region-enumeration](angles/region-enumeration.md) | dead | Linear regions are too many and too evenly weighted: the top 10^5 activation patterns cover only 56% of the mass. |
 | [route-mixture](angles/route-mixture.md) | dead | Label splits alone give 3^10 components; with ReLU splits the mixture passes 2×10^5 components by step 3. |
+| [tie-wedge](angles/tie-wedge.md) | dead | Gap density integrated over designed inputs; built and scored: it loses to sampling at every budget, by a bias the lower magnitudes set. |
 
 ### Findings
 | Finding | Summary |
