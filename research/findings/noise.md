@@ -30,6 +30,18 @@ Noise on one row (a neuron's incoming recurrent weights) or one column at a time
 
 So noise damage is bias sensitivity × state power along the noise, and the scale that matters is σ‖h‖ against the near-tie gaps that decide the answer ([errors.md](errors.md)). A per-neuron account of the damage exists only for the example, whose core rows carry it; the seeds spread it over every row, as they spread the core quantities ([circuit.md](circuit.md)).
 
+## Noise as a smoothing of the margin, per input
+To first order, isotropic noise on W_hh shifts an input's margin m (its predicted logit minus the best other) by N(0, σ²‖∂m/∂W_hh‖²), so P(flip | x) = Φ(−|m| / (σ‖∂m/∂W_hh‖)). Tested against 64 noisy copies on 2^14 inputs. Raw output: [noise_flip_model](../../results/experiments/noise_flip_model.txt).
+
+| Fact | σ = 0.002 | σ = 0.005 |
+|---|---|---|
+| Predicted / empirical mean flip rate | 0.052 / 0.059 | 0.137 / 0.191 |
+| Correlation of predicted and empirical flip probability across inputs | 0.935 | 0.871 |
+| Share of flips on inputs predicted below 1% | 0.034 | 0.043 |
+| Median \|m\|; median ‖∂m/∂W_hh‖; so the median σ‖∂m/∂W_hh‖ | 8.2; 1194; 2.4 | 6.0 |
+
+At the challenge's σ the model is calibrated within about 20% in every bin and under-predicts slightly; at 0.005 second-order terms show. So the noisy suite's accuracy is the clean margin distribution smoothed by a per-input kernel whose width the weights give exactly, which is what lets any account of the clean model transfer to its noisy copies.
+
 ## Consequences
 - Any estimator for the noisy suite must use W_hh exactly ([CLAUDE.md](../../CLAUDE.md) invariant).
 - A constant guess of the suite mean has RMSE 0.065, which sampling beats from about 8×10^4 ops ([benchmarks.md](../../benchmarks.md)).

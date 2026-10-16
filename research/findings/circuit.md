@@ -3,7 +3,7 @@
 > A six-neuron core (running max, increment, four phase-wheel comparators) drives ten satellites; the satellites carry the decision.
 > In canonical form the core takes ≤ 0.23 from the satellites, but satellites run at O(10–30). Cutting that feedback drops accuracy to 51%, and cutting their readout drops it to chance.
 > Every zoo seed computes the same core quantities, but mostly spread across neurons: only the example stores them in clean single neurons.
-> The readout is a 2-D phase code: its top singular plane holds 72–85% of W_oh, positions sit at equal angular steps in it (−45° per position for the example), and the state of a two-impulse input lands on its position's angle.
+> On two-impulse inputs the readout is a 2-D phase code (positions at −45° steps in W_oh's top singular plane, the state on its position's angle), but on Gaussian inputs the decision is full-rank: the top two directions agree with the model only 37% of the time.
 
 ## Evidence
 Canonical form: neurons with |W_hi| > 0.5 rescaled to W_hi = ±1 ([notation.md](../notation.md)). Raw matrices: [canonical_form](../../results/experiments/canonical_form.txt).
@@ -47,8 +47,17 @@ The top two singular directions of W_oh span a plane in state space; each positi
 | Two-impulse inputs, mean \|state angle − readout angle of q\|: example, s0, s1, s2, s3, s4 | 22°, 34°, 40°, 52°, 31°, 25° |
 | Two-impulse accuracy, same order | 1.00, 0.82, 0.83, 1.00, 1.00, 0.99 |
 
-So position is stored as a phase and read by matched filters; in the example adjacent positions are 45° apart, so a decision flips when inputs after q move the state's angle by more than 22.5°. Positions 8 and 9 fall off the wheel and lean on the third readout direction and the increment neuron's vote. W_hh's rotating modes sit at 67° and 97°, so the 45° step comes from the gated dynamics after the 2nd-max event, not from W_hh alone.
+On two-impulse inputs, then, position is a phase read by matched filters. On Gaussian inputs it is not the decision. Raw output: [phase_plane](../../results/experiments/phase_plane.txt).
+
+| Fact | Number |
+|---|---|
+| Agreement with the full model when W_oh is truncated to its top 1 / 2 / 3 / 4 singular directions, example | 0.20 / 0.37 / 0.45 / 0.46 (zoo seeds 0.15–0.49) |
+| Plane vector of h_10 by exact per-input contribution: mean size of the 2nd max's part; of the other nine; of the sum | 5.5; 4.3; 2.5 |
+| The other nine inputs' part along the 2nd max's: mean | −3.8 (they cancel most of it) |
+| Variance of a step's push per unit input explained by its offset from q; by offset, side of p, and rank | 0.01; 0.14 |
+
+So the plane vector is a small residual of large cancellations, and the decision uses all ten readout directions: the satellites, read at 1–7 but running at O(10–30), carry as much of every logit as the comparators do. Positions 8 and 9 fall off the wheel even on two-impulse inputs and lean on the increment neuron's vote.
 
 ## Open
-- What each satellite computes.
-- Which gate sequence after the 2nd-max event makes the per-step rotation 45°, and how later inputs perturb the phase.
+- What each satellite computes is answered at the level of tuning: each is a place cell for the age of the max and of the 2nd max ([votes.md](votes.md)). Not yet: why the readout rows take the shapes they do.
+- Which gate sequence after the 2nd-max event makes the two-impulse rotation 45° per step.

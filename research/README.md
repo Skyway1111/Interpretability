@@ -5,12 +5,12 @@
 
 **Question.** What does each neuron and weight of ARC's M_{16,10} do, how does it decide, and what does changing a weight do, stated mechanistically and well enough for a human to explore? ARC's bar, an accuracy estimate that matches sampling at equal ops on the noisy suite, is a yardstick ([prior-work.md](prior-work.md), terms in [notation.md](notation.md)).
 
-**Where it stands.** The skeleton is known: a six-neuron core, ten satellites, and a readout that stores the 2nd max's position as a phase in a 2-D plane ([circuit.md](findings/circuit.md)). Weight noise acts as a per-step bias of size σ‖h‖ ([noise.md](findings/noise.md)). No estimator beats sampling ([benchmarks.md](../benchmarks.md)); the residual is high-dimensional in input coordinates ([errors.md](findings/errors.md)), so the next place to look is the readout plane.
+**Where it stands.** The account has four parts, each deduced from the weights and checked on Gaussian inputs. A six-neuron core computes the running max, the increment, and comparators ([circuit.md](findings/circuit.md)). Every neuron is a place cell for when the max and the 2nd max arrived, its tuning the impulse response of the gated recurrence, and the readout turns those into votes: each input votes for its own position by its value, the max against itself; one reference route per (p, q) is the model on 92% of inputs ([votes.md](findings/votes.md)). Weight noise smooths each input's margin by a width the weights give, and which weights matter follows from 270 reference inputs ([noise.md](findings/noise.md), [whatif.md](findings/whatif.md)). No estimator beats sampling ([benchmarks.md](../benchmarks.md)); the residual is near-tie gate flips ([errors.md](findings/errors.md)).
 
 **Frontier.**
-- The decision in the readout plane: is the residual a sum of per-rank pushes on the phase, and which gate sequence makes the 45° step?
-- What-if for a weight: does a first-order margin model predict which inputs flip under weight noise, so every weight's effect has a closed form?
-- What each satellite computes.
+- Why the readout rows take their shapes: the decoder of the age code, derived rather than read off.
+- The near-tie residual as gate flips of the reference route: which gates, and can their flip probability be written down?
+- An explorer that shows all of this: neurons, links, votes per input, and what-if per weight.
 - Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
 
 ## How this tree works
@@ -47,4 +47,6 @@
 | [noise](findings/noise.md) | W_hh is the fragile matrix: N(0, 0.002²) noise costs 2–11 points of accuracy, while W_hi and W_oh shrug it off. |
 | [orderings](findings/orderings.md) | At typical magnitudes the example model is exactly right on 3,627,397 of 3,628,800 orderings; nearly all its error comes from magnitudes. |
 | [training](findings/training.md) | The skeleton is done by 2^24 sequences, at about 75% accuracy; the last 14–22 points come over the remaining 98% of training. |
+| [votes](findings/votes.md) | Per route the logits are exact sums of votes: each input votes for its own slot by its value, except the max, which votes against itself. |
+| [whatif](findings/whatif.md) | Accuracy hangs on a few recurrent weights into the comparators and the running max: a step of 0.02 on W_hh[7,2] costs 20 points. |
 <!-- index:end -->

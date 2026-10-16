@@ -49,6 +49,22 @@ def exact_acc(w, y) -> tuple[Fraction, float, th.Tensor]:
     return Fraction((pred == pos[:, 1]).sum().item(), N_ORD), (top[:, 0] - top[:, 1]).min().item(), pred
 
 
+def contributions(w, x: th.Tensor) -> th.Tensor:
+    """(N, 10, 16): the part of h_10 each input x_t contributes, P_t W_hi x_t with P_t the gated product of W_hh.
+    Exact by piecewise linearity: the ten parts sum to h_10."""
+    Wi, Wh, _ = (th.tensor(a, dtype=x.dtype, device=x.device) for a in w)
+    h = th.zeros(len(x), D_HID, dtype=x.dtype, device=x.device)
+    C = th.zeros(len(x), N_IN, D_HID, dtype=x.dtype, device=x.device)
+    for t in range(N_IN):
+        z = h @ Wh.T + x[:, t, None] * Wi
+        on = (z > 0).to(x.dtype)
+        C = C @ Wh.T
+        C[:, t] = x[:, t, None] * Wi
+        C = C * on[:, None]
+        h = z * on
+    return C
+
+
 def inputs(n: int, seed: int) -> th.Tensor:
     g = th.Generator(device=DEV).manual_seed(seed)
     return th.randn(n, 10, generator=g, device=DEV, dtype=th.float64)
