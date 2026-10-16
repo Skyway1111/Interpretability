@@ -6,8 +6,8 @@ computed exactly: the state before position q is fixed; from q on, each piece's 
 breakpoints are roots of 16 affine functions; at the end each piece's correct set is an interval, weighed by S's law
 N(0, 1) restricted to (T, M). Families are enumerated. (T, M | T) are stratified by equal conditional mass, K_T x K_M per
 family; within each stratum the position, and the seven lower inputs (quantiles of N(0, 1) truncated above at T), come
-from a Kronecker sequence over (family, stratum). That sequence is quasi-random: this estimator is deterministic but not
-mechanistic in the repo's sense. Ops: every multiply-add of the line tracking, plus the inverse CDFs per node.
+from the family-stratified lattice (az/estimators/lattice.py, which this variant extends with the exact S-integral; at
+equal ops the two tie). Ops: every multiply-add of the line tracking, plus the inverse CDFs per node.
 """
 from functools import cache
 

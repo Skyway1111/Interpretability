@@ -9,3 +9,7 @@
 - **The Bash tool cuts commands near 7,700 characters.** Put long scripts in files, not heredocs.
 - **`python -I` drops `PYTHONUTF8`.** Redirected output with σ or ≈ can fail under cp1252; use `python -I -X utf8`.
 - **GPU least squares on collinear features returns garbage, not an error.** With (p, q) fixed, M and S are copies of input columns; adding both gave R² below a nested model and NaN. Keep feature sets non-collinear.
+- **A design picked on the bench suite scores better there than it will elsewhere.** Every deterministic point set is a draw from a spread of scores (`results/experiments/lattice_shifts.txt`): settle designs on the held-out suite of `experiments/lattice_validation.py` (noise seeds 5000 + i), then score the bench suite once.
+- **The bench truth resolves errors down to about 8.5e-5 only.** It is 2^24 inputs per model; near 1e10 ops an estimator's RMSE meets it. Use the 2^30-input truth of `experiments/sline_convergence.py` to measure below that.
+- **`experiments.common` turns autograd off on import.** Wrap gradient code in `th.enable_grad()`.
+- **Check the gate's exit status, not its piped output.** `python -m az.check --fix | head` always exits 0, so a doc failure can slip into a commit.
