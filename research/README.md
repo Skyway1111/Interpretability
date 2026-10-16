@@ -8,9 +8,9 @@
 **Where it stands.** No mechanistic estimator beats sampling at any budget yet; the scoreboard is [benchmarks.md](../benchmarks.md). The skeleton is legible, but accuracy lives in a high-dimensional residual ([errors.md](findings/errors.md)).
 
 **Frontier.**
+- Accuracy as a function of magnitudes alone: orderings are exactly solved at typical magnitudes ([orderings.md](findings/orderings.md), [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md)).
+- Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
 - A representation that keeps exact zeros: [spike-slab-mixture](angles/spike-slab-mixture.md).
-- What the satellites compute: [circuit.md](findings/circuit.md). What training adds after the skeleton is done, where the unexplained accuracy is learned: [training-dynamics](angles/training-dynamics.md).
-- The high-compute anchor: [exact-accuracy](angles/exact-accuracy.md).
 
 ## How this tree works
 - `findings/`: one topic per file. Measured facts, each row linking its raw output in `results/experiments/`.
@@ -26,6 +26,7 @@
 | [training-dynamics](angles/training-dynamics.md) | active | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.bench` keeps whatever lowers mse/samp. |
 | [exact-accuracy](angles/exact-accuracy.md) | proposed | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
+| [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | proposed | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [spike-slab-mixture](angles/spike-slab-mixture.md) | proposed | ADF keyed also on which neurons are active, so inactive ones stay exactly 0: fixes ADF's main failure, but cost is the risk. |
 | [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
@@ -43,5 +44,6 @@
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
 | [linearity](findings/linearity.md) | Locally linear, not low-dimensional: patterns stay diverse with the input ordering fixed, and no natural coordinates linearize margins. |
 | [noise](findings/noise.md) | W_hh is the fragile matrix: N(0, 0.002²) noise costs 2–11 points of accuracy, while W_hi and W_oh shrug it off. |
+| [orderings](findings/orderings.md) | At typical magnitudes the example model is exactly right on 3,627,397 of 3,628,800 orderings; nearly all its error comes from magnitudes. |
 | [training](findings/training.md) | The skeleton is done by 2^24 sequences, at about 75% accuracy; the last 14–22 points come over the remaining 98% of training. |
 <!-- index:end -->

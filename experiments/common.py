@@ -1,6 +1,8 @@
 """Shared setup for experiments: Gaussian inputs on the GPU and their rank structure."""
 import torch as th
 
+from az.model import trace
+
 th.set_grad_enabled(False)
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
@@ -26,8 +28,6 @@ def role_r2(w, x: th.Tensor, first: int = 3, decode: bool = False) -> th.Tensor:
     After reading x_0..x_k: max = max(0, x_0..x_k), lagged = the same without x_k, max\\x[-j] drops x_{k-j+1},
     2nd max = max(0, second largest), last = x_k. Steps k >= first.
     """
-    from az.model import trace
-
     h = th.relu(trace(w, x)[1])
     zero = th.zeros(len(x), 1, dtype=x.dtype, device=x.device)
     feats = []
@@ -36,8 +36,8 @@ def role_r2(w, x: th.Tensor, first: int = 3, decode: bool = False) -> th.Tensor:
         top2 = seen.topk(2, dim=1).values
         last = x[:, k]
         mx = top2[:, 0]
-        loo = lambda j: th.cat([seen[:, : k + 1 - j], seen[:, k + 2 - j :]], 1).max(1).values
-        feats.append(th.stack([loo(0), mx, mx - loo(0), mx - last, loo(1) - last, loo(2) - last,
+        loo = [th.cat([seen[:, : k + 1 - j], seen[:, k + 2 - j :]], 1).max(1).values for j in range(3)]
+        feats.append(th.stack([loo[0], mx, mx - loo[0], mx - last, loo[1] - last, loo[2] - last,
                                top2[:, 1].clamp(min=0), th.relu(top2[:, 1] - last), th.relu(last), th.relu(-last)], 1))
     F = th.stack(feats, 1).reshape(-1, len(ROLES))
     H = h[:, first:].reshape(-1, 16)

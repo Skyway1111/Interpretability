@@ -9,7 +9,7 @@
 Phase 3 adds the accuracy that the legible skeleton doesn't explain. If the phase-3 changes are few or structured (one weight block, one mechanism), they name what the estimator must capture, and the 2^24 checkpoint is a simpler model to explain first.
 
 ## Next experiments
-1. **Splice:** start from each seed's 2^24 weights, replace one block (W_oh; W_hh rows of the decodable core; the rest) with its 2^30 values, and measure the accuracy recovered.
+1. **Localize phase 3 with dense checkpoints.** Splicing and straight-path attribution both fail between zoo checkpoints, which are too far apart ([training.md](../findings/training.md)). Retrain seeds with checkpoints every few hundred steps, then attribute along fair segments.
 2. **Error set over time:** rerun [error_set_dimension](../../experiments/error_set_dimension.py) per checkpoint. Does the share of error variance that low-dimensional features explain fall as accuracy rises?
 3. **Seed 2's switch at 2^25:** which neurons change role, and does its error set differ from the other seeds'?
 

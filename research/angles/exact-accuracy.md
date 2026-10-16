@@ -10,8 +10,9 @@
 2. Enumerate by exact 1-D sweeps through the network (find each breakpoint along a line), recursively over input dimensions, with GPU batching.
 3. Measure each cell exactly: on an ordering cone, a Gaussian cone measure with few active facets.
 
-## A cheaper route: exact accuracy of a state machine
-`Learn2Fly/verify.py` (`prove`) searches a model's and a checker's states together, and returns the shortest counterexample, per-state invariants, and exact accuracy as a `Fraction` by counting paths. Written as a machine over rank events (new max, new 2nd max, neither), the six-neuron core has rational transition probabilities, because rank orders of i.i.d. inputs are uniform. That gives the skeleton's exact accuracy, a mechanistic baseline the satellites must then correct. `V3R1T4S/adderboard/submission/tiny2.py` (`prove`) adds the margin to the nearest readout breakpoint per region, which bounds how much W_hh noise each region survives. Paths are relative to `C:\Users\skywa\Desktop\claude-code`.
+## The state-machine route, and what replaced it
+`Learn2Fly/verify.py` (`prove`) computes exact accuracy as a `Fraction` by counting a model's paths, but only for discrete inputs. A rank-event machine for this model's "skeleton" fails twice over: the six-neuron core alone scores chance ([circuit.md](../findings/circuit.md)), and decisions depend on magnitudes, not just order.
+What does work exactly: the full model's accuracy over all 10! orderings of a fixed magnitude set, as a fraction certified against float rounding ([orderings.md](../findings/orderings.md)). Gaussian accuracy is that quantity averaged over magnitude sets, so exact accuracy now reduces to the magnitude integral: [order-exact-magnitude-quadrature](order-exact-magnitude-quadrature.md). `V3R1T4S/adderboard/submission/tiny2.py` (`prove`) adds per-region margins to the nearest readout breakpoint, a way to bound how much W_hh noise each region survives. Paths are relative to `C:\Users\skywa\Desktop\claude-code`.
 
 ## Success criterion
 Accuracy of `example` to 10^-6, at a stated op count. That count is the budget above which this estimator beats sampling.
