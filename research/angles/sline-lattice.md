@@ -1,6 +1,6 @@
 # Exact S-lines on a family-stratified lattice
 
-> Integrate the 2nd max's value exactly, where both near-tie wedges lie, and cover the rest by a lattice: mse/samp 0.37–0.91 from 2.5e7 to 1.3e10.
+> Integrate the 2nd max's value exactly, where both near-tie wedges lie, and cover the rest by a lattice: mse/samp 0.37–0.91 at 2.5e7–1.3e10.
 > Deterministic, but its lower inputs and stratum positions come from a quasi-random Kronecker sequence; strict quadrature rules and designs lose. Whether that counts as mechanistic is the open question.
 
 **Status:** active

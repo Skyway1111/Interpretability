@@ -25,7 +25,7 @@
 ### Angles
 | Angle | Status | Summary |
 |---|---|---|
-| [sline-lattice](angles/sline-lattice.md) | active | Integrate the 2nd max's value exactly, where both near-tie wedges lie, and cover the rest by a lattice: mse/samp 0.37–0.91 from 2.5e7 to 1.3e10. |
+| [sline-lattice](angles/sline-lattice.md) | active | Integrate the 2nd max's value exactly, where both near-tie wedges lie, and cover the rest by a lattice: mse/samp 0.37–0.91 at 2.5e7–1.3e10. |
 | [training-dynamics](angles/training-dynamics.md) | active | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.bench` keeps whatever lowers mse/samp. |
 | [exact-accuracy](angles/exact-accuracy.md) | proposed | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
