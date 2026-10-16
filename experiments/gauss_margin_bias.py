@@ -78,7 +78,7 @@ for level in [(7, 8), (12, 12)]:
     by_g2 = np.zeros((4, n_g))
     for i, w in enumerate(models):
         emp, orc = node_cells(w, nodes)
-        mu, sd = moments(w, level)
+        mu, sd = moments(w, nodes)
         des = th.special.ndtr(-mu / sd).cpu().numpy()
         cells = np.stack([tru[i], mass * emp.mean(1), mass * orc.mean(1), mass * des.mean(1)])  # error mass per cell
         rows.append(cells.sum(1))
