@@ -34,6 +34,8 @@ Hold everything but S and move it from T to M: the model is piecewise linear wit
 | Exact integral against 2,000 nodes, max difference | 0.0007 | 0.0006 | 0.0005 |
 | Passes per line, mean and 90th percentile | 4.9, 9.3 | 7.7, 14.5 | 4.4, 8.2 |
 
+Tracking inward from the two ends until the first correctness switch, instead of the whole line, does not pay ([tent_law](../../results/experiments/tent_law.txt), part 1): it costs 3.5–3.9 passes against 4.4–7.5, because the pieces are created late in the line's steps and the full tracking already shares the early ones; and it misses the lines that are correct at both ends and wrong between, 1.5–3% of the error mass, a bias of +0.0028 to +0.0031. A third of the lines need more than one piece from an end.
+
 ## Lattice luck
 With the lattice's offset replaced by 16 random Cranley-Patterson shifts, the shipped offset proves typical ([lattice_shifts](../../results/experiments/lattice_shifts.txt)):
 

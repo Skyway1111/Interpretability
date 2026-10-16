@@ -13,3 +13,5 @@
 - **The bench truth resolves errors down to about 8.5e-5 only.** It is 2^24 inputs per model; near 1e10 ops an estimator's RMSE meets it. Use the 2^30-input truth of `experiments/sline_convergence.py` to measure below that.
 - **`experiments.common` turns autograd off on import.** Wrap gradient code in `th.enable_grad()`.
 - **Check the gate's exit status, not its piped output.** `python -m az.check --fix | head` always exits 0, so a doc failure can slip into a commit.
+- **Importing an experiment runs it.** Experiments are scripts with their body at module level; to reuse one's functions (`merge_ladder` reuses `error_cells`), guard the body with `if __name__ == "__main__":` first.
+- **Along the 2nd max's line the error set is not only the two end wedges.** Lines correct at both ends and wrong between hold 1.5–3% of the error mass, a bias of 3×10^-3 for any method that tracks inward from the ends and stops (`results/experiments/tent_law.txt`).

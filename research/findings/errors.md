@@ -20,6 +20,9 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 | Error variance explained by gaps; + (p,q); + (p,q,r); + sign count | 0.15; 0.24; 0.38; 0.53 | [error_set_dimension](../../results/experiments/error_set_dimension.txt) |
 | Same for noisy example, clean s0, noisy s0 (all features) | 0.68, 0.47, 0.63 | same |
 | Moving only S from T to M (s0/0, example/0, s4/0 copies): error share at the T end; lines with at most two correctness switches | 0.70, 0.84, 0.73; 0.99 | [sline_structure](../../results/experiments/sline_structure.txt) |
+| Same: error mass on lines correct at both ends and wrong between, in accuracy; share of the error | 0.0029, 0.0028, 0.0031; 1.5–3% | [tent_law](../../results/experiments/tent_law.txt) |
+| Inside a (family, record history) cell: midpoint of two error points is correct; activation patterns among a cell's error points, mean | 0.23–0.33; 134–193 | [error_cells](../../results/experiments/error_cells.txt) |
+| Gate bits an input differs from its cell's majority route, mean; accuracy cost of forcing all of them to the majority | 6–10; 0.03–0.06 | [merge_ladder](../../results/experiments/merge_ladder.txt) |
 | Twelve noisy copies: sd of the error rate across the 720 families; its share of the indicator's variance | 0.06–0.23; 0.04–0.28 | [family_variance](../../results/experiments/family_variance.txt) |
 | Same: across-family variance explained by p, q, r main effects; the (p, q) pair; all position pairs | 0.21–0.55; 0.39–0.84; 0.62–0.94 | same |
 

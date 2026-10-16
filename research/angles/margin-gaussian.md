@@ -64,5 +64,17 @@ So with 16 runs per node, the quadrature over (family, T, g) would have to beat 
 ## Do not repeat
 Sharing the gap plane by interpolation, central designs over the lower inputs, the presumption or the fold on coarse cells, scale-free cells, Latin family subsets. Each is measured above.
 
-## What would revive it
-A closed-form law for the margin over a whole cell or family that is not Gaussian: the oracle errors above are negative at every size, so the true law has lighter wrong-side tails than the Gaussian fit. Or an exact integral of each family's near-tie boundary. Either would let one evaluation cover far more mass than a fine cell.
+## The wedge law, tested
+The revival named here was a closed-form law for the wedge widths over the lower inputs, so that one evaluation covers a coarse cell. Measured at the T end: the tie margin m_T (l_q minus the best other logit at S = T) and its slope, 512 configurations (family, T, M) with 1,024 draws of the lower inputs each. Raw output: [tent_law](../../results/experiments/tent_law.txt).
+
+| Fact | s0/0 | example/0 | s4/0 |
+|---|---|---|---|
+| Error mass in interior wrong intervals of S-lines, which no end-wedge law sees | 0.0029 | 0.0028 | 0.0031 |
+| First-order wedge max(0, −m_T / slope) minus the exact wedge, mass over the line | +0.023 | +0.045 | −0.001 |
+| Draws whose margin falls as S rises from the tie; falling and wrong | 0.035; 0.018 | 0.044; 0.020 | 0.061; 0.029 |
+| P(m_T < 0): Gaussian with the draws' moments, bias and per-configuration rms | +0.004, 0.053 | +0.007, 0.047 | +0.007, 0.045 |
+| Same with the 16-run design's moments | +0.003, 0.071 | +0.002, 0.055 | +0.007, 0.067 |
+| Largest lower input exact (slot and 16 value bins), Gaussian residual per bin, oracle moments | +0.001, 0.016 | +0.001, 0.010 | +0.001, 0.012 |
+| Skewness of m_T over the lower inputs; share of its variance the largest lower input explains | −0.79; 0.49 | −0.71; 0.58 | −0.65; 0.53 |
+
+So the wedge is not the first linear piece's margin over its slope, the tie margin is not Gaussian over the lower inputs (per-configuration rms 0.05 on a probability near 0.5), and the composition the brief names, the largest lower input exact with a Gaussian for the rest, is three to four times better only with oracle moments from a thousand draws per configuration. Nor can the cells coarsen: with S integrated exactly and the lower inputs on the Kronecker sequence, putting (T, M) at their strata's medians instead of spreading them biases the estimate by +0.019 at 9 and 36 strata per family ([sline_structure](../../results/experiments/sline_structure.txt), part 3). Closed.
