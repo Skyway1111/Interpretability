@@ -5,49 +5,19 @@ Gaussian accuracy = E over sorted magnitudes y of acc(y), where acc(y) averages 
 the top two logits certifies that float rounding cannot flip a decision.
 Finding: research/findings/orderings.md
 """
-import itertools
-from fractions import Fraction
-from math import factorial
-
 import numpy as np
-import torch as th
-from scipy import integrate
-from scipy.stats import norm
 
-from az.model import NAMES, load, logits
+from az.model import NAMES, load
 from az.zoo import SEEDS, SEQS, checkpoint
-from experiments.common import DEV
+from experiments.common import N_ORD as N, exact_acc, order_stat_means, orderings
 
-N = factorial(10)
-PERMS = th.tensor(list(itertools.permutations(range(10))), dtype=th.long, device=DEV)  # PERMS[k, rank] = position
-LABEL = PERMS[:, 1]
-
-
-def order_stat_means():
-    """E[y_k] for the sorted values of 10 i.i.d. N(0,1), by deterministic quadrature."""
-    def dens(y, k):
-        return y * factorial(10) / (factorial(k - 1) * factorial(10 - k)) * norm.cdf(y) ** (10 - k) * norm.sf(y) ** (k - 1) * norm.pdf(y)
-
-    return np.array([integrate.quad(dens, -12, 12, args=(k,), epsabs=1e-13)[0] for k in range(1, 11)])
+POS = orderings()[1]  # POS[j, rank] = position
+LABEL = POS[:, 1]
 
 
 def exact(ws, y):
     """Per model: (accuracy as Fraction, smallest top-2 logit gap, prediction per ordering)."""
-    vals = th.tensor(y, dtype=th.float64, device=DEV)
-    out = []
-    for w in ws:
-        hits, gap, preds = 0, np.inf, []
-        for s in range(0, N, 2**20):
-            p = PERMS[s : s + 2**20]
-            x = th.empty(len(p), 10, dtype=th.float64, device=DEV).scatter_(1, p, vals.expand(len(p), 10))
-            L = logits([w], x[None])[0]
-            top = L.topk(2, dim=1).values
-            gap = min(gap, (top[:, 0] - top[:, 1]).min().item())
-            pred = L.argmax(1)
-            hits += (pred == LABEL[s : s + 2**20]).sum().item()
-            preds.append(pred)
-        out.append((Fraction(hits, N), gap, th.cat(preds)))
-    return out
+    return [exact_acc(w, y) for w in ws]
 
 
 mu = order_stat_means()
@@ -62,7 +32,7 @@ for pname, y in profiles.items():
 # Example model at the mean profile: what the order-level errors look like.
 acc, gap, pred = exact(models[:1], mu)[0]
 wrong = pred != LABEL
-p, q, r = PERMS[:, 0], PERMS[:, 1], PERMS[:, 2]
+p, q, r = POS[:, 0], POS[:, 1], POS[:, 2]
 print(f"\nexample, mean profile: exactly {acc} = {float(acc):.6f}; wrong on {wrong.sum().item()} of {N} orderings")
 def rate(m):
     return f"{wrong[m].double().mean().item():.4f}"

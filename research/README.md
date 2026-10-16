@@ -8,7 +8,7 @@
 **Where it stands.** No mechanistic estimator beats sampling at any budget yet; the scoreboard is [benchmarks.md](../benchmarks.md). The skeleton is legible, but accuracy lives in a high-dimensional residual ([errors.md](findings/errors.md)).
 
 **Frontier.**
-- Accuracy as a function of magnitudes alone: orderings are exactly solved at typical magnitudes ([orderings.md](findings/orderings.md), [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md)).
+- A cheap acc(y) at near-ties. Gaps and sign count explain 81–85% of acc(y), but near-ties depend on the order of the lower ranks ([orderings.md](findings/orderings.md)).
 - Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
 - A representation that keeps exact zeros: [spike-slab-mixture](angles/spike-slab-mixture.md).
 
@@ -26,9 +26,9 @@
 | [training-dynamics](angles/training-dynamics.md) | active | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.bench` keeps whatever lowers mse/samp. |
 | [exact-accuracy](angles/exact-accuracy.md) | proposed | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
-| [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | proposed | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [spike-slab-mixture](angles/spike-slab-mixture.md) | proposed | ADF keyed also on which neurons are active, so inactive ones stay exactly 0: fixes ADF's main failure, but cost is the risk. |
 | [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
+| [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
 | [tie-wedge](angles/tie-wedge.md) | parked | Error mass as an integral over tie hyperplanes of margin / slope: continuous instead of an indicator, but still 9-D. |
 | [verification-bnb](angles/verification-bnb.md) | parked | Certify input boxes correct by bound propagation, split the rest: boxes straddling the 9-D boundary shrink like N^(-1/9). |

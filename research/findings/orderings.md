@@ -2,11 +2,12 @@
 
 > At typical magnitudes the example model is exactly right on 3,627,397 of 3,628,800 orderings; nearly all its error comes from magnitudes.
 > Its 1,403 order-level errors all have the 2nd max first and the max last. Gaussian accuracy is the average over magnitude sets y of acc(y), the exact accuracy over all orderings of y: median 0.997, with a heavy tail at near-ties and ≤ 1 positive.
+> acc(y) is low-dimensional: gaps and sign count explain 81–85% of its variance. Near-ties, which hold the error, also depend on the order of the lower ranks.
 
 ## Method
-i.i.d. inputs = sorted magnitudes y × a uniformly random ordering. acc(y) enumerates all 10! orderings exactly; the smallest top-2 logit gap (≥ 1e-7, logits O(100)) certifies float64 rounding cannot flip a decision. Raw output: [permutation_exact](../../results/experiments/permutation_exact.txt).
+i.i.d. inputs = sorted magnitudes y × a uniformly random ordering. `exact_acc` (`experiments/common.py`) walks the prefix tree of all 10! orderings: 6.2M recurrent steps, 2.3e9 ops per model and y. The smallest top-2 logit gap, at least 2.9e-11 against float64 rounding near 1e-12 for logits O(100), certifies that no decision flips. Raw output: [permutation_exact](../../results/experiments/permutation_exact.txt), [order_exact_magnitude_quadrature](../../results/experiments/order_exact_magnitude_quadrature.txt).
 
-## Evidence
+## Order structure at fixed magnitudes
 | Fact | Number |
 |---|---|
 | E[sorted N(0,1)^10], the "mean" magnitude set | 1.539, 1.001, 0.656, 0.376, 0.123, then mirrored |
@@ -19,7 +20,22 @@ i.i.d. inputs = sorted magnitudes y × a uniformly random ordering. acc(y) enume
 | Same, s0 | 0.914 ± 0.007 (truth 0.910), 0.979, 23% |
 | Example, mean acc(y) when S−T < 0.1 (22% of sets) / otherwise / ≤ 1 positive (3%) | 0.867 / 0.971 / 0.27 |
 
+## acc(y) as a function of magnitudes
+Grid rows hold T and the ranks below it at the mean set. "Families" are the 720 (p, q, r) position triples, 5,040 orderings each.
+
+| Fact | Number |
+|---|---|
+| acc at S−T = 0.01, 0.05, 0.1, 0.5, with M−S = 0.5: example; s0 | 0.73, 0.97, 0.99, 1.00; 0.62, 0.90, 0.97, 0.99 |
+| Example at S−T = 0.01, as M−S grows 0.01, 0.1, 1.0: acc peaks, then falls | 0.60, 0.77, 0.69 |
+| sd of acc when y_4..y_10 are redrawn given T, at S−T = 0.02 / 0.1 / 0.5 (six models, 32 draws) | 0.028–0.043 / 0.002–0.011 / 0.0002–0.006 |
+| At S−T = 0.02: acc at the mean set minus mean acc over those draws (six models) | +0.005 to +0.020 |
+| Families holding 90% of errors at S−T = 0.05 / 0.01: example; s0 | 62 / 272; 171 / 351 |
+| At S−T 0.05, S−T 0.01, M−S 0.05 near-ties: share of errors in families ≥ 95% wrong (example, s0) | 0.08–0.37 |
+| Same near-ties: \|acc − acc if each family took its majority decision\| | 0.003–0.040 |
+| Held-out variance of acc(y) explained, 2,048 random sets: gaps / gaps + signs (example, s0, noisy example, noisy s0) | 0.41, 0.67, 0.62, 0.79 / 0.81, 0.84, 0.85, 0.85 |
+| Residual sd of acc(y) after gaps + signs, same four models | 0.060, 0.062, 0.063, 0.072 |
+
 ## Meaning for the challenge
-The order logic is essentially solved, and solved exactly: the model's ordering behavior at typical magnitudes is a finite, enumerable fact. The hard part is acc(y) as a function of magnitudes. An estimator that integrates orderings combinatorially and magnitudes by quadrature would need acc(y) cheaply: [order-exact-magnitude-quadrature](../angles/order-exact-magnitude-quadrature.md).
+The order logic is solved exactly: the model's ordering behavior at typical magnitudes is a finite, enumerable fact. Averaging over orderings makes the error far more low-dimensional than per input, where the same bins explain 16–28% ([errors.md](errors.md)). The rest of acc(y) sits at near-ties, where the order of the lower ranks decides, so no table of 720 families and no plug-in of the mean set reproduces it. That parks [order-exact-magnitude-quadrature](../angles/order-exact-magnitude-quadrature.md).
 
 Across training, the same method splits each checkpoint's error into order-level and magnitude-level parts: [training.md](training.md).

@@ -1,10 +1,52 @@
-"""Shared setup for experiments: Gaussian inputs on the GPU and their rank structure."""
-import torch as th
+"""Shared setup for experiments: Gaussian inputs on the GPU, their rank structure, and exact accuracy over orderings."""
+import itertools
+from fractions import Fraction
+from functools import cache
+from math import factorial
 
-from az.model import trace
+import numpy as np
+import torch as th
+from scipy import integrate
+from scipy.stats import norm
+
+from az.model import D_HID, N_IN, trace
 
 th.set_grad_enabled(False)
 DEV = "cuda" if th.cuda.is_available() else "cpu"
+N_ORD = factorial(N_IN)
+
+
+def order_stat_means() -> np.ndarray:
+    """E[y_k] for the sorted values of 10 i.i.d. N(0,1), by deterministic quadrature."""
+    def dens(y, k):
+        return y * N_ORD / (factorial(k - 1) * factorial(10 - k)) * norm.cdf(y) ** (10 - k) * norm.sf(y) ** (k - 1) * norm.pdf(y)
+
+    return np.array([integrate.quad(dens, -12, 12, args=(k,), epsabs=1e-13)[0] for k in range(1, 11)])
+
+
+@cache
+def orderings() -> tuple[th.Tensor, th.Tensor]:
+    """All 10! orderings in lexicographic order: seq[j, t] = rank (0 = largest) fed at step t; pos[j, rank] = its step."""
+    it = itertools.chain.from_iterable(itertools.permutations(range(N_IN)))
+    seq = th.from_numpy(np.fromiter(it, np.int8, N_IN * N_ORD).reshape(-1, N_IN)).to(DEV, th.long)
+    return seq, seq.argsort(1)
+
+
+def exact_acc(w, y) -> tuple[Fraction, float, th.Tensor]:
+    """Accuracy of w over all 10! orderings of magnitudes y (largest first), exactly; the smallest top-2 logit gap,
+    which certifies float64 rounding cannot flip a decision; and the prediction per ordering of orderings().
+    Orderings share prefixes, so the pass walks the prefix tree: 6.2M recurrent steps instead of 36M."""
+    seq, pos = orderings()
+    vals = th.as_tensor(np.ascontiguousarray(y), dtype=th.float64, device=DEV)
+    Wi, Wh, Wo = (th.tensor(a, dtype=th.float64, device=DEV) for a in w)
+    h = th.zeros(1, D_HID, dtype=th.float64, device=DEV)
+    for t, m in enumerate(range(N_IN, 0, -1)):
+        x = vals[seq[:: factorial(m - 1), t]].view(-1, m, 1)
+        h = th.relu((h @ Wh.T)[:, None] + x * Wi).reshape(-1, D_HID)
+    L = h @ Wo.T
+    top = L.topk(2, dim=1).values
+    pred = L.argmax(1)
+    return Fraction((pred == pos[:, 1]).sum().item(), N_ORD), (top[:, 0] - top[:, 1]).min().item(), pred
 
 
 def inputs(n: int, seed: int) -> th.Tensor:
