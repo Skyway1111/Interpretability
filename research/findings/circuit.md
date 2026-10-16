@@ -73,7 +73,20 @@ Treat each (step, neuron) gate as a station. Round 0 freezes every gate at a ref
 
 So for the seeds a fixed set of stations, each a threshold on one input with a broadcast fixed by the reference route, accounts for 89% of near-tie decisions, and the rest is stations retuning stations, three rounds for 99% and five for 99.9%. Round 1 overestimates the error by 4–8 points: the later gates compensate for earlier deviations, so the cascade is self-correcting. The example's satellites take almost no direct input (|W_hi| 0.05–0.3) and read the core's state instead, so round 1 is worse than round 0 for it and the cascade runs past six rounds. Round 1 alone is a box partition of the lower inputs and could be integrated in closed form; every later round needs the actual states, so the account is as long as the computation ([requirements.md](../requirements.md)).
 
+Which stations carry it, 2^19 draws at the tie, clean example and three copies ([cascade_stations](../../results/experiments/cascade_stations.txt)); the explorer shows the clean example's maps and, for any input, its own cascade (`why this answer`).
+
+| Fact | example | s0/0 | s4/0 |
+|---|---|---|---|
+| Gates off the reference per draw: flipped at round 1; retuned later | 7.8; 8.8 | 6.6; 4.1 | 6.3; 4.0 |
+| Stations firing at round 1 per draw, by step 0, 1, 2 … 9 | 3.7, 1.2, 0.9, 0.6, 0.6, 0.4, 0.3, 0.1, 0.1, 0.0 | 3.7, 0.9, 0.6, 0.4, 0.4, 0.3, 0.1, 0.1, 0.1, 0.1 | 3.7, 1.1, 0.4, 0.3, 0.3, 0.2, 0.1, 0.1, 0.1, 0.1 |
+| The first input's sign, when position 0 is a lower input: share of draws it flips every step-0 gate on; retuned gates with it, without it | 0.23; 16.3, 6.5 | 0.23; 7.2, 3.2 | 0.23; 7.0, 3.1 |
+| Share of retunings at the steps that read M, S or T | 0.40 | 0.45 | 0.47 |
+| Ten most active stations after step 0, their share of round-1 flips | core gates n6, n8, n1, n4, n7 at steps 1–4; 0.41 | n3, n6, n12, n5 at steps 1–4; 0.52 | n4, n11, n12, n15 at steps 1–4; 0.64 |
+| Ten most retuned gates, their share of retunings | n2, n13, n0, n5, n9 at step 1, n15 at 4–5; 0.29 | n14 at steps 1–4, n11, n3; 0.38 | n3, n4, n11, n14 at steps 1–2; 0.39 |
+| Distinct round-1 flip sets; sets holding 50% / 90% of draws | 39,712; 62 / 7,457 | 23,294; 46 / 3,380 | 20,278; 17 / 2,101 |
+
+The stations are the early steps: before the max arrives the state is small and each lower input's sign and size set the gates, and once it has arrived the lower inputs flip almost nothing directly (0.1 per step from step 6 on). The largest station is the first input's sign, which flips all sixteen step-0 gates and doubles the cascade. On the example the stations are the core's comparator and record gates at steps 1–4 and the retuning lands on the satellites; on the seeds a few satellites fire and one or two take the retuning. Two fifths of the retuning falls on the steps that read M, S and T: the lower inputs' early stations change how the top three are processed. The flip sets have a long tail, so there is no short list of stations: 17–62 sets cover half the draws and thousands the rest.
+
 ## Open
 - What each satellite computes is answered at the level of tuning: each is a place cell for the age of the max and of the 2nd max ([votes.md](votes.md)). Not yet: why the readout rows take the shapes they do.
 - Which gate sequence after the 2nd-max event makes the two-impulse rotation 45° per step.
-- Which stations carry the cascade: the (step, neuron) gates whose flips at round 1 most often change later rounds' gates, per model.

@@ -29,6 +29,7 @@ from experiments.common import DEV
 
 labels, ws = suite(0.002, 32)
 rng = np.random.default_rng(3)
+th.manual_seed(3)
 t_grid, cdf_t = _cdf_t()
 C, D = 128, 32768
 POW3 = th.tensor([3**i for i in range(10)], device=DEV)

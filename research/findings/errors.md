@@ -3,7 +3,7 @@
 > Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them.
 > Inputs with at most one positive value are also mostly wrong. The example model errs on 4.7% of inputs: 64% of errors pick the 3rd-largest position, 20% the largest. Weight noise spreads errors away from ties.
 > Even binned (tie gaps × top-3 positions × sign count, 141k bins), features explain only 47–68% of error variance. Any estimate that tracks only those features inherits the rest as bias.
-> Inside a (family, T, M) cell, S carries half the indicator's variance and the largest lower input another tenth; at the tie, the two largest lower inputs' slots and values explain 54–71% of the margin's swing, the exact route itself about 60%.
+> Inside a (family, T, M) cell, S carries half the indicator's variance and the largest lower input another tenth; at the tie, the two largest lower inputs' slots and values explain 55–71% of the margin's swing, the exact route itself about 60%.
 
 ## Evidence
 Notation: [notation.md](../notation.md). Example model unless noted.
@@ -26,8 +26,8 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 | Gate bits an input differs from its cell's majority route, mean; accuracy cost of forcing all of them to the majority | 6–10; 0.03–0.06 | [merge_ladder](../../results/experiments/merge_ladder.txt) |
 | Twelve noisy copies: sd of the error rate across the 720 families; its share of the indicator's variance | 0.06–0.23; 0.04–0.28 | [family_variance](../../results/experiments/family_variance.txt) |
 | Same: across-family variance explained by p, q, r main effects; the (p, q) pair; all position pairs | 0.21–0.55; 0.39–0.84; 0.62–0.94 | same |
-| Inside a (family, T, M) cell, split-half share of the indicator's variance explained by the S bin (16); by S and the largest lower input's slot and value bin; the lower inputs' sign count adds (s0/0, example/0, s4/0) | 0.50, 0.57, 0.46; 0.58, 0.66, 0.58; +0.02 | [lower_ladder](../../results/experiments/lower_ladder.txt) |
-| At the tie S = T, share of m_T's variance explained by the largest lower input's slot and value bin; by the two largest; by the full 160-bit gate pattern (split-half, a lower bound) | 0.42–0.57; 0.54–0.71; 0.50–0.59 | same |
+| Inside a (family, T, M) cell, split-half share of the indicator's variance explained by the S bin (16); by S and the largest lower input's slot and value bin; the lower inputs' sign count adds (s0/0, example/0, s4/0) | 0.50, 0.57, 0.46; 0.58, 0.66, 0.59; +0.02 | [lower_ladder](../../results/experiments/lower_ladder.txt) |
+| At the tie S = T, share of m_T's variance explained by the largest lower input's slot and value bin; by the two largest; by the full 160-bit gate pattern (split-half, a lower bound) | 0.42–0.57; 0.55–0.71; 0.50–0.59 | same |
 | At the tie, P(wrong) per configuration from a Gaussian residual with oracle moments: no feature; the largest lower input exact; the two largest exact (1,344 cells per configuration), per-configuration rms | 0.040–0.053; 0.011–0.028; 0.006–0.017 | same |
 | Variable gates at lower-input steps after the first of M, S, T: R² of the pre-activation on that step's own input, median; on all seven lower inputs linearly (s0/0, s4/0; example/0) | 0.97, 0.97; 0.005 / 0.99, 0.99; 0.89 | same |
 

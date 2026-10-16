@@ -31,6 +31,7 @@
       <select id="preset"></select>
       <button id="random">random</button>
       <button id="resetw" title="undo every weight change">reset weights</button>
+      <button id="why" title="the cascade of gate flips behind this answer">why this answer</button>
     </div>
     <div class="row">
       <button id="play">play</button>
@@ -53,7 +54,7 @@ const D = window.DATA;
 const N = 16, T = 10;
 const base = D.weights;
 const W = { Wi: base.Wi.slice(), Wh: base.Wh.map(r => r.slice()), Wo: base.Wo.map(r => r.slice()) };
-const state = { x: D.examples.typical.slice(), step: 10, sel: null, playing: false, trace: null };
+const state = { x: D.examples.typical.slice(), step: 10, sel: null, playing: false, trace: null, wver: 0 };
 const fmt = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
 const fmt0 = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,6 +102,55 @@ function contributions(W, x) {
 function argmax(a) { let b = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; }
 function ranks(x) { return x.map((v, i) => i).sort((a, b) => x[b] - x[a]); } // positions, largest first
 function votes(W, C) { return C.map(c => W.Wo.map(row => row.reduce((s, w, n) => s + w * c[n], 0))); } // [input][position]
+
+// ---------- the cascade behind an answer (research/findings/circuit.md, "The cascade near a tie") ----------
+// Round 0 forces every gate to a reference route's; round 1 computes each gate from the reference state and the actual
+// input, a fixed threshold on that step's input (a station); round k reads round k - 1's states; the rounds converge to
+// the model's own route, and the round at which each gate settles says whether an input flipped it or other gates did.
+const ROUND_COLORS = ['#2c2c2a', '#f0efec', '#86b6ef', '#3987e5', '#9b6ae6', '#e66767']; // settled at round 0, 1, 2, 3, 4, later
+const roundColor = k => ROUND_COLORS[Math.min(k, 5)];
+function ndtr(x) { const z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z); const e = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z); return 0.5 * (1 + (x < 0 ? -e : e)); }
+function ndtri(p) { let lo = -8, hi = 8; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (ndtr(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; }
+// the reference route's input: the same top three, the seven lower inputs at evenly spaced quantiles of their law below T, in slot order
+function referenceInput(x) { const o = ranks(x), T = x[o[2]], xr = x.slice(); o.slice(3).sort((a, b) => a - b).forEach((t, j) => { xr[t] = ndtri(ndtr(T) * (j + 0.5) / 7); }); return xr; }
+// a forward pass with the gates forced (gates[t][n]) or read from given states (states[t] = h before step t)
+function runGated(W, x, gates, states) {
+  let hp = new Array(N).fill(0); const G = [], H = [], Z = [];
+  for (let t = 0; t < T; t++) {
+    H.push(hp);
+    const z = new Array(N), on = new Array(N), hn = new Array(N);
+    for (let n = 0; n < N; n++) {
+      const row = W.Wh[n]; let s = x[t] * W.Wi[n];
+      for (let j = 0; j < N; j++) s += row[j] * hp[j];
+      let g;
+      if (gates) g = gates[t][n];
+      else if (states) { let u = x[t] * W.Wi[n]; for (let j = 0; j < N; j++) u += row[j] * states[t][j]; g = u > 0; }
+      else g = s > 0;
+      z[n] = s; on[n] = g; hn[n] = g ? s : 0;
+    }
+    G.push(on); Z.push(z); hp = hn;
+  }
+  return { gates: G, states: H, pre: Z, logits: W.Wo.map(row => row.reduce((s, w, n) => s + w * hp[n], 0)) };
+}
+const sameGates = (a, b) => a.every((row, t) => row.every((g, n) => g === b[t][n]));
+function cascade(W, x) {
+  const q = ranks(x)[1], marginOf = L => L[q] - Math.max(...L.filter((_, i) => i !== q));
+  const xr = referenceInput(x), ref = runGated(W, xr, null, null);
+  const rounds = [runGated(W, x, ref.gates, null)];
+  let states = ref.states;
+  for (let k = 1; k <= 20; k++) {
+    const r = runGated(W, x, null, states); rounds.push(r);
+    if (sameGates(r.gates, rounds[k - 1].gates)) break;
+    states = r.states;
+  }
+  const last = rounds[rounds.length - 1], truth = runGated(W, x, null, null);
+  const settle = last.gates.map((row, t) => row.map((g, n) => { let k = rounds.length - 1; while (k > 0 && rounds[k - 1].gates[t][n] === g) k--; return k; }));
+  const push = ranks(x).slice(3).map(t => { const y = x.slice(); y[t] = xr[t]; return { t, d: marginOf(truth.logits) - marginOf(runGated(W, y, null, null).logits) }; });
+  const threshold = (t, n) => Math.abs(W.Wi[n]) > 1e-9 ? -ref.states[t].reduce((s, h, j) => s + W.Wh[n][j] * h, 0) / W.Wi[n] : NaN;
+  return { q, xr, ref, refMargin: marginOf(ref.logits), rounds, margins: rounds.map(r => marginOf(r.logits)), settle, converged: sameGates(last.gates, truth.gates), truth: marginOf(truth.logits), answer: argmax(truth.logits), push, threshold };
+}
+let cascadeKey = null, cascadeVal = null;
+function cascadeNow() { const key = state.wver + ':' + state.x.join(','); if (key !== cascadeKey) { cascadeKey = key; cascadeVal = cascade(W, state.x); } return cascadeVal; }
 
 // the 270 reference inputs of the what-if: one per (p, q) at the mean magnitude set and two near-tie variants
 const REF = (() => {
@@ -225,13 +275,16 @@ function compute() {
 function activationAt(n) { const s = state.step; return s === 0 ? 0 : state.trace.h[s - 1][n]; }
 function paint() {
   const tr = state.trace, s = state.step, order = ranks(state.x), q = order[1];
+  const cas = state.sel && state.sel.kind === 'cascade' && s > 0 ? cascadeNow() : null;
   for (const nd of nodes) {
     if (nd.kind === 'neuron') {
       const a = activationAt(nd.index), scale = Math.max(2, D.neurons[nd.index].meanAct * 1.5);
       const k = Math.min(1.6, a / scale);
-      nd.mat.emissiveIntensity = k * 1.4;
+      const round = cas ? cas.settle[s - 1][nd.index] : 0;  // in the cascade view, tint by the round that settled this step's gate
+      nd.mat.emissive.set(round > 0 ? roundColor(round) : CORE.includes(nd.index) ? '#eda100' : '#3987e5');
+      nd.mat.emissiveIntensity = round > 0 ? 1.3 : k * 1.4 * (cas ? 0.3 : 1);
       nd.mesh.scale.setScalar((CORE.includes(nd.index) ? 0.34 : 0.27) * (1 + 0.25 * Math.min(1, k)));
-      nd.el.innerHTML = `<b>n${nd.index}</b> ${a.toFixed(1)}`;
+      nd.el.innerHTML = `<b>n${nd.index}</b> ${a.toFixed(1)}` + (round > 0 ? ` <span class="round">r${round}</span>` : '');
     } else if (nd.kind === 'input') {
       const t = nd.index, seen = t < s;
       nd.mat.emissiveIntensity = t === s - 1 ? 1.2 : 0;
@@ -285,7 +338,7 @@ function renderPanel() {
   if (!sel) {
     panel.innerHTML = `<h2>How it decides</h2>
       <p>Ten numbers arrive one at a time. Six core neurons track the running max, the jumps, and how far each input sits below the max; the other ten are place cells for <em>when</em> the max and the second max arrived. The readout turns all of that into votes: every input votes for its own slot in proportion to its size, except the max, which votes against itself.</p>
-      <p>Click a neuron, a link, an input, or an output. Scrub the steps below to watch the machine fill up. Drag a weight to see what it costs.</p>
+      <p>Click a neuron, a link, an input, or an output. Scrub the steps below to watch the machine fill up. Drag a weight to see what it costs. Press <em>why this answer</em> for the cascade of gate flips behind the verdict.</p>
       <h3>Votes per unit input, by rank (mean over Gaussian inputs)</h3>
       <table><tr><th>rank</th><th>for itself</th><th>for 2nd max</th><th>for max</th><th>for 3rd</th></tr>
       ${D.votesByRank.slice(0, 5).map(v => `<tr><td>${RANKS[v.rank - 1]}</td><td>${fmt(v.self)}</td><td>${fmt(v.q)}</td><td>${fmt(v.p)}</td><td>${fmt(v.r)}</td></tr>`).join('')}</table>
@@ -349,6 +402,45 @@ function renderPanel() {
       <p class="hint">Exact: the logits are the sum of the ten inputs' votes. On average a ${RANKS[rk]} input votes ${fmt(D.votesByRank[rk].self)} per unit for its own slot.</p>
       <h3>Its part of each neuron at the end</h3>
       ${bars(c, { labels: [...Array(N).keys()].map(i => 'n' + i), title: 'contribution by neuron' })}`;
+  } else if (sel.kind === 'cascade') {
+    const c = cascadeNow(), K = c.rounds.length - 1, final = c.rounds[K];
+    const flat = c.settle.flat(), nStation = flat.filter(k => k === 1).length, nRetuned = flat.filter(k => k >= 2).length;
+    const cw = 30, ch = 13, gw = 10 * cw + 28, gh = 16 * ch + 16;
+    const now = state.step - 1;  // the step just read: a band behind its column
+    const head = () => (now >= 0 ? `<rect x="${28 + now * cw - 1}" y="0" width="${cw + 2}" height="${gh}" rx="3" fill="#f0efec" fill-opacity="0.09"/>` : '')
+      + [...Array(T).keys()].map(t => `<text x="${28 + t * cw + cw / 2}" y="9" text-anchor="middle" class="${t === now ? 'now' : ''}">x${t}</text>`).join('')
+      + [...Array(N).keys()].map(n => `<text x="24" y="${16 + n * ch + ch - 3}" text-anchor="end" class="${CORE.includes(n) ? 'core' : ''}">n${n}</text>`).join('');
+    let grid = `<svg viewBox="0 0 ${gw} ${gh}" class="grid" role="img" aria-label="gates by step and neuron, colored by the round they settled">${head()}`;
+    for (let t = 0; t < T; t++) for (let n = 0; n < N; n++) {
+      const k = c.settle[t][n], on = final.gates[t][n], was = c.ref.gates[t][n], th = c.threshold(t, n);
+      const how = k === 0 ? 'unchanged' : k === 1 ? `a station: x${t} itself flipped it` + (Number.isFinite(th) && Math.abs(th) < 50 ? `, threshold ${fmt0(th)}` : '') : `retuned at round ${k}`;
+      grid += `<rect x="${28 + t * cw + 1}" y="${16 + n * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="2" fill="${roundColor(k)}" fill-opacity="${on ? 1 : 0.22}" stroke="${roundColor(k)}"><title>step ${t} (x${t} = ${fmt0(state.x[t])}), n${n}: ${was ? 'on' : 'off'} on the reference route → ${on ? 'on' : 'off'} (${how}); pre-activation ${fmt(final.pre[t][n], 2)}</title></rect>`;
+    }
+    grid += '</svg>';
+    const legend = `<div class="legend-row">${[['same as the reference', 0], ['station: its own input flipped it', 1], ['retuned at round 2', 2], ['round 3', 3], ['round 4', 4], ['later', 5]].map(([l, k]) => `<span style="--c:${roundColor(k)}">${l}</span>`).join('')}<span class="plain">filled on · outlined off</span></div>`;
+    const stations = [];
+    for (let t = 0; t < T; t++) for (let n = 0; n < N; n++) if (c.settle[t][n] === 1) stations.push({ t, n });
+    const sign0 = stations.filter(s => s.t === 0).length, rest = stations.filter(s => s.t > 0);
+    const stationList = (sign0 ? `<li>x<sub>0</sub> = ${fmt0(state.x[0])} is ${state.x[0] >= 0 ? 'positive' : 'negative'} where the reference value ${fmt0(c.xr[0])} is ${c.xr[0] >= 0 ? 'positive' : 'negative'}: before any input the state is zero, so the first input's sign alone sets every gate at step 0, and ${sign0} of them flip.</li>` : '')
+      + rest.slice(0, 10).map(({ t, n }) => { const th = c.threshold(t, n), on = final.gates[t][n]; return `<li>x<sub>${t}</sub> = ${fmt0(state.x[t])} turns <b>n${n}</b> ${on ? 'on' : 'off'}${Number.isFinite(th) && Math.abs(th) < 50 ? `; its threshold there is ${fmt0(th)}, and the reference value ${fmt0(c.xr[t])} kept it ${c.ref.gates[t][n] ? 'on' : 'off'}` : ''}</li>`; }).join('')
+      + (rest.length > 10 ? `<li class="hint">and ${rest.length - 10} more</li>` : '');
+    const stmap = (m, title) => `<svg viewBox="0 0 ${gw} ${gh}" class="grid" role="img" aria-label="${title}">${head()}` + m.flatMap((row, t) => row.map((v, n) => `<rect x="${28 + t * cw + 1}" y="${16 + n * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="2" fill="#3987e5" fill-opacity="${Math.min(1, v / 0.25)}"><title>step ${t}, n${n}: ${(v * 100).toFixed(1)}% of near-tie inputs</title></rect>`)).join('') + '</svg>';
+    panel.innerHTML = `<h2>Why this answer</h2>
+      <p>The model answers <b>position ${c.answer}</b>; the truth is position ${c.q}, with margin <b>${fmt(c.truth, 1)}</b>. On the <em>reference route</em>, the same top three with the seven lower inputs at evenly spaced quantiles of their law below the 3rd largest, the margin is <b>${fmt(c.refMargin, 1)}</b>.</p>
+      <p>Round 0 applies the reference route's gates to these inputs, so the model is linear in them. Round 1 lets every gate be a threshold on its own step's input: the stations. Each later round lets the gates read the previous round's state, so stations retune later stations. ${c.converged ? `The cascade reached the model's own route in <b>${K} round${K === 1 ? '' : 's'}</b>.` : `After ${K} rounds the cascade has not reached the model's route.`}</p>
+      <h3>Margin for the truth, round by round</h3>
+      ${bars([c.refMargin, ...c.margins], { labels: ['ref', ...c.margins.map((_, k) => 'r' + k)], title: 'margin by round' })}
+      <h3>Which gates changed, and when</h3>
+      ${grid}${legend}
+      <p class="hint">${nStation + nRetuned} of 160 gates differ from the reference route: ${nStation} flipped by their own input, ${nRetuned} retuned by other gates. Scrub the steps to light the touched neurons in the machine.</p>
+      <h3>The stations</h3>
+      ${stations.length ? `<ul class="stations">${stationList}</ul>` : '<p class="hint">No gate is flipped by its own input: at round 1 this input sits on the reference route.</p>'}
+      <h3>Each lower input's push on the margin</h3>
+      ${bars(c.push.map(k => k.d), { labels: c.push.map(k => 'x' + k.t), title: 'margin change against the reference value' })}
+      <p class="hint">The margin with the input as it is, minus the margin with it at its reference value, the other nine held. Exact, one forward pass each.</p>
+      ${D.stations ? `<h3>At near ties, where the stations are</h3>
+      <p class="hint">Over 2<sup>19</sup> inputs at S = T: how often each gate is flipped by its own input against the reference route (top), and how often other gates then retune it (bottom). Full blue is 25% or more.</p>
+      ${stmap(D.stations.flip1, 'round-1 flip rate')}${stmap(D.stations.retune, 'retune rate')}` : ''}`;
   } else if (sel.kind === 'output') {
     const i = sel.index, tr = state.trace, h = tr.h[T - 1];
     const parts = [...Array(N).keys()].map(n => ({ n, v: W.Wo[i][n] * h[n] })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 8);
@@ -364,13 +456,17 @@ function renderPanel() {
 }
 function setWeight(L, v) {
   if (L.kind === 'Wh') W.Wh[L.i][L.j] = v; else if (L.kind === 'Wo') W.Wo[L.i][L.j] = v; else W.Wi[L.i] = v;
-  compute(); paint();
+  state.wver++; compute(); paint();
 }
 function select(sel) { state.sel = sel; paint(); history.replaceState(null, '', '#' + hashOf(sel) + (state.step < T ? '&step=' + state.step : '')); }
-function hashOf(sel) { if (!sel) return ''; if (sel.kind === 'neuron') return 'n' + sel.index; if (sel.kind === 'input') return 'x' + sel.index; if (sel.kind === 'output') return 'out' + sel.index; const L = sel.link; return L.kind === 'Wi' ? `Wi-${L.i}` : `${L.kind}-${L.i}-${L.j}`; }
+function hashOf(sel) { if (!sel) return ''; if (sel.kind === 'cascade') return 'why'; if (sel.kind === 'neuron') return 'n' + sel.index; if (sel.kind === 'input') return 'x' + sel.index; if (sel.kind === 'output') return 'out' + sel.index; const L = sel.link; return L.kind === 'Wi' ? `Wi-${L.i}` : `${L.kind}-${L.i}-${L.j}`; }
 function fromHash() {
-  const [what, rest] = location.hash.slice(1).split('&'); let m;
-  if (rest && (m = rest.match(/^step=(\d+)$/))) { state.step = Math.min(T, +m[1]); stepEl.value = state.step; }
+  const [what, ...rest] = location.hash.slice(1).split('&'); let m;
+  for (const r of rest) {
+    if ((m = r.match(/^step=(\d+)$/))) { state.step = Math.min(T, +m[1]); stepEl.value = state.step; }
+    if ((m = r.match(/^preset=(.+)$/)) && D.examples[decodeURIComponent(m[1])]) { state.x = D.examples[decodeURIComponent(m[1])].slice(); presetEl.value = decodeURIComponent(m[1]); showInputs(); }
+  }
+  if (what === 'why') return { kind: 'cascade' };
   if ((m = what.match(/^n(\d+)$/))) return { kind: 'neuron', index: +m[1] };
   if ((m = what.match(/^x(\d)$/))) return { kind: 'input', index: +m[1] };
   if ((m = what.match(/^out(\d)$/))) return { kind: 'output', index: +m[1] };
@@ -414,7 +510,8 @@ for (const k of Object.keys(D.examples)) { const o = document.createElement('opt
 presetEl.addEventListener('change', () => { state.x = D.examples[presetEl.value].slice(); state.step = T; stepEl.value = T; showInputs(); compute(); paint(); });
 function gauss() { const u = Math.random() || 1e-9, v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 document.getElementById('random').addEventListener('click', () => { state.x = Array.from({ length: 10 }, gauss); state.step = T; stepEl.value = T; showInputs(); compute(); paint(); });
-document.getElementById('resetw').addEventListener('click', () => { W.Wi = base.Wi.slice(); W.Wh = base.Wh.map(r => r.slice()); W.Wo = base.Wo.map(r => r.slice()); compute(); paint(); });
+document.getElementById('resetw').addEventListener('click', () => { W.Wi = base.Wi.slice(); W.Wh = base.Wh.map(r => r.slice()); W.Wo = base.Wo.map(r => r.slice()); state.wver++; compute(); paint(); });
+document.getElementById('why').addEventListener('click', () => select(state.sel && state.sel.kind === 'cascade' ? null : { kind: 'cascade' }));
 const stepEl = document.getElementById('step');
 stepEl.addEventListener('input', () => { state.step = +stepEl.value; state.playing = false; playBtn.textContent = 'play'; paint(); });
 const playBtn = document.getElementById('play');

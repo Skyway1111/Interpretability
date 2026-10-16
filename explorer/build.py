@@ -14,6 +14,7 @@ import torch as th
 
 from az.model import load, trace
 from experiments.common import DEV, contributions, inputs, order_stat_means, ranks
+from experiments.station_rounds import run
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parent / "results" / "experiments"
@@ -91,6 +92,29 @@ rank[np.argsort(-rel)] = np.arange(1, 433)
 
 row_damage = [float(v) for v in re.findall(r"\d+:([\d.]+)", Path(RESULTS / "noise_fragility_map.txt").read_text().splitlines()[1])]
 
+# the cascade: station maps at near ties (experiments/cascade_stations.py), and a near-tie input whose answer the
+# cascade flips: the model is wrong on it, the reference route's gates applied to it are right
+stations = np.load(RESULTS / "cascade_stations.npy")  # (2, 10, 16): round-1 flip rate, retune rate
+Wt = [th.tensor(a, device=DEV, dtype=th.float64) for a in w]
+xs = inputs(2**14, seed=31)
+o, ys_ = ranks(xs)
+near = (ys_[:, 1] - ys_[:, 2]) < 0.1
+X, o = xs[near], o[near]
+xr = X.clone()
+quant = th.special.ndtri(th.special.ndtr(X.gather(1, o[:, 2:3])) * th.tensor((np.arange(7) + 0.5) / 7, device=DEV))
+xr.scatter_(1, o[:, 3:].sort(1).values, quant)
+P_ref = run(Wt, xr)[0]
+wrong = run(Wt, X)[2].argmax(1) != o[:, 1]
+right0 = run(Wt, X, gates=P_ref)[2].argmax(1) == o[:, 1]
+flipped = None
+for k in (wrong & right0).nonzero().squeeze(1).tolist():
+    v = X[k].round(decimals=3)
+    vr = v.clone()
+    vr.scatter_(0, o[k, 3:].sort().values, quant[k])
+    if run(Wt, v[None])[2].argmax(1).item() != o[k, 1].item() and run(Wt, v[None], gates=run(Wt, vr[None])[0])[2].argmax(1).item() == o[k, 1].item():
+        flipped = v.cpu().numpy().tolist()
+        break
+
 
 def spans(profile, sign=1):
     """Positions where a tuning profile is at least half its peak, as '0–2' style text."""
@@ -144,14 +168,16 @@ data = dict(
     weights=dict(Wi=Wi.round(5).tolist(), Wh=Wh.round(5).tolist(), Wo=Wo.round(5).tolist()),
     neurons=neurons, votesByRank=votes, meanSet=ystar.round(4).tolist(),
     whatif=dict(accuracy=table.round(4).tolist(), relSensitivity=rel.round(3).tolist(), rank=rank.tolist()),
+    stations=dict(flip1=stations[0].round(3).tolist(), retune=stations[1].round(3).tolist()),
     examples={
         "typical": [0.3, -1.2, 1.54, 0.1, -0.4, 1.0, -0.9, 0.66, -0.1, 0.4],
         "near tie (S − T = 0.03)": [0.12, 1.0, -0.38, 0.97, 1.54, -0.66, -1.0, 0.38, -0.12, -1.54],
+        "near tie the cascade flips": flipped,
         "2nd max first, max last": [1.0, 0.12, -0.38, 0.66, 0.38, -0.66, -1.0, -0.12, -1.54, 1.54],
         "two impulses": [0, 0, 1.0, 0, 0, 0, 2.0, 0, 0, 0],
     },
 )
 (HERE / "data.js").write_text("window.DATA = " + json.dumps(data) + ";\n", encoding="utf-8")
-print(f"wrote {HERE / 'data.js'}: {len(neurons)} neurons, accuracy {acc:.4f}, 432 what-if rows")
+print(f"wrote {HERE / 'data.js'}: {len(neurons)} neurons, accuracy {acc:.4f}, 432 what-if rows, cascade example {flipped}")
 for n in neurons:
     print(f"n{n['index']:2d} {n['group']:9s} {n['description']}")

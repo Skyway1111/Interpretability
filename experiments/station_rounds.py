@@ -24,6 +24,7 @@ from experiments.common import DEV
 
 labels, ws = suite(0.002, 32)
 rng = np.random.default_rng(5)
+th.manual_seed(5)
 t_grid, cdf_t = _cdf_t()
 C, D, ROUNDS = 256, 4096, 6
 
@@ -71,7 +72,7 @@ def margin(L, q):
     return L.gather(1, q[:, None])[:, 0] - L.scatter(1, q[:, None], -1e9).max(1).values
 
 
-for i in (32, 0, 160):
+def main(i):
     W = [th.tensor(a, device=DEV, dtype=th.float64) for a in ws[i]]
     fam_np, T_np, M_np = configs(C)
     fam = th.tensor(np.repeat(fam_np, D), device=DEV)
@@ -106,3 +107,8 @@ for i in (32, 0, 160):
                 P_k, H_k, L_k = run(W, X, from_states=states)
         print(f"  {'at the tie S = T' if tie else 'S drawn'}: P(wrong) {(~ok_true).double().mean():.4f}; inputs agreeing with the reference route on every gate {(P_true == P_ref).all((1, 2)).double().mean():.3f}")
         print("\n".join(rows))
+
+
+if __name__ == "__main__":
+    for i in (32, 0, 160):
+        main(i)
