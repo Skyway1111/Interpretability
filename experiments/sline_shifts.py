@@ -6,7 +6,7 @@ not the estimator) and the whole suite is scored at four levels. Reported: the s
 mse/samp over the shifts and how many lose to sampling. The truth's own noise (2^24 inputs per model) inflates the higher
 levels' MSE.
 
-Finding: research/angles/sline-lattice.md
+Finding: research/angles/family-lattice.md
 """
 import numpy as np
 import torch as th

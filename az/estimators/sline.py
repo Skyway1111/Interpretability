@@ -1,7 +1,7 @@
 """Exact S-lines over a family-stratified lattice: preintegrate the 2nd max's value, cover the rest by a Kronecker sequence.
 
 Along the line where only the 2nd largest value S moves between T and M, the model is piecewise linear in S and its error
-set is the two ends, the two near-tie wedges (research/angles/sline-lattice.md). So P(correct | everything but S) is
+set is the two ends, the two near-tie wedges (research/angles/family-lattice.md). So P(correct | everything but S) is
 computed exactly: the state before position q is fixed; from q on, each piece's state is affine in S, so each step's
 breakpoints are roots of 16 affine functions; at the end each piece's correct set is an interval, weighed by S's law
 N(0, 1) restricted to (T, M). Families are enumerated. (T, M | T) are stratified by equal conditional mass, K_T x K_M per
@@ -15,7 +15,8 @@ import numpy as np
 import torch as th
 from scipy.stats import norm
 
-from az.estimators.gauss_margin import FAMS, FREE, Q
+from az.estimators.gauss_margin import FAMS, Q
+from az.estimators.lattice import family_nodes, place
 from az.model import SAMPLE_OPS
 from az.ops import FN
 
@@ -24,27 +25,18 @@ PIECE_STEP = 2 * 256 + 3 * 16  # W c, W d, input add, root and mask on one piece
 PIECE_READ = 2 * 160 + 9 * 4 + 2 * FN  # Wo c, Wo d, nine half-line bounds, two Phi
 NODE = 10 * FN  # inverse CDFs for T, M and the seven lower inputs, and Phi(T), Phi(M)
 PASSES_PER_LINE = 6.0  # measured mean, used only to pick the strata from the budget
-R9 = (1 / 1.0757660660868371) ** np.arange(1, 10) % 1  # Roberts' sequence: phi with phi^10 = phi + 1
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
 
 @cache
 def nodes(kt: int, km: int, shift: tuple = (0.5,) * 9):
-    """Inputs (lines, 10) with x_q a placeholder, label slots q, and the S range (T, M) per line. shift is the sequence's
-    offset (Roberts' standard 1/2; experiments vary it to measure how much a particular lattice is luck)."""
-    t = np.linspace(-5, 5, 200001)
-    cdf_t = np.cumsum(360 * norm.pdf(t) * norm.cdf(t) ** 7 * (1 - norm.cdf(t)) ** 2)
-    cdf_t /= cdf_t[-1]
-    n = kt * km
-    u = (np.array(shift) + np.arange(len(FAMS) * n).reshape(-1, n, 1) * R9) % 1.0  # Kronecker sequence over (family, stratum)
-    T = np.interp((np.arange(n) // km + u[..., 0]) / kt, cdf_t, t)
-    M = norm.ppf(norm.cdf(T) + (1 - norm.cdf(T)) * np.sqrt((np.arange(n) % km + u[..., 1]) / km))
+    """Inputs (lines, 10) with x_q a placeholder (S is integrated), label slots q, and the S range (T, M) per line, from
+    the family-stratified lattice (az/estimators/lattice.py) in 9 dimensions. shift is the sequence's offset (Roberts'
+    standard 1/2; experiments vary it to measure how much a particular lattice is luck)."""
+    u, T, M = family_nodes(kt, km, 9, shift)
     z = norm.ppf(norm.cdf(T)[..., None] * u[..., 2:])
-    X = np.zeros((len(FAMS), n, 10))
-    for k, (p, _, r) in enumerate(FAMS):
-        X[k, :, FREE[k]] = z[k].T
-        X[k, :, r], X[k, :, p] = T[k], M[k]
-    return tuple(th.tensor(a, device=DEV) for a in (X.reshape(-1, 10), np.repeat(Q, n), T.reshape(-1), M.reshape(-1)))
+    X = place(T, M, np.zeros_like(T), z).reshape(-1, 10)
+    return tuple(th.tensor(a, device=DEV) for a in (X, np.repeat(Q, kt * km), T.reshape(-1), M.reshape(-1)))
 
 
 def sline(Wi, Wh, Wo, X, q, T, M):

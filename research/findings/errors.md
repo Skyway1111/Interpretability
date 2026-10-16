@@ -24,4 +24,4 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 ## Connections
 - The rest of the error variance comes from the low ranks and from activation patterns: [linearity.md](linearity.md).
 - This is why low-dimensional surrogates carry a bias: [low-dim-surrogates](../angles/low-dim-surrogates.md).
-- Along S the error set is the two end wedges, so its integral is exact and cheap: [sline-lattice](../angles/sline-lattice.md).
+- Along S the error set is the two end wedges, so its integral is exact and cheap: [family-lattice](../angles/family-lattice.md).

@@ -7,7 +7,7 @@ for every family (identical), or one run per node with the run index rotating wi
 rows spread across families, the closest strict analogue of the quasi-random sequence); and the same construction with
 64 quantiles of the largest lower input, rotated. Scored on the whole suite.
 
-Finding: research/angles/sline-lattice.md
+Finding: research/angles/family-lattice.md
 """
 import numpy as np
 import torch as th

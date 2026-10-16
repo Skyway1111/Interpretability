@@ -8,7 +8,7 @@ At matched numbers of forward passes, on the whole suite:
 Each line of 3 costs about six passes, so 1 and 2 get six inputs' worth per line of 3 (more nodes per family in 2).
 Then variant 2 alone at low budgets, 1 x 1 to 5 x 5 strata per family (one input per node, from 720 inputs up).
 
-Finding: research/angles/sline-lattice.md
+Finding: research/angles/family-lattice.md
 """
 import numpy as np
 import torch as th

@@ -6,7 +6,7 @@ data/cache/truth30.npy, rebuilt by this script when missing), and az.estimators.
 Reported: RMSE against ops, sampling's RMSE at those ops, and the log-log slope (sampling's is -0.5); then the same for
 the same strata and lattice with one correct/incorrect input per node in place of the exact S-line.
 
-Finding: research/angles/sline-lattice.md
+Finding: research/angles/family-lattice.md
 """
 import numpy as np
 import torch as th
