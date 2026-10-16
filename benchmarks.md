@@ -17,12 +17,12 @@ Each estimator's idea and status: `research/angles/`.
 | gauss_margin, level (7, 8) | yes | 1.5e10 | 0.0027 | +0.0023 | 0.00015 | 323 |
 | gauss_margin, level (9, 10) | yes | 3.0e10 | 0.0023 | +0.0017 | 0.00011 | 455 |
 | gauss_margin, level (12, 12) | yes | 5.7e10 | 0.0021 | +0.0016 | 0.00008 | 767 |
-| sline, 1 × 2 strata | no: quasi-random lower inputs | 2.5e7 | 0.0031 | −0.0013 | 0.0037 | 0.74 |
-| sline, 3 × 3 strata | no: quasi-random lower inputs | 1.1e8 | 0.0011 | +0.0001 | 0.0017 | 0.42 |
-| sline, 6 × 6 strata | no: quasi-random lower inputs | 4.5e8 | 0.00070 | −0.0001 | 0.00087 | 0.66 |
-| sline, 12 × 12 strata | no: quasi-random lower inputs | 1.8e9 | 0.00026 | −0.00003 | 0.00043 | 0.37 |
-| sline, 24 × 24 strata | no: quasi-random lower inputs | 7.1e9 | 0.00014 | −0.00001 | 0.00022 | 0.40 |
-| sline, 32 × 32 strata | no: quasi-random lower inputs | 1.3e10 | 0.00010 | +0.00002 | 0.00016 | 0.41 |
+| sline, budget 3e7 | no: quasi-Monte Carlo | 2.5e7 | 0.0031 | −0.0013 | 0.0037 | 0.74 |
+| sline, budget 1e8 | no: quasi-Monte Carlo | 7.4e7 | 0.0015 | −0.0001 | 0.0021 | 0.46 |
+| sline, budget 3e8 | no: quasi-Monte Carlo | 2.5e8 | 0.00096 | +0.0002 | 0.0012 | 0.67 |
+| sline, budget 1e9 | no: quasi-Monte Carlo | 8.9e8 | 0.00045 | +0.0002 | 0.00061 | 0.54 |
+| sline, budget 3e9 | no: quasi-Monte Carlo | 3.0e9 | 0.00032 | +0.0001 | 0.00034 | 0.93 |
+| sline, budget 1e10 | no: quasi-Monte Carlo | 9.7e9 | 0.00012 | +0.0000 | 0.00019 | 0.44 |
 | constant 0.859 (reference, not an estimator) | — | 0 | 0.0653 | 0 | — | — |
 
-Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. sline's ten budgets from 2.5e7 to 1.3e10 all score 0.37–0.91 (the json has every row); near 1e10 its RMSE nears the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.
+Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. sline's budgets were fixed before scoring; its lattice was chosen on this suite, and under random shifts its expected ratio is 0.94 at 5e7 and 0.56–0.66 from 1.1e8 to 1.8e9 (research/angles/sline-lattice.md). Near 1e10 its RMSE nears the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.

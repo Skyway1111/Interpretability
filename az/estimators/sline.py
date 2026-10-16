@@ -23,20 +23,20 @@ STEP = 16 * 16 + 16  # one recurrent step on a point state
 PIECE_STEP = 2 * 256 + 3 * 16  # W c, W d, input add, root and mask on one piece
 PIECE_READ = 2 * 160 + 9 * 4 + 2 * FN  # Wo c, Wo d, nine half-line bounds, two Phi
 NODE = 10 * FN  # inverse CDFs for T, M and the seven lower inputs, and Phi(T), Phi(M)
-LADDER = [(1, 2), (2, 2), (3, 3), (4, 4), (6, 6), (8, 8), (12, 12), (16, 16), (24, 24), (32, 32)]  # (K_T, K_M)
-PASSES_PER_LINE = 6.0  # measured mean, used only to pick the level from the budget
+PASSES_PER_LINE = 6.0  # measured mean, used only to pick the strata from the budget
 R9 = (1 / 1.0757660660868371) ** np.arange(1, 10) % 1  # Roberts' sequence: phi with phi^10 = phi + 1
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
 
 @cache
-def nodes(kt: int, km: int):
-    """Inputs (lines, 10) with x_q a placeholder, label slots q, and the S range (T, M) per line."""
+def nodes(kt: int, km: int, shift: tuple = (0.5,) * 9):
+    """Inputs (lines, 10) with x_q a placeholder, label slots q, and the S range (T, M) per line. shift is the sequence's
+    offset (Roberts' standard 1/2; experiments vary it to measure how much a particular lattice is luck)."""
     t = np.linspace(-5, 5, 200001)
     cdf_t = np.cumsum(360 * norm.pdf(t) * norm.cdf(t) ** 7 * (1 - norm.cdf(t)) ** 2)
     cdf_t /= cdf_t[-1]
     n = kt * km
-    u = (0.5 + np.arange(len(FAMS) * n).reshape(-1, n, 1) * R9) % 1.0  # Kronecker sequence over (family, stratum)
+    u = (np.array(shift) + np.arange(len(FAMS) * n).reshape(-1, n, 1) * R9) % 1.0  # Kronecker sequence over (family, stratum)
     T = np.interp((np.arange(n) // km + u[..., 0]) / kt, cdf_t, t)
     M = norm.ppf(norm.cdf(T) + (1 - norm.cdf(T)) * np.sqrt((np.arange(n) % km + u[..., 1]) / km))
     z = norm.ppf(norm.cdf(T)[..., None] * u[..., 2:])
@@ -88,12 +88,15 @@ def sline(Wi, Wh, Wo, X, q, T, M):
     return out / (th.special.ndtr(M) - th.special.ndtr(T)), ops
 
 
+def strata(budget):
+    """The largest (k, k) or (k, k + 1) strata per family the budget affords, at least (1, 1)."""
+    n = budget / (len(FAMS) * PASSES_PER_LINE * SAMPLE_OPS)
+    k = max(1, int(np.sqrt(n)))
+    return (k, k + 1) if k * (k + 1) <= n else (k, k)
+
+
 def estimate(w, budget):
-    level = LADDER[0]
-    for kt, km in LADDER:
-        if len(FAMS) * kt * km * PASSES_PER_LINE * SAMPLE_OPS <= budget:
-            level = (kt, km)
-    X, q, T, M = nodes(*level)
+    X, q, T, M = nodes(*strata(budget))
     W = [th.tensor(a, device=DEV, dtype=th.float64) for a in w]
     with th.no_grad():
         p, ops = zip(*(sline(*W, X[c : c + 2**17], q[c : c + 2**17], T[c : c + 2**17], M[c : c + 2**17]) for c in range(0, len(X), 2**17)))
