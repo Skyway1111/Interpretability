@@ -17,11 +17,12 @@ Each estimator's idea and status: `research/angles/`.
 | gauss_margin, level (7, 8) | yes | 1.5e10 | 0.0027 | +0.0023 | 0.00015 | 323 |
 | gauss_margin, level (9, 10) | yes | 3.0e10 | 0.0023 | +0.0017 | 0.00011 | 455 |
 | gauss_margin, level (12, 12) | yes | 5.7e10 | 0.0021 | +0.0016 | 0.00008 | 767 |
-| sline, 2 × 2 strata | no: quasi-random lower inputs | 5.0e7 | 0.0021 | −0.0004 | 0.0026 | 0.65 |
-| sline, 3 × 3 strata | no: quasi-random lower inputs | 1.1e8 | 0.0014 | −0.0001 | 0.0017 | 0.63 |
-| sline, 4 × 4 strata | no: quasi-random lower inputs | 2.0e8 | 0.0009 | +0.0000 | 0.0013 | 0.48 |
-| sline, 6 × 6 strata | no: quasi-random lower inputs | 4.5e8 | 0.0007 | +0.0001 | 0.00087 | 0.62 |
-| sline, 8 × 8 strata | no: quasi-random lower inputs | 7.9e8 | 0.00066 | −0.0001 | 0.00065 | 1.02 |
+| sline, 1 × 2 strata | no: quasi-random lower inputs | 2.5e7 | 0.0031 | −0.0013 | 0.0037 | 0.74 |
+| sline, 3 × 3 strata | no: quasi-random lower inputs | 1.1e8 | 0.0011 | +0.0001 | 0.0017 | 0.42 |
+| sline, 6 × 6 strata | no: quasi-random lower inputs | 4.5e8 | 0.00070 | −0.0001 | 0.00087 | 0.66 |
+| sline, 12 × 12 strata | no: quasi-random lower inputs | 1.8e9 | 0.00026 | −0.00003 | 0.00043 | 0.37 |
+| sline, 24 × 24 strata | no: quasi-random lower inputs | 7.1e9 | 0.00014 | −0.00001 | 0.00022 | 0.40 |
+| sline, 32 × 32 strata | no: quasi-random lower inputs | 1.3e10 | 0.00010 | +0.00002 | 0.00016 | 0.41 |
 | constant 0.859 (reference, not an estimator) | — | 0 | 0.0653 | 0 | — | — |
 
-Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models.
+Sampling's rows confirm the analytic baseline: the ratio should be 1 up to noise across 192 models. sline's ten budgets from 2.5e7 to 1.3e10 all score 0.37–0.91 (the json has every row); near 1e10 its RMSE nears the truth's own sampling error, about 8.5e-5, so those ratios are upper bounds.

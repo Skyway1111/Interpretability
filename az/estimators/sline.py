@@ -23,9 +23,9 @@ STEP = 16 * 16 + 16  # one recurrent step on a point state
 PIECE_STEP = 2 * 256 + 3 * 16  # W c, W d, input add, root and mask on one piece
 PIECE_READ = 2 * 160 + 9 * 4 + 2 * FN  # Wo c, Wo d, nine half-line bounds, two Phi
 NODE = 10 * FN  # inverse CDFs for T, M and the seven lower inputs, and Phi(T), Phi(M)
-LADDER = [(2, 2), (3, 3), (4, 4), (6, 6), (8, 8), (12, 12)]  # (K_T, K_M) by rising cost
+LADDER = [(1, 2), (2, 2), (3, 3), (4, 4), (6, 6), (8, 8), (12, 12), (16, 16), (24, 24), (32, 32)]  # (K_T, K_M)
 PASSES_PER_LINE = 6.0  # measured mean, used only to pick the level from the budget
-ALPHA = np.array([np.sqrt(p) % 1 for p in (2, 3, 5, 7, 11, 13, 17, 19, 23)])
+R9 = (1 / 1.0757660660868371) ** np.arange(1, 10) % 1  # Roberts' sequence: phi with phi^10 = phi + 1
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
 
@@ -36,8 +36,7 @@ def nodes(kt: int, km: int):
     cdf_t = np.cumsum(360 * norm.pdf(t) * norm.cdf(t) ** 7 * (1 - norm.cdf(t)) ** 2)
     cdf_t /= cdf_t[-1]
     n = kt * km
-    f, s = np.arange(len(FAMS))[:, None, None], np.arange(n)[None, :, None]
-    u = (f * ALPHA + s * 0.3819660113 + np.arange(9) * 0.123) % 1.0  # Kronecker sequence over (family, stratum)
+    u = (0.5 + np.arange(len(FAMS) * n).reshape(-1, n, 1) * R9) % 1.0  # Kronecker sequence over (family, stratum)
     T = np.interp((np.arange(n) // km + u[..., 0]) / kt, cdf_t, t)
     M = norm.ppf(norm.cdf(T) + (1 - norm.cdf(T)) * np.sqrt((np.arange(n) % km + u[..., 1]) / km))
     z = norm.ppf(norm.cdf(T)[..., None] * u[..., 2:])
@@ -95,6 +94,7 @@ def estimate(w, budget):
         if len(FAMS) * kt * km * PASSES_PER_LINE * SAMPLE_OPS <= budget:
             level = (kt, km)
     X, q, T, M = nodes(*level)
+    W = [th.tensor(a, device=DEV, dtype=th.float64) for a in w]
     with th.no_grad():
-        p, ops = sline(*(th.tensor(a, device=DEV, dtype=th.float64) for a in w), X, q, T, M)
-    return p.mean().item(), ops.sum().item()
+        p, ops = zip(*(sline(*W, X[c : c + 2**17], q[c : c + 2**17], T[c : c + 2**17], M[c : c + 2**17]) for c in range(0, len(X), 2**17)))
+    return th.cat(p).mean().item(), th.cat(ops).sum().item()

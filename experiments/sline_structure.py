@@ -17,11 +17,12 @@ from scipy.stats import norm
 
 from az.bench import suite, truth
 from az.estimators.gauss_margin import FAMS, FREE, Q, lower_inputs
-from az.estimators.sline import ALPHA, sline
+from az.estimators.sline import sline
 from az.model import SAMPLE_OPS, logits
 from experiments.common import DEV
 
 th.set_grad_enabled(False)
+ALPHA = np.array([np.sqrt(p) % 1 for p in (2, 3, 5, 7, 11, 13, 17, 19, 23)])  # the first lattice: a per-family Kronecker sequence
 labels, ws = suite(0.002, 32)
 P = truth(0.002, 32)
 
