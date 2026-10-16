@@ -3,14 +3,15 @@
 > Start here: the question, where it stands, and an index of every angle and finding.
 > Each linked file opens with its own summary; read past it only when you need the evidence.
 
-**Question.** Has anyone interpreted ARC's M_{16,10} by ARC's bar: a mechanistic accuracy estimate whose MSE matches sampling's at equal ops on the noisy suite? ([prior-work.md](prior-work.md), terms in [notation.md](notation.md))
+**Question.** What does each neuron and weight of ARC's M_{16,10} do, how does it decide, and what does changing a weight do, stated mechanistically and well enough for a human to explore? ARC's bar, an accuracy estimate that matches sampling at equal ops on the noisy suite, is a yardstick ([prior-work.md](prior-work.md), terms in [notation.md](notation.md)).
 
-**Where it stands.** No mechanistic estimator beats sampling at any budget yet; the scoreboard is [benchmarks.md](../benchmarks.md). The skeleton is legible, but accuracy lives in a high-dimensional residual ([errors.md](findings/errors.md)).
+**Where it stands.** The skeleton is known: a six-neuron core, ten satellites, and a readout that stores the 2nd max's position as a phase in a 2-D plane ([circuit.md](findings/circuit.md)). Weight noise acts as a per-step bias of size σ‖h‖ ([noise.md](findings/noise.md)). No estimator beats sampling ([benchmarks.md](../benchmarks.md)); the residual is high-dimensional in input coordinates ([errors.md](findings/errors.md)), so the next place to look is the readout plane.
 
 **Frontier.**
-- A cheap acc(y) at near-ties. Gaps and sign count explain 81–85% of acc(y), but near-ties depend on the order of the lower ranks ([orderings.md](findings/orderings.md)).
+- The decision in the readout plane: is the residual a sum of per-rank pushes on the phase, and which gate sequence makes the 45° step?
+- What-if for a weight: does a first-order margin model predict which inputs flip under weight noise, so every weight's effect has a closed form?
+- What each satellite computes.
 - Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
-- A representation that keeps exact zeros: [spike-slab-mixture](angles/spike-slab-mixture.md).
 
 ## How this tree works
 - `findings/`: one topic per file. Measured facts, each row linking its raw output in `results/experiments/`.

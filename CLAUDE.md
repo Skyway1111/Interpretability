@@ -1,8 +1,9 @@
-# Interpretability: ARC's 432-parameter challenge
+# Interpretability: ARC's 432-parameter model
 
-Answer to Jacob Hilton's question in `firefox_lTYxMKh8F8.png`: has anyone interpreted M_{16,10}, ARC's 2nd-argmax RNN?
-ARC's bar: a mechanistic (deductive, sample-free) estimate of its accuracy whose MSE matches random sampling's at equal compute, on noise-perturbed weights.
-`az/model.py` weights → `az/estimators/NAME.py` `estimate(w, budget)` → `python -m az.bench NAME` → MSE vs sampling.
+Make M_{16,10}, ARC's 2nd-argmax RNN, interpretable and explorable to a human: what each of its 16 neurons and 432 weights does, how the decision is made, and what changing a weight does, stated well enough to drive a visual explorer (neurons, links, descriptions, what-if). Jacob Hilton's question in `firefox_lTYxMKh8F8.png` is the origin.
+Mechanistic means deduced from the weights and the circuit. Measurements validate an account; they are not the account. ARC's bar, an accuracy estimate whose MSE matches sampling's at equal compute on noise-perturbed weights, is one yardstick: `az/estimators/NAME.py` → `python -m az.bench NAME`.
+
+Look for beauty in the weights, in the math. If the answer isn't beautiful in its own way then it's probably wrong.
 
 ## Read by task
 - **Starting any research task:** `research/README.md`, the map. Each linked file opens with a summary; stop there unless you need the evidence.
@@ -12,8 +13,8 @@ ARC's bar: a mechanistic (deductive, sample-free) estimate of its accuracy whose
 - **Terms (p, q, M, S, suite, ops, mse/samp, core, route):** `research/notation.md`
 
 ## Invariants
-- An estimator is mechanistic: deterministic and deductive from the weights. No random or pseudorandom sampling inside one (`sampling.py` is the baseline only). Running the model on chosen inputs is allowed only to deduce exact facts about the region around them.
-- No per-model advice: one code path for every suite model. An estimator never reads truth files, base accuracies, or anything fitted to a particular model.
+- An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.
+- An estimator is deterministic and deductive from the weights. No sampling inside one (`sampling.py` is the baseline only); running the model on chosen inputs is allowed to deduce exact facts about the region around them. Structure found on a base model (roles, routes, families) may be reused; an estimator never reads truth files or accuracies.
 - Ops are multiply-adds, counted by the estimator itself; transcendental and CDF costs live in `az/ops.py`. Sampling costs `SAMPLE_OPS` = 2880 per input, Hilton's convention.
 - Suite: 6 base models × 32 draws of N(0, 0.002²) on every weight; truth is 2^24 float64 samples per model.
 - W_hh is fragile (`research/findings/noise.md`). An estimator for the noisy suite must use W_hh exactly.
