@@ -13,6 +13,28 @@ def close(name, got, want, tol):
     return err <= tol
 
 
+def check_osp():
+    """Gap proposals: K9 against its closed forms; a nominal-plus-concentrated mixture against exact probabilities."""
+    import math
+
+    import torch as th
+
+    from az import osp
+
+    s = th.tensor([0.0, 80.0, -80.0], dtype=th.float64, device=osp.DEV)
+    want = [math.log(2**4 * 24), 3200 + 0.5 * math.log(2 * math.pi) + 9 * math.log(80) + math.log1p(36 / 6400), math.log(math.factorial(9)) - 10 * math.log(80)]
+    ok = close("logk9 vs closed forms", osp.logk9(s).cpu().numpy(), want, 1e-3)
+    pi = osp.valid_keys().double() * (th.arange(osp.KEYS, device=osp.DEV) % 100 // 10 == 9)
+    comp = osp.OSP(pi / pi.sum(), -0.5, 0.1, 0.5, 0.05, 0.2)  # label at 9, near the all-negative vertex
+    gen = th.Generator(device=osp.DEV).manual_seed(0)
+    n = 2**20
+    x = th.cat([th.randn(n, 10, generator=gen, device=osp.DEV, dtype=th.float64), comp.sample(n, gen)])
+    u = x / x.norm(dim=1, keepdim=True)
+    lr = osp.mixture_weight([comp], th.tensor([0.5], dtype=th.float64, device=osp.DEV), 0.5, u)
+    got = [lr.mean().item(), (lr * (u.argsort(1)[:, -2] == 9)).mean().item(), (lr * ((u > 0).sum(1) <= 1)).mean().item()]
+    return ok & close("osp mixture: E[LR], P(label 9), P(<= 1 positive)", got, [1.0, 0.1, 11 / 1024], 3e-3)
+
+
 def main():
     errs = docs.lint(fix="--fix" in sys.argv)
     for e in errs:
@@ -40,6 +62,7 @@ def main():
     ok &= close("truncate mass", m0, sel.mean(), 2e-3)
     ok &= close("truncate mean", mu2, z[sel].mean(0), 0.01 * np.sqrt(S.diagonal().max()))
     ok &= close("truncate cov", S2, np.cov(z[sel].T), 0.02 * S.diagonal().max())
+    ok &= check_osp()
     if not ok:
         raise SystemExit(1)
 
