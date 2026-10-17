@@ -42,8 +42,10 @@ def index():
     rows = ["### Angles", "| Angle | Status | Summary |", "|---|---|---|"]
     angles = sorted((RESEARCH / "angles").glob("*.md"), key=lambda p: (STATUSES.index(_status(p)) if _status(p) in STATUSES else 9, p.stem))
     rows += [f"| [{p.stem}](angles/{p.name}) | {_status(p)} | {(_summary(p) or ['?'])[0]} |" for p in angles]
-    rows += ["", "### Findings", "| Finding | Summary |", "|---|---|"]
-    rows += [f"| [{p.stem}](findings/{p.name}) | {(_summary(p) or ['?'])[0]} |" for p in sorted((RESEARCH / "findings").glob("*.md"))]
+    for track, llm in (("the RNN", False), ("the LLM track", True)):
+        rows += ["", f"### Findings: {track}", "| Finding | Summary |", "|---|---|"]
+        rows += [f"| [{p.stem}](findings/{p.name}) | {(_summary(p) or ['?'])[0]} |"
+                 for p in sorted((RESEARCH / "findings").glob("*.md")) if p.stem.startswith("llm-") == llm]
     return "\n".join(rows)
 
 

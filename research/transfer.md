@@ -4,7 +4,7 @@
 > Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the fit's search lead over cross-entropy grows from 3× to 21× as failures get rarer; its estimate's lead stays flat ([llm-baselines](findings/llm-baselines.md)).
 > Claims 1 to 3 are parked: circuit-level IOI experiments that neither the explainer nor the failure finder needs.
 
-`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [cascade.md](findings/cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it. The LLM track took the fourth claim to the level of prompt families, where the finder lives ([llm-failures](findings/llm-failures.md), [llm-baselines](findings/llm-baselines.md)); the first three stay as written, unrun, for whoever needs the circuit.
+`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [llm-cascade](findings/llm-cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it. The LLM track took the fourth claim to the level of prompt families, where the finder lives ([llm-failures](findings/llm-failures.md), [llm-baselines](findings/llm-baselines.md)); the first three stay as written, unrun, for whoever needs the circuit.
 
 ## 1. Exactness compounds geometrically
 **Here.** With the k largest lower inputs exact and the rest through one route, the bias of the tie decision falls about 3× per input: +0.052, +0.023, +0.008, +0.003 for k = 0 to 3 on s0/0 ([lower_ranks](../results/experiments/lower_ranks.txt)).
@@ -18,14 +18,14 @@
 
 **Claim.** This is self-repair. Patch each IOI circuit head's states from the ABC reference into the model's run, one head at a time, and sum the changes of the logit difference. The sum exceeds the change from patching all of them at once by 10% or more, and the shortfall sits in heads downstream of the patched one: the backup and negative name movers.
 
-**Experiment.** `self_repair.py`: the 14 circuit heads of `results/ioi.txt`, single and joint patches of their attention patterns, 192 prompts. Report the sum against the joint, and where the difference lands by head. The claim dies if the sum is within noise of the joint or below it.
+**Experiment.** `self_repair.py`: the 14 circuit heads of [llm_cascade](../results/experiments/llm_cascade.txt), single and joint patches of their attention patterns, 192 prompts. Report the sum against the joint, and where the difference lands by head. The claim dies if the sum is within noise of the joint or below it.
 
 ## 3. Near-boundary decisions are cascades of stations
 **Here.** Near a tie, fixed thresholds on each input give 89% of the seeds' decisions, and three to five rounds of gates retuning gates give the rest; the stations sit at the early steps ([circuit.md](findings/circuit.md)).
 
 **Claim.** IOI prompts near the decision boundary need more rounds of retuning than prompts far from it, and the extra retuning sits in layers below the name movers.
 
-**Experiment.** `boundary_rounds.py`: the cascade on prompts binned by the model's |IO − S|. The template set of `ioi.py` stays positive on every prompt (mean 2.96, sd 1.12), so the near-boundary bin needs harder prompts: distractor names and longer fillers. Per bin, report the share of circuit heads that settle before their layer's bound and the count of heads outside the circuit that swing by more than 0.1 logits. The claim dies if both shares are flat across bins.
+**Experiment.** `boundary_rounds.py`: the cascade on prompts binned by the model's |IO − S|. The template set of `experiments/llm_cascade.py` stays positive on every prompt (mean 2.96, sd 1.12), so the near-boundary bin needs harder prompts: distractor names and longer fillers. Per bin, report the share of circuit heads that settle before their layer's bound and the count of heads outside the circuit that swing by more than 0.1 logits. The claim dies if both shares are flat across bins.
 
 ## 4. A mechanism-built proposal beats a generic one
 **Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises with c, and it beats Gaussians fitted to the same events by a flat factor of about 5 ([benchmarks.md](../benchmarks.md), [mode-mixture](angles/mode-mixture.md)).

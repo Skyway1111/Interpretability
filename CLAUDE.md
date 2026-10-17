@@ -1,19 +1,20 @@
 # Interpretability: ARC's 432-parameter model, and what carries to LLMs
 
-Make M_{16,10}, ARC's 2nd-argmax RNN, understood by a human: what each of its 16 neurons and 432 weights does, how the decision is made, where and why it fails, and what changing a weight does. Jacob Hilton's question in `firefox_lTYxMKh8F8.png` is the origin. Two products carry it: an explainer site a high-schooler can watch and use (`web/`), and the same failure finding on GPT-2 small (`llm/`), to show which of the RNN's lessons scale. The roadmap and its success criteria: `plan.md`.
+Make M_{16,10}, ARC's 2nd-argmax RNN, understood by a human: what each of its 16 neurons and 432 weights does, how the decision is made, where and why it fails, and what changing a weight does. Jacob Hilton's question in `research/hilton-question.png` is the origin. Two products carry it: an explainer site a high-schooler can watch and use (`web/`), and the same failure finding on GPT-2 small, then Ternary Bonsai 2 at 2B and 27B (`llm/`), to show which of the RNN's lessons scale. The roadmap and its success criteria: `plan.md`; where each stage stands and what is next: `status.md`.
 Mechanistic means deduced from the weights and the circuit. Measurements validate an account; they are not the account.
 The estimator yardstick is rare events: how often a noise-perturbed copy is confidently wrong, at levels running from its error rate down to about 1e-6, scored by the ops an estimator needs for 10% relative error against sampling's: `az/estimators/NAME.py` → `python -m az.rare NAME`. Any importance sampler beats plain sampling by more as events get rarer, so the bar is `ce`, the structure-blind control: understanding should buy an edge over `ce` that grows as the event gets rarer, the property that carries over to tail risk in large models.
 
 Look for beauty in the weights, in the math. If the answer isn't beautiful in its own way then it's probably wrong.
 
 ## Read by task
+- **Where each stage stands, and what to work on next:** `status.md`. Update it when a stage's state changes.
 - **Starting any research task:** `research/README.md`, the map. Each linked file opens with a summary; stop there unless you need the evidence.
 - **What is known about the model:** `research/findings/`. **Estimator ideas, live and dead:** `research/angles/`.
 - **Scoreboard and estimator numbers:** `benchmarks.md`, canonical.
 - **Where code and data live:** `architecture.md`
 - **Terms (p, q, M, S, suite, ops, level c, ops to 10%, mse/samp, core, route):** `research/notation.md`
 - **The explainer site:** `plan.md`, Site, for the story and its rules; `architecture.md` for the code.
-- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/cascade.md`, `research/transfer.md`, and `plan.md`, LLM track. The finder's standing against the controls: `research/findings/llm-baselines.md`; Bonsai's chat behaviors: `research/findings/llm-chat.md`; tracing and editing its deception: `research/findings/llm-deception.md`.
+- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/llm-cascade.md`, `research/transfer.md`, and `plan.md`, LLM track. The finder's standing against the controls: `research/findings/llm-baselines.md`; Bonsai's chat behaviors: `research/findings/llm-chat.md`; tracing and editing its deception: `research/findings/llm-deception.md`.
 
 ## Invariants
 - An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.

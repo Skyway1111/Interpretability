@@ -3,7 +3,7 @@
 > Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it.
 > This is ARC's "train and explain" and Cammarata's "watch neurons grow". First result: the skeleton is done by 2^24 and accuracy's last 15–20 points come after ([training.md](../findings/training.md)).
 
-**Status:** active
+**Status:** parked
 
 ## Why it could help the estimate
 Phase 3 adds the accuracy that the legible skeleton doesn't explain. If the phase-3 changes are few or structured (one weight block, one mechanism), they name what the estimator must capture, and the 2^24 checkpoint is a simpler model to explain first.

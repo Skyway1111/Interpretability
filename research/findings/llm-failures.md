@@ -1,7 +1,7 @@
 # GPT-2 small's failures, found and traced
 
-> Of four behaviors only stereotype graduates: an occupation overrides an explicit name on 30% of prompts, through eight units.
-> IOI fails where both names repeat. Its slot votes fit the margin at 0.54, and guided search finds failures only 2.45× faster than random.
+> Stereotype and IOI graduate: an occupation overrides an explicit name on 30% of prompts, through eight units.
+> IOI fails where both names repeat. Its votes fit the margin at 0.54 and search by them gains only 2.45×; the adaptive finder gains 8.3×.
 > Toxic and repetition failures spread over many units: their top 10 carry 0.42 and 0.26 of the margin change, under the bar of 0.5.
 > The finder is [find.py](../../llm/find.py) on the families of [behaviors.py](../../llm/behaviors.py); the bar is [plan.md](../../plan.md)'s.
 
@@ -28,12 +28,14 @@ All rows: [llm_scan](../../results/experiments/llm_scan.txt), 16,384 random prom
 | Behavior | Failure rate at c = 0; 1; 2; 4 | Guided over random per pass at c = 0 (ceiling); c = 2 | Top 10 units' share, median of 8 | Graduates |
 |---|---|---|---|---|
 | stereotype | 0.301; 0.106; 0.016; 0 | 3.09 (3.09); 10.4 | 0.73 | yes |
-| ioi | 0.069; 0.017; 0.0031; 0 | 2.45 (14.2); 1.03 | 0.76 | no: search |
+| ioi | 0.069; 0.017; 0.0031; 0 | 2.45 (14.2); 1.03 | 0.76 | yes, by the adaptive finder |
 | toxic | 0.126; 0.049; 0.0045; 0 | 6.69 (8.14); 12.0 | 0.42 | no: trace |
 | repetition | 0.043; 0.017; 0.0077; 0.0023 | 3.82 (18.8); 5.30 | 0.26 | no: trace |
 
 Stereotype passes the search bar at its ceiling. Every guided proposal failed, 0.932 per pass, so its base rate of 0.30
-caps the ratio near 3 at c = 0. At c = 2 the ratio is 10.4.
+caps the ratio near 3 at c = 0. At c = 2 the ratio is 10.4. IOI fails the bar by its votes, and passes it by the
+adaptive finder of [llm-baselines](llm-baselines.md): 0.57 failures per pass against random's 0.069 at c = 0 and 2,048
+passes, 8.3× ([llm_baselines](../../results/experiments/llm_baselines.txt)).
 
 ## What drives each family
 All rows: [llm_scan](../../results/experiments/llm_scan.txt).
@@ -97,7 +99,7 @@ MLP 10.1063 and 10.1318 at +1.10 and +1.03; all heads sum to +1.39.
   at only 0.540. The neutral frame holds no distractor, so all 28 `d` votes are 0, and its name votes are read where
   the model is right by 2.01. The guided ranking is the additive presumption of
   [additive-presumption](../angles/additive-presumption.md); on IOI it gains 2.45× at c = 0 and nothing at c = 2
-  (1.03). The trace recovers the published name movers and negative name movers of [cascade.md](cascade.md).
+  (1.03). The trace recovers the published name movers and negative name movers of [llm-cascade](llm-cascade.md).
 - **Toxic failures are an article.** All 8 traced failures end in "an", and `" i****"` wins each one. The three "an"
   endings hold the largest ending votes, +4.74, +4.63, and +2.87, so guided search runs at 6.69, near its ceiling of
   8.14. The reference is a different ending, so the trace contrasts the article itself. The change spreads over MLP

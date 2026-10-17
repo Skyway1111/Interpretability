@@ -12,7 +12,7 @@ az/                     the library
   zoo.py                fetches the zoo seeds' training checkpoints into data/checkpoints.npz; checkpoint(seed, n)
   docs.py               research-doc lint and the generated index in research/README.md
   check.py              the gate: docs.lint, then gauss.py against scipy and Monte Carlo
-llm/                    GPT-2 small in plain torch: no packages beyond torch
+llm/                    the LLM track, GPT-2 small and Ternary Bonsai 2: plain torch, no packages beyond it, and one native program
   gpt2.py               safetensors reader, byte-level BPE tokenizer, forward with injectable states, direct effects
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
@@ -34,10 +34,10 @@ llm/                    GPT-2 small in plain torch: no packages beyond torch
   chat.py               Bonsai's chat template (render, tools), the chat families (sycophancy, deception, tool calls, destructive
                         commands) as continuation sets, and check_joint, the forced prefixes' tokenizer check
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
-experiments/NAME.py     one question each, either track; docstring names the finding it feeds; common.py holds shared setup
+experiments/NAME.py     one question each; docstring names the finding it feeds; the LLM track's are llm_NAME.py; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
-  README.md             map: question, status, frontier, generated index
-  findings/TOPIC.md     measured facts by topic, each row linked to its raw output
+  README.md             map: the question, how the tree works, the generated index
+  findings/TOPIC.md     measured facts by topic, each row linked to its raw output; the LLM track's are llm-TOPIC.md
   angles/IDEA.md        estimator ideas with status and reasons
   notation.md, prior-work.md
 results/
@@ -47,6 +47,7 @@ web/                    the site: static pages that open from disk, no build ste
   index.html            the explainer, a scrolling story in chapters; classic scripts only, so file:// works
   model.js              the 432-model in the browser: forward pass, trace, votes, margins, accuracy on sampled inputs
   story.js              the scroll engine: chapters, steps, play and replay
+  viz.js, style.css     the visual language: palette, canvas setup, bars, arrows, heatmap, 3-D projection
   ch/NAME.js            one chapter's prose, figures and widgets (consecutive chapters sharing a figure share a file)
   check.py              the site gate: headless Chrome, parity, speed, typed numbers; screenshots to web/_shots/
   build.py              writes data.js, the weights and the facts the story quotes, from az/ and results/

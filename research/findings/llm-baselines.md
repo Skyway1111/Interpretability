@@ -20,31 +20,7 @@ target's. Truth is exact: every prompt of each family. Search counts distinct fa
 an estimate whose relative RMSE is near 1 is about 0, no signal. Every estimator is unbiased on a synthetic table.
 
 ## IOI on GPT-2: the rare-event yardstick
-All 86,317,056 distinct prompts of the IOI family ([llm/ioi_table.py](../../llm/ioi_table.py), float16 margins within
-0.04 of float32), budgets under 0.04% of it. Raw output: [llm_ioi](../../results/experiments/llm_ioi.txt).
-
-| c | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| failing prompts | 4,532,384 | 715,050 | 56,470 | 3,268 | 205 | 10 |
-| rate | 5.3% | 0.83% | 6.5e-4 | 3.8e-5 | 2.4e-6 | 1.2e-7 |
-| **search at 8,192 passes:** random | 430 | 68 | 5.4 | 0.31 | 0.02 | 0 |
-| cross-entropy | 2,189 | 1,136 | 295 | 32 | 0.8 | 0 |
-| adaptive | **6,431** | **5,586** | **4,403** | **683** | **10.2** | 0 |
-| adaptive before IOI (8 refits, rank-1 pairs) | 2,112 | 1,070 | 365 | 23 | 1.0 | 0 |
-| adaptive over cross-entropy | 2.9× | 4.9× | 15× | 21× | 13× | |
-
-At 2,048 passes the fit leads up to c = 2 (533 against 268 at c = 2), ties cross-entropy at c = 3 (134.5 each), and
-trails it at c = 4 (2.8 against 12.5); cross-entropy's search is erratic there, finding fewer at 8,192 passes than at 2,048.
-
-| Estimation, advantage over sampling | c = 0 | c = 1 | c = 2 | c = 3 | c = 4, 5 |
-|---|---|---|---|---|---|
-| cross-entropy at 2,048 / 8,192 / 32,768 | 0.0 / 0.3 / 0.8 | none / 0.4 / 1.0 | none / 0.4 / 2.1 | none / 6.2 / none | none |
-| adaptive at 2,048 / 8,192 / 32,768 | 0.9 / 1.8 / 2.3 | 0.6 / 3.5 / 6.1 | 2.9 / 4.2 / 5.5 | none / 16.6 / 4.0 | none |
-| adaptive, uniform defensive share, 8,192 | 1.3 | 2.2 | 1.4 | 5.1 | none |
-| adaptive before IOI, 8,192 | 1.4 | 3.9 | 2.7 | none | c = 4: 84 |
-
-"none" marks an estimate near 0. At c = 4 and 8,192 passes the fit's estimate blows up on one seed (relative RMSE 13.6),
-the uniform share's reaches 1.5, and the fit before IOI's 0.78 is the only one under 1.
+Every method's search and estimate on all 86,317,056 distinct prompts, by level: [benchmarks.md](../../benchmarks.md), LLM yardstick.
 
 ## Small families on three models
 Every prompt of each family: stereotype 48,000, toxic 168,000, repetition 10,240 (8,980 on Bonsai). Raw output:

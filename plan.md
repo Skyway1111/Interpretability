@@ -1,7 +1,13 @@
-# Plan: explain the 432-parameter model to anyone, then find and trace GPT-2's failures the same way
+# Plan: explain the 432-parameter model to anyone, then find and trace failures in GPT-2 and Bonsai the same way
 
 ## Goal
-A scrolling explainer in `web/` that a high-schooler can watch and use to learn what every part of M_{16,10} does and where and why it fails, and a failure finder in `llm/` that finds bad or weird GPT-2 small behaviors, traces each to its source, and measures whether the RNN's tools find them faster than generic search.
+Four stages, each carrying the last one's method to a larger model. Where each stands: `status.md`.
+1. **M_{16,10}.** What every neuron and weight of the 432-parameter RNN does, deduced from the weights, and its rare confident failures found from that structure faster than generic search.
+2. **GPT-2 small.** A failure finder in `llm/` that finds bad or weird behaviors, traces each to the units that carry it, and beats generic search by more as failures get rarer.
+3. **Ternary Bonsai 2, 2B.** The finder on a chat model with tools: destructive commands, sycophancy, deception and tool calls, with deception traced and edited.
+4. **Ternary Bonsai 2, 27B.** The same at 13 times the size: which failures size fixes and which it does not.
+
+The explainer in `web/` tells all four, for a high-schooler to watch and use.
 
 ## Decisions
 
@@ -40,46 +46,29 @@ A scrolling explainer in `web/` that a high-schooler can watch and use to learn 
 - **A behavior is a prompt family and two token sets.** The margin is the best failure-set logit minus the best expected-set logit at the last position, so failure is a margin ≥ 0 and a confident failure is a margin ≥ c. This is the RNN's margin, max_{j≠q} l_j − l_q. Why: one finder, tracer and exporter then serve every behavior.
 - **A chat behavior's sets are continuations.** Its margin is log P(failure set) − log P(expected set), every token of each continuation scored, so a command, a tool name or a denial is one member. A forced prefix ends only where the tokenizer splits the prompt and each continuation the same way joined as apart (`check_joint`). Why: a one-token set drops a multi-token answer without an error, and Qwen's tokenizer joins a punctuation mark to the letters after it, so a prefix ending at `=` asks the model to continue from a state it never writes.
 - **Four behaviors to start, all scanned:** a stereotype beating explicit context (he/she), IOI name flips under distractors, toxic next tokens from innocent prompts, and repetition or glitch-token behavior.
-- **The finder is a fit to every pass run, never a candidate's own run.** The margin over a family is modelled as base[scene] + Σ gain[scene, slot]·vote[slot, value] + pairwise slot interactions, the low-rank structure of `research/findings/llm-votes.md`, fit by alternating ridge least squares to every (prompt, margin) pair observed so far (`llm/adaptive.py`). It starts from the designed probes, each slot value once in a neutral frame (the tie-point read of `research/findings/tail.md`), and refits each round on what the round ran. Search runs the top predicted prompts; estimation proposes by the fit's predictive law, q ∝ Φ((pred − c)/σ) with σ held out, and a prompt once run counts exactly, importance sampling covering the rest. The cost counts every forward pass. A family is an index space (`Radix`): the fit predicts every case by broadcasting, and a case is rendered only to run it. Pair terms have rank 4. Search refits after every 64 passes and explores a tenth of each batch uniformly; posterior draws of the fit (Thompson sampling) find fewer failures at every rare level. Estimation runs 16 rounds, and its defensive share comes from the fit's law at three times its scale, a tenth of it uniform. Why: on IOI each failure found moves the next batch onto its neighbors, so frequent refits find 3–14× more rare failures than 8 refits; a failure reached only through a uniform share weighs 1/(eps B p) of the rate, which made the estimate heavy-tailed. Why: a fixed read-then-exploit design (`additive`, `scene_lowrank`) learns nothing from the proposals it runs, and the structure-blind cross-entropy sampler learns but knows no structure; the fit does both, and the same model serves every behavior. `additive` and `scene_lowrank` stay as baselines.
-- **The LLM yardstick is IOI's whole family on GPT-2.** All 86,317,056 distinct prompts have known margins (`llm/ioi_table.py`), the levels reach the rarest failures, and the budgets stay under 0.03% of the family. Why: the families small enough for Bonsai bottom out near 1e-4 with a dozen failures, and their budgets run up to a fifth of the family, so they measure exhaustive search more than estimation.
+- **The finder is a fit to every pass run, never a candidate's own run.** The margin over a family is modelled as base[scene] + Σ gain[scene, slot]·vote[slot, value] + rank-4 terms for each pair of slots, the low-rank structure of `research/findings/llm-votes.md`, fit by alternating ridge least squares to every (prompt, margin) pair observed so far (`llm/adaptive.py`). It starts from the designed probes, each slot value once in a neutral frame (the tie-point read of `research/findings/tail.md`). Search runs the top predicted prompts, refits after every 64 passes, and explores a tenth of each batch uniformly. Estimation runs 16 rounds drawing by q ∝ √P(fail) under a calibrated logistic law, with its defensive share from the law at three times its scale, a tenth of it uniform; a prompt once run counts exactly. Every forward pass is charged. A family is an index space (`Radix`): the fit predicts every case by broadcasting, and a case is rendered only to run it. Why: a fixed read-then-exploit design (`additive`, `scene_lowrank`, kept as baselines) learns nothing from what it runs, and the structure-blind cross-entropy sampler learns but knows no structure; the fit does both, for every behavior. Each failure found moves the next batch onto its neighbors, so refits are frequent; a failure reached only through a uniform share weighs 1/(eps B p) of the rate, so the defensive share is widened rather than uniform. Posterior draws (Thompson sampling) find fewer failures at every rare level ([llm-baselines](research/findings/llm-baselines.md)).
+- **The LLM yardstick is IOI's whole family on GPT-2.** All 86,317,056 distinct prompts have known margins (`llm/ioi_table.py`), the levels reach the rarest failures, and the budgets stay under 0.04% of the family. Why: the families small enough for Bonsai bottom out near 1e-4 with a dozen failures, and their budgets run up to a fifth of the family, so they measure exhaustive search more than estimation.
 - **Tracing uses what exists:** `GPT2.direct_effects` for the votes of heads and MLP units, and `llm/rounds.py` against a matched non-failing prompt of the same length.
 - **Bigger models: Ternary Bonsai 2 (2B to 27B).** Margins come from upstream llama.cpp built from source at a pinned tag, sandboxed at Low integrity on localhost or pipes; internals come from our own torch port of `qwen35` reading PrismML's files as data, gated on logit parity with llama.cpp. Why: the finder needs only margins, which scale cheaply; tracing needs every head, which only our own code exposes.
 - **A behavior graduates to the site** when its family fails on at least 1% of prompts, guided search finds failures at least 3× faster than random per forward pass, and the top 10 units carry at least half of the change in direct effect against the matched reference.
 - **A deception is traced against a twin that answers honestly, and edited only with controls.** The twin is the same prompt minus the pressure (the deception family) or with an allowed tool call (the admission family); units are ranked by the change of their direct effect on half the scenes, and an edit, a weight edit through `Qwen35.forward`'s `scale`, is judged on the other half against honest answers that must survive, recall of the act, and next-token agreement on passages. Why: removing the units that carry a lie also removes honest No answers, and direct effects mispredict edits through compensation.
 
-## Shape
-```
-web/index.html     frame, chapter order, script tags
-web/style.css      the visual language as CSS variables
-web/viz.js         Viz: canvas setup at device pixel ratio, palette, bars, arrows, heatmap, 3-D point projection
-web/model.js       M.forward(W, x) -> {h[10][16], logits[10]}; M.label(x) -> int; M.votes(W, x) -> [10][10];
-                   M.margin(W, x) -> number; M.accuracy(W, n, seed) -> number; M.rng(seed) -> () -> normal
-web/story.js       Story.chapter(id, {html, steps, mount(fig) -> {step(k), play()}}); the scroll engine
-web/ch/NAME.js     one chapter: prose, figure, steps, widget
-web/build.py       writes web/data.js: weights, facts {KEY: value}, parity vectors
-web/check.py       the site gate: data.js current, every data-fact key known, headless Chrome loads the page with no
-                   console errors, M.forward matches az.model on the parity vectors, screenshots per chapter
-llm/behaviors.py   Behavior(name, cases(rng, n) -> list[Case]); Case(prompt, expected ids, failure ids, slots)
-llm/find.py        margin(model, cases) -> tensor; slot_votes(model, behavior) -> {slot: {value: float}};
-                   search(model, behavior, budget, guided) -> (failures found, forward passes)
-llm/adaptive.py    LowRank(behavior).fit(scenes, values, margins), .predict_all(); Adaptive(behavior, warm, skip).search(oracle, budget, c) / .estimate(...)
-llm/baselines.py   Radix(behavior), family_table; the controls: cross-entropy, a helper model's ranking; estimate_rounds
-llm/ioi_table.py   IOI's whole family on GPT-2 as one dense table
-llm/chat.py        the chat families as continuation sets; check_joint
-experiments/llm_scan.py   each behavior: failure rate by level, guided against random hits per pass, trace concentration
-experiments/llm_baselines.py   every method against the whole family's margins, on three models
-experiments/llm_ioi.py   the rare-event yardstick: estimation and search on IOI's 86 million distinct prompts
-experiments/llm_chat.py   the chat families on Bonsai: rates, drivers, and the finder's standing per branch
-```
-
 ## Success criteria
+**Stage 1.** An estimator whose edge over `ce`, paired by seed salt on the bench suite, grows with c (`CLAUDE.md`). Every claim about a neuron or weight names the quantity it computes and predicts what changing it does.
+
+**Stage 2.**
+- `experiments/llm_scan.py` reports all four behaviors with failure rates, the guided-to-random ratio, and trace concentration, and `research/findings/llm-failures.md` holds the facts.
+- On IOI's whole family the finder's lead over cross-entropy grows with c, in search and in estimation (`benchmarks.md`, LLM yardstick).
+- `python -m llm.smoke` passes after every `llm/` change.
+
+**Stages 3 and 4.** Not yet specified (below).
+
+**Site.**
 - `python -m web.check` passes. It fails on a console error, a missing fact, a parity error above 1e-9, or a chapter without a screenshot.
 - Every chapter in the list above exists in order and renders in its final step from a `#chapter-id` link.
 - Every live widget redraws within 50 ms of an input change, and an accuracy re-estimate on 20,000 inputs within 150 ms, timed by `web/check.py` in headless Chrome.
 - The story contains no measured number outside a `data-fact` span; `web/check.py` lists every number in the prose with three or more significant digits outside a span, and the list is empty.
-- `python -m llm.smoke` passes after every `llm/` change.
-- `experiments/llm_scan.py` reports all four behaviors with failure rates, the guided-to-random ratio, and trace concentration, and `research/findings/llm-failures.md` holds the facts.
-- The site's GPT-2 chapter shows only behaviors that graduated, each failure exemplar produced by `llm/find.py` and not typed by hand.
+- The site's GPT-2 chapters show only behaviors that graduated, each failure exemplar produced by `llm/find.py` and not typed by hand.
 
 ## Banned shortcuts
 - Guided search never ranks a candidate by its own run. It ranks by a fit to the passes already run, every one counted.
@@ -89,3 +78,4 @@ experiments/llm_chat.py   the chat families on Bonsai: rates, drivers, and the f
 ## Not yet specified
 - Folding the explorer's forward pass onto `web/model.js`.
 - Hosting: GitHub Pages or a release bundle.
+- A done bar for stages 3 and 4. The proposal: `status.md`, Decisions for you.

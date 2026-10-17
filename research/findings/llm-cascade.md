@@ -17,7 +17,7 @@
 - **The circuit.** The units whose direct effect differs by more than 0.1 logits between the reference's states and
   the model's. Everything else is context the reference already had right.
 
-## Results on IOI ([ioi](../../results/experiments/ioi.txt); 192 prompts, six templates, both name orders)
+## Results on IOI ([llm_cascade](../../results/experiments/llm_cascade.txt); 192 prompts, six templates, both name orders)
 Two references per prompt: ABC, the standard patching baseline that breaks the circuit (a third name as the second
 subject), and a same-task prompt with two other names.
 
@@ -68,6 +68,6 @@ its layer's bound), ABC reference:
 ```bash
 sh llm/fetch.sh                  # GPT-2 small's weights and tokenizer into _ext/gpt2 (549 MB)
 python -m llm.smoke  # loader, tokenizer against GPT-2's ids, fixed point against a plain forward
-python -m experiments.ioi > results/experiments/ioi.txt
+python -m experiments.llm_cascade > results/experiments/llm_cascade.txt
 ```
 Stdlib plus torch; the safetensors reader and the byte-level BPE tokenizer are in `llm/gpt2.py`.

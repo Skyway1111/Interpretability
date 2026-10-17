@@ -3,7 +3,7 @@ from it round by round (plan.md, LLM track).
 
 A case's margin is modelled as base[scene] + sum over content slots k of g[scene, k] . v[k, value], scenes and values
 per branch: the low-rank scene x content interaction of research/findings/llm-votes.md with a rank-r factor per slot,
-plus rank-1 interactions between pairs of content slots. Alternating ridge least squares fits it to the (case, margin)
+plus low-rank interactions between pairs of content slots (rank 4 in Adaptive). Alternating ridge least squares fits it to the (case, margin)
 pairs observed so far; it reads nothing from the cases it ranks, and every pass run, designed probe or proposal, is one
 more observation. The family is an index space (llm.baselines.Radix), so the fit predicts all of it at once by
 broadcasting, 118 million cases included. Each round proposes from the current fit: search runs the top predicted

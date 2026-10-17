@@ -3,11 +3,11 @@
 > ARC posed the challenge in Jan 2026; by Aug 2026 Hilton reported no real progress. Each source below, and what it established.
 > Known so far: running-max neurons and comparators (ARC), an empirical linear fit for four comparators, and a phase-wheel readout (comments). On M_{4,3}, ARC's own estimators reached 3–5% RMSE against sampling's 0.8% at equal ops, so matching sampling on M_{16,10} would be new.
 
-Local copies in `_ext/` (gitignored; re-fetch from the URLs in [Grounding.txt](../Grounding.txt) or below).
+The origin: Hilton's question, [hilton-question.png](hilton-question.png). Local copies in `_ext/` (gitignored; re-fetch from the URLs below).
 
 | Source | What it gives us |
 |---|---|
-| [ARC, AlgZoo post](https://www.alignment.org/blog/algzoo-uninterpreted-models-with-fewer-than-1-500-parameters/) | The challenge and its metric; neurons 2, 4 (running max), 6, 7, 1 (leave-one-out max comparators); handcrafted 22-neuron model at 99% |
+| [ARC, AlgZoo post](https://www.alignment.org/blog/algzoo-uninterpreted-models-with-fewer-than-1-500-parameters/), [code and weights](https://github.com/alignment-research-center/alg-zoo) | The challenge and its metric; neurons 2, 4 (running max), 6, 7, 1 (leave-one-out max comparators); handcrafted 22-neuron model at 99% |
 | [ARC, Competing with sampling](https://www.alignment.org/blog/competing-with-sampling/) | The matching sampling principle; "mechanistic" means deductive; advice may be unverifiable; cumulant propagation solves random MLPs |
 | Hilton, Heuristic explanations for 2nd argmax models (Dec 2024, [Drive](https://drive.google.com/file/d/1t2rXhDQqWrOXRwjqstbrBPWiCmYlMts_/view)) | M_{4,3} estimators, the noisy-weight MSE protocol (σ = 0.05, 256 models), op counting by multiply-adds |
 | Robinson, Symmetric RNNs ([Drive](https://drive.google.com/file/d/1qH61_WshTrgYh0YLj5vkONzk8x00zImN/view)) | Weight symmetries reduce M_{4,3}-sized nets to absolute-value networks |

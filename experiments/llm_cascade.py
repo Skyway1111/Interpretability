@@ -8,9 +8,9 @@ the share of prompts whose sign agrees with the model, R^2 against the model), u
 on IO - S settled (same as under the reference's states; set by their own layer's input at round 1; retuned later),
 and the heads most often stations or retuned, against their roles in the published IOI circuit (Wang et al. 2022).
 
-python -m experiments.ioi > results/experiments/ioi.txt
+python -m experiments.llm_cascade > results/experiments/llm_cascade.txt
 
-Finding: research/findings/cascade.md
+Finding: research/findings/llm-cascade.md
 """
 import random
 

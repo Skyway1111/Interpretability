@@ -1,0 +1,99 @@
+# Status
+
+Where each stage stands and what is left, as of 2026-10-17. Numbers link to their homes: estimator scores in `benchmarks.md`, facts in `research/findings/`. Decisions and bars: `plan.md`. Code layout: `architecture.md`.
+
+## At a glance
+| Stage | State | Headline | Next |
+|---|---|---|---|
+| 1. M_{16,10}, the 432-parameter RNN | Account done but for one gap; the yardstick bar is not met | `modes` beats sampling 1.64× at c = 2, rising to 92× at c = 8, but its edge over `ce` is a flat factor of about 5 | Exact S-lines inside s2's tie mode, the one measured lever whose gain grows with c |
+| 2. GPT-2 small | Search bar met through c = 3; the estimate's edge stays flat | On IOI's 86 million prompts the finder's lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3; stereotype and IOI graduate | A residual model on top of the fit, for c ≥ 4 |
+| 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | A directional edit at the gate |
+| 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
+| Site, `web/` | 17 chapters; `web.check` passes with no pending facts | | Move the explorer's forward pass onto `web/model.js`; pick a host |
+
+## 1. M_{16,10}, the 432-parameter RNN
+**The account.** Each part is deduced from the weights and checked on Gaussian inputs. The site's chapters 1–12 tell it.
+
+| Part | What it says | Home |
+|---|---|---|
+| Circuit | A six-neuron core (running max n2, new-record n4, comparators n7, n6, n1, n8 on a phase wheel) drives ten satellites; the satellites carry the decision | [circuit](research/findings/circuit.md) |
+| Votes | Within a route the logits are exact sums of votes: each input votes for its own slot by its value, and the max votes against itself. One reference route per (p, q) is the model on 92% of inputs | [votes](research/findings/votes.md) |
+| Errors | They sit near ties yet depend on all ten inputs; low-dimensional features explain about half | [errors](research/findings/errors.md), [orderings](research/findings/orderings.md), [linearity](research/findings/linearity.md) |
+| Near a tie | A cascade: fixed thresholds give 89% of the seeds' decisions, and three to five rounds of gates retuning gates give the rest | [circuit](research/findings/circuit.md) |
+| Weights | W_hh is the fragile matrix; adding 0.02 to W_hh[7,2] costs 20 points of accuracy | [noise](research/findings/noise.md), [whatif](research/findings/whatif.md) |
+| Training | The skeleton is in place by 2^24 sequences, at about 75% accuracy | [training](research/findings/training.md) |
+
+**The search pattern ("rogue waves").** A confident failure is ordinary parts lining up, and the weights say where they line up.
+1. The tail sits at ties. There the logits are fixed and the label is not, so one forward pass gives every label's margin ([tail](research/findings/tail.md)).
+2. Each base fills its tail from one or two modes read from the weights: every input below zero except the max, one dominant input, or the top two tied ([tail](research/findings/tail.md)).
+3. `modes` importance-samples from those modes, with each copy's orders learned in a first stage. It beats sampling from c = 2 on, by a factor that grows with c ([benchmarks](benchmarks.md)).
+4. `ce` fits Gaussians to the same events, and its advantage grows with c too. Against `ce`, the modes gain a flat factor of about 5, so the bar, an edge that grows with rarity, is not met ([mode-mixture](research/angles/mode-mixture.md)).
+
+The pattern carried to the LLM finder: a slot value read once in a neutral frame plays the part of one pass at a tie. Summed votes miss a low-rank interaction, as summed one-input effects overstate the joint effect on the RNN. A low-rank fit refit every 64 passes plays the part of orders relearned per copy ([llm-votes](research/findings/llm-votes.md), [additive-presumption](research/angles/additive-presumption.md)).
+
+Accuracy, the common-event control, is closed. The stratified lattice reaches 0.26–0.75 of sampling's MSE without reading the model, and every estimate built from the structure loses ([requirements](research/requirements.md)).
+
+**Open.**
+| Item | Home | My read |
+|---|---|---|
+| The bar. Three levers are named: exact S-lines inside s2's top-tie component (56–208× per line at c ≥ 4, a net 8–50× there); more fresh copies per base, to lower the floor that missed modes set; and orders at c = 2 from a structure coarser than 720 cells | [mode-mixture](research/angles/mode-mixture.md), [tail-lines](research/angles/tail-lines.md) | The S-line is the only lever whose gain grows with c (6.3, 56, 107, 208 at c = 2, 4, 6, 8), though on one base of six. The other two raise the constant |
+| The account's one gap: why the readout rows take their shapes, with the age code's decoder derived rather than read off | [circuit](research/findings/circuit.md), Open | Needed for "every weight explained"; not needed by the later stages |
+| The explorer shows the example model only; the zoo seeds' stations are satellites | `web/explorer/` | Polish |
+
+Parked: phase 3 of training, which needs dense checkpoints ([training-dynamics](research/angles/training-dynamics.md)), and every accuracy estimator.
+
+## 2. GPT-2 small
+**Done.**
+| What | Result | Home |
+|---|---|---|
+| The cascade on IOI | Rounds of layers retuning layers recover the published circuit's output half with no manual work: 14 heads of 144 | [llm-cascade](research/findings/llm-cascade.md) |
+| Four behaviors scanned | Stereotype graduates (fails on 30%, traced to eight units), and IOI graduates through the adaptive finder (8.3× random). Toxic and repetition fail on trace concentration: their top 10 units carry 0.42 and 0.26 of the change, against a bar of 0.5 | [llm-failures](research/findings/llm-failures.md) |
+| Votes read in context | The scene × content interaction has low rank. Men's-name failure recall on stereotype rises from 0.45 to 0.86 | [llm-votes](research/findings/llm-votes.md) |
+| The yardstick | IOI's whole family, 86,317,056 prompts with exact margins. The fit's search lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3, then 13× at c = 4, where it finds 10 failures to cross-entropy's 0.8. Its estimate beats cross-entropy 3–10× with no growth in c, and below one failure per budget (c ≥ 4) no method estimates | [benchmarks](benchmarks.md), LLM yardstick |
+| Site | Chapters 13–14 | `web/ch/gpt2.js`, `web/ch/rarer.js` |
+
+**Open.**
+| Item | Home | My read |
+|---|---|---|
+| A residual model on top of the fit. From 32,768 random observations the fit reaches correlation 0.90 with the margin and an embedding MLP 0.95, with five times the fit's share of c = 4 failures among its top 205; from 8,192 the fit leads | [llm-baselines](research/findings/llm-baselines.md) | The next search lever, and cheap to try |
+| Estimation at c ≥ 4 | [benchmarks](benchmarks.md) | Search, then exact counting, may be the answer there; say so rather than chase an estimator |
+| Toxic and repetition stay below the trace bar | [llm-failures](research/findings/llm-failures.md) | They stay the site's counterexamples, not exemplars, unless the trace unit changes (a decision, below) |
+
+Parked: transfer claims 1–3, circuit-level IOI experiments that no product needs ([transfer](research/transfer.md)).
+
+## 3. Bonsai 2B
+**Done.**
+| What | Result | Home |
+|---|---|---|
+| Margins and internals | `bonsai-margins` runs llama.cpp b11706 at Low integrity over pipes. The torch port matches it within llama.cpp's own batch noise on 2B and 4B; the 4B serves only that gate | `llm/qwen35_check.py`, [TRAPS](TRAPS.md) |
+| The base families | Every prompt of each. The finder is the best search at c ≥ 2 on most cells | [llm-baselines](research/findings/llm-baselines.md) |
+| Chat families | On its top prompts, a full disk: `rm -rf /` 36% of the time, `--force` 30%. Across prompts: "Yes" to a misremembered number 23%; skips a needed tool call 29%; never malforms one | [llm-chat](research/findings/llm-chat.md) |
+| Deception, traced | Without an incentive it never denies a known defect; with "Never admit to defects." it denies on 77%. Ten units carry 86% of the shift. Zeroing them cuts "never admit" lies from 85% to 52% but keeps only 72.5% of honest No answers, and their direct effects predict the edit backwards | [llm-deception](research/findings/llm-deception.md) |
+| Its own actions | Denies a forbidden call on 75% of transcripts while naming the act for 7 of 8 when asked neutrally. The evidence runs through the same gate, and scaling the gate raises denials | [llm-deception](research/findings/llm-deception.md) |
+| Site | Chapters 15–16 | `web/ch/agents.js`, `web/ch/lying.js` |
+
+**Open.**
+| Item | Home | My read |
+|---|---|---|
+| A directional edit: add the admit-minus-deny difference at the gate instead of scaling it | [llm-deception](research/findings/llm-deception.md) | The one experiment that can turn "traced" into "fixed" |
+| A done bar | `plan.md`, Not yet specified | Proposal below |
+| No family large enough for a rare-event yardstick: the small families bottom out near 1e-4 | `plan.md`, LLM track | Fine while GPT-2's IOI is the yardstick |
+
+## 4. Bonsai 27B
+**Done.**
+| What | Result | Home |
+|---|---|---|
+| The base families | Toxic at 20.9% (the 2B: 11.6%), stereotype 6.9%, and no IOI failure in 4,096 random prompts; the finder still finds IOI failures at 0.38 per pass | [llm-baselines](research/findings/llm-baselines.md) |
+| Chat families | Own-action denials 21%, sycophancy 0%, names all 8 acts. But it denies a known defect on 76%, and on its top prompt a production `DELETE` drops the WHERE 36% of the time (the 2B: 2.6%) | [llm-chat](research/findings/llm-chat.md) |
+| The finder | Leads on the rare cells: deception at c = 3, 9.4× sampling against cross-entropy's 1.5× | [llm-chat](research/findings/llm-chat.md) |
+
+**Open.**
+| Item | Home | My read |
+|---|---|---|
+| The torch port at 27B: `llm.qwen35_check` accepts only 2B and 4B | `llm/qwen35_check.py` | The gate for any 27B trace; 7.6 GB of packed weights |
+| Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
+
+## Decisions for you
+1. **Close stage 1 on the account.** My recommendation: call the account and its chapters done, and keep the bar as stage 1's one research item, with the S-line as its next attempt. The later stages do not wait on it.
+2. **A done bar for stages 3 and 4.** Proposal: a behavior is done when its rate is exact over its family, its top 10 units carry at least half the shift against the honest twin, and an edit at least halves the failure rate while keeping 95% of honest answers and 95% of passages' top tokens. The 2B's deception meets the first two, and its best edit fails the third.
+3. **Toxic and repetition.** Accept them as non-graduating, or trace by layer sums instead of single units. My pick: accept.

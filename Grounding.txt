@@ -1,9 +1,0 @@
-https://already-clean.goodfire.com/essay.md
-
-Pull Transcript from: https://www.youtube.com/watch?v=N0hhsESjKEs
-
-https://www.alignment.org/blog/algzoo-uninterpreted-models-with-fewer-than-1-500-parameters/
-
-https://github.com/alignment-research-center/alg-zoo
-
-https://distill.pub/2020/understanding-rl-vision/
