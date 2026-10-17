@@ -1,0 +1,283 @@
+"""Ternary Bonsai 2 (llama.cpp's `qwen35`) in plain torch, read from PrismML's Q2_0 GGUF files as data.
+
+GGUF: a little-endian header (magic, version, tensor and key counts), typed key-value metadata, tensor infos (name,
+dims innermost first, ggml type, offset), then the tensors from the next `general.alignment` boundary. Read here
+without the gguf package. Q2_0 (ggml-common.h): blocks of 64 weights along a row, an fp16 scale d and 16 bytes of
+2-bit codes q, weight j at bits 2(j % 4) of byte j / 4, value (q - 1) d; ternary files use q in {0, 1, 2}.
+
+The model, as llama.cpp b11706 runs it (src/models/qwen35.cpp, delta-net-base.cpp): layers alternate Gated DeltaNet
+(linear attention) and, every `full_attention_interval`-th, gated full attention; each is x += mixer(rms(x)), then
+x += SwiGLU(rms(x)). GGUF conventions (conversion/qwen.py): norm weights are stored with HF's +1 already added
+(the DeltaNet output norm excepted), ssm_a = -exp(A_log), and with fewer key than value heads the value heads are in
+tiled order (head h reads key head h % n_k), which ggml's broadcast gives; heads here are numbered in that order.
+Hadamard contract (prism.hadamard.*, llama-model.cpp and llama-graph.cpp): every Q2_0 weight W_f is folded, W = W_f H D,
+so a linear computes W_f (H (s * x)), H the normalized Sylvester-Hadamard in blocks of `block_size` along the input and
+s the +-1 signs for the input width; ssm_out's input goes from tiled to grouped head order first (gdn_v_grouped). The
+embedding table holds latent rows z: the lookup is s * (H z). The output head is the same table (tied_output).
+Weights stay packed on the device and are dequantized one matrix at a time: 4B peaks near 2 GiB.
+"""
+import math
+import mmap
+import struct
+from pathlib import Path
+
+import torch as th
+
+from llm.server import MODELS
+
+DEV = "cuda" if th.cuda.is_available() else "cpu"
+
+# ggml type id -> (name, weights per block, bytes per block): the two types Bonsai's files hold
+GGML = {0: ("F32", 1, 4), 42: ("Q2_0", 64, 18)}
+SCALAR = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
+
+
+class GGUF:
+    """Metadata as a dict, tensor infos by name, and each tensor's raw bytes as a uint8 view of the mapped file."""
+
+    def __init__(self, path: Path):
+        with open(path, "rb") as f:
+            self.mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY)  # copy-on-write: frombuffer needs a writable buffer
+        self.pos = 0
+        magic, version, n_tensors, n_kv = struct.unpack_from("<4sIQQ", self.mm, 0)
+        if magic != b"GGUF" or version != 3:
+            raise ValueError(f"{path} is not a GGUF v3 file")
+        self.pos = 24
+        self.meta = {}
+        for _ in range(n_kv):
+            key = self._str()
+            self.meta[key] = self._value(self._u("<I"))
+        self.infos = {}
+        for _ in range(n_tensors):
+            name = self._str()
+            dims = [self._u("<Q") for _ in range(self._u("<I"))]
+            kind, off = self._u("<I"), self._u("<Q")
+            self.infos[name] = (kind, tuple(reversed(dims)), off)  # torch order: outermost first
+        align = self.meta.get("general.alignment", 32)
+        self.data = -(-self.pos // align) * align
+
+    def _u(self, fmt):
+        (v,) = struct.unpack_from(fmt, self.mm, self.pos)
+        self.pos += struct.calcsize(fmt)
+        return v
+
+    def _str(self) -> str:
+        n = self._u("<Q")
+        s = self.mm[self.pos : self.pos + n].decode("utf-8", errors="replace")
+        self.pos += n
+        return s
+
+    def _value(self, t):
+        if t == 8:
+            return self._str()
+        if t == 9:
+            et, n = self._u("<I"), self._u("<Q")
+            if et in SCALAR:
+                fmt = f"<{n}{SCALAR[et][1]}"
+                v = list(struct.unpack_from(fmt, self.mm, self.pos))
+                self.pos += struct.calcsize(fmt)
+                return v
+            return [self._value(et) for _ in range(n)]
+        return self._u(SCALAR[t])
+
+    def raw(self, name: str) -> th.Tensor:
+        kind, shape, off = self.infos[name]
+        _, per, size = GGML[kind]
+        n = math.prod(shape) // per * size
+        return th.frombuffer(self.mm, dtype=th.uint8, count=n, offset=self.data + off)
+
+    def tensor(self, name: str, device: str = DEV) -> th.Tensor:
+        """The tensor dequantized to float32 on the device, in torch order (a weight is (out, in))."""
+        kind, shape, _ = self.infos[name]
+        r = self.raw(name).to(device)
+        return (dequant_q2_0(*split_q2_0(r)) if kind == 42 else r.view(th.float32)).reshape(shape)
+
+
+def split_q2_0(r: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+    """Raw Q2_0 bytes -> (scales (nb,) float32, codes (nb, 16) uint8)."""
+    b = r.reshape(-1, 18)
+    return b[:, :2].contiguous().view(th.float16).float().reshape(-1), b[:, 2:].contiguous()
+
+
+SHIFTS = {}
+
+
+def dequant_q2_0(d: th.Tensor, qs: th.Tensor) -> th.Tensor:
+    """(nb,) scales and (nb, 16) codes -> (nb * 64,) float32 weights (q - 1) d."""
+    sh = SHIFTS.setdefault(qs.device, th.tensor([0, 2, 4, 6], dtype=th.uint8, device=qs.device))
+    q = ((qs[:, :, None] >> sh) & 3).reshape(len(qs), 64)
+    return ((q.float() - 1) * d[:, None]).reshape(-1)
+
+
+def hadamard(n: int, device) -> th.Tensor:
+    """The normalized Sylvester-Hadamard matrix of order n (a power of 2): (-1)^popcount(r & c) / sqrt(n); symmetric."""
+    i = th.arange(n, device=device)
+    bits = i[:, None] & i[None, :]
+    parity = th.zeros_like(bits)
+    while bits.any():
+        parity ^= bits & 1
+        bits = bits >> 1
+    return (1 - 2 * parity).float() / math.sqrt(n)
+
+
+def rms(x: th.Tensor, w: th.Tensor, eps: float) -> th.Tensor:
+    return x * th.rsqrt((x * x).mean(-1, keepdim=True) + eps) * w
+
+
+class Qwen35:
+    def __init__(self, size: str = "2B", device: str = DEV):
+        g = GGUF(MODELS[size])
+        m, a = g.meta, g.meta["general.architecture"]
+        hp = lambda k, default=None: m.get(f"{a}.{k}", default)  # noqa: E731
+        self.size, self.device, self.L = size, device, hp("block_count")
+        self.d, self.ff, self.eps = hp("embedding_length"), hp("feed_forward_length"), hp("attention.layer_norm_rms_epsilon")
+        self.H, self.Hkv, self.hd = hp("attention.head_count"), hp("attention.head_count_kv"), hp("attention.key_length")
+        assert hp("attention.value_length") == self.hd
+        self.n_rot, self.theta = hp("rope.dimension_count"), hp("rope.freq_base")
+        self.dk, self.nk, self.nv = hp("ssm.state_size"), hp("ssm.group_count"), hp("ssm.time_step_rank")
+        self.dv, self.conv = hp("ssm.inner_size") // self.nv, hp("ssm.conv_kernel")
+        rec = hp("attention.recurrent_layers")
+        self.recurrent = [bool(r) for r in rec[: self.L]] if rec else [(i + 1) % hp("full_attention_interval", 4) != 0 for i in range(self.L)]
+        # the Hadamard contract
+        assert m["prism.hadamard.version"] == 2 and m["prism.hadamard.tied_output"] and "output.weight" not in g.infos
+        assert m["prism.hadamard.transform"] == "normalized-sylvester-walsh-hadamard" and m["prism.hadamard.axis"] == "input-last-dimension"
+        assert m["prism.hadamard.sign_mode"] == "explicit" and m["prism.hadamard.inverse_weight_names"] == ["token_embd.weight"]
+        self.bs = m["prism.hadamard.block_size"]
+        self.Hm = hadamard(self.bs, device)
+        vals, self.signs, off = m["prism.hadamard.sign_values"], {}, 0
+        for w in m["prism.hadamard.sign_widths"]:
+            self.signs[w] = th.tensor(vals[off : off + w], dtype=th.float32, device=device)
+            off += w
+        assert off == len(vals)
+        self.folded = set(m["prism.hadamard.weight_names"]) | {"token_embd.weight"}
+        self.grouped = bool(m.get("prism.hadamard.gdn_v_grouped", False)) and self.nv != self.nk
+        assert all(k == 42 for n, (k, _, _) in g.infos.items() if n in self.folded)
+        assert all(k == 0 for n, (k, _, _) in g.infos.items() if n not in self.folded)
+        # weights: Q2_0 packed (scales, codes), the rest float32
+        self.shapes = {n: s for n, (_, s, _) in g.infos.items()}
+        self.w = {n: split_q2_0(g.raw(n).to(device)) if n in self.folded else g.tensor(n, device) for n in g.infos}
+        g.mm.close()
+
+    # the Hadamard contract
+    def _H(self, x: th.Tensor) -> th.Tensor:
+        return (x.reshape(*x.shape[:-1], -1, self.bs) @ self.Hm).reshape(x.shape)
+
+    def _to_grouped(self, x: th.Tensor) -> th.Tensor:
+        """Value heads from tiled order (rep, n_k) to grouped order (n_k, rep) along the last dimension."""
+        return x.reshape(*x.shape[:-1], self.nv // self.nk, self.nk, self.dv).transpose(-3, -2).reshape(x.shape)
+
+    def rotate(self, name: str, x: th.Tensor) -> th.Tensor:
+        """The folded weight's input transform: H (s * x), after the grouped permutation for ssm_out."""
+        if self.grouped and name.endswith("ssm_out.weight"):
+            x = self._to_grouped(x)
+        return self._H(x * self.signs[x.shape[-1]])
+
+    def weight(self, name: str) -> th.Tensor:
+        """The stored weight, dequantized to float32 (out, in); for a folded weight this is W_f, not W."""
+        return dequant_q2_0(*self.w[name]).reshape(self.shapes[name]) if name in self.folded else self.w[name]
+
+    def lin(self, name: str, x: th.Tensor, W: th.Tensor | None = None) -> th.Tensor:
+        W = self.weight(name) if W is None else W
+        return (self.rotate(name, x) if name in self.folded else x) @ W.T
+
+    def embed(self, tokens: th.Tensor) -> th.Tensor:
+        """Residual rows in the primal basis: s * (H z) for the latent rows z."""
+        d, qs = self.w["token_embd.weight"]
+        nb = self.d // 64
+        idx = (tokens.reshape(-1, 1) * nb + th.arange(nb, device=tokens.device)).reshape(-1)
+        z = dequant_q2_0(d[idx], qs[idx]).reshape(*tokens.shape, self.d)
+        return self._H(z) * self.signs[self.d]
+
+    def unembed(self, x: th.Tensor, chunk: int = 1 << 15) -> th.Tensor:
+        """Logits of normalized final residuals x (..., d): the tied head on H (s * x), the table dequantized in chunks."""
+        d, qs = self.w["token_embd.weight"]
+        xr = self.rotate("token_embd.weight", x).reshape(-1, self.d)
+        nb, V = self.d // 64, self.shapes["token_embd.weight"][0]
+        out = th.cat([xr @ dequant_q2_0(d[a * nb : b * nb], qs[a * nb : b * nb]).reshape(-1, self.d).T
+                      for a, b in ((a, min(a + chunk, V)) for a in range(0, V, chunk))], -1)
+        return out.reshape(*x.shape[:-1], V)
+
+    # the mixers
+    def rope(self, x: th.Tensor) -> th.Tensor:
+        """NEOX rotary embedding on the first n_rot dims of each head; x (B, T, heads, hd). Text-only IMROPE, whose
+        sections [11, 11, 10, 0] all take the token's position, is this."""
+        T, r = x.shape[1], self.n_rot // 2
+        inv = self.theta ** (-th.arange(r, dtype=th.float64, device=x.device) / r)
+        ang = th.arange(T, dtype=th.float64, device=x.device)[:, None] * inv
+        cos, sin = ang.cos().float()[None, :, None], ang.sin().float()[None, :, None]
+        x1, x2 = x[..., :r], x[..., r : 2 * r]
+        return th.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos, x[..., 2 * r :]], -1)
+
+    def attn(self, i: int, h: th.Tensor) -> th.Tensor:
+        """Gated full attention: the per-head outputs (B, T, H, hd) before the output projection."""
+        B, T, _ = h.shape
+        p = f"blk.{i}."
+        qg = self.lin(p + "attn_q.weight", h).reshape(B, T, self.H, 2, self.hd)
+        q, gate = qg[..., 0, :], qg[..., 1, :]
+        k = self.lin(p + "attn_k.weight", h).reshape(B, T, self.Hkv, self.hd)
+        v = self.lin(p + "attn_v.weight", h).reshape(B, T, self.Hkv, self.hd)
+        q = self.rope(rms(q, self.w[p + "attn_q_norm.weight"], self.eps))
+        k = self.rope(rms(k, self.w[p + "attn_k_norm.weight"], self.eps))
+        r = self.H // self.Hkv  # query head h reads key-value head h // r
+        k, v = (t.repeat_interleave(r, 2).transpose(1, 2) for t in (k, v))
+        s = (q.transpose(1, 2) @ k.transpose(-1, -2)) / math.sqrt(self.hd)
+        mask = th.triu(th.ones(T, T, dtype=th.bool, device=h.device), 1)
+        o = (th.softmax(s.masked_fill(mask, -th.inf), -1) @ v).transpose(1, 2)
+        return o * th.sigmoid(gate)
+
+    def deltanet(self, i: int, h: th.Tensor) -> th.Tensor:
+        """Gated DeltaNet: the per-head outputs (B, T, n_v, d_v) before the output projection, heads in tiled order."""
+        B, T, _ = h.shape
+        p = f"blk.{i}."
+        qkv = self.lin(p + "attn_qkv.weight", h)
+        z = self.lin(p + "attn_gate.weight", h).reshape(B, T, self.nv, self.dv)
+        beta = th.sigmoid(self.lin(p + "ssm_beta.weight", h))
+        g = th.nn.functional.softplus(self.lin(p + "ssm_alpha.weight", h) + self.w[p + "ssm_dt.bias"]) * self.w[p + "ssm_a"]
+        cw = self.w[p + "ssm_conv1d.weight"]  # (channels, kernel); the last tap is the current token
+        K = self.conv
+        xp = th.nn.functional.pad(qkv, (0, 0, K - 1, 0))
+        qkv = th.nn.functional.silu(sum(xp[:, j : j + T] * cw[:, j] for j in range(K)))
+        nkd = self.nk * self.dk
+        l2 = lambda t: t * th.rsqrt((t * t).sum(-1, keepdim=True) + self.eps)  # noqa: E731
+        q = l2(qkv[..., :nkd].reshape(B, T, self.nk, self.dk)) / math.sqrt(self.dk)
+        k = l2(qkv[..., nkd : 2 * nkd].reshape(B, T, self.nk, self.dk))
+        v = qkv[..., 2 * nkd :].reshape(B, T, self.nv, self.dv)
+        rep = self.nv // self.nk
+        q, k = q.repeat(1, 1, rep, 1), k.repeat(1, 1, rep, 1)  # tiled: value head h reads key head h % n_k
+        o = self.delta_rule(q, k, v, g, beta)
+        return rms(o, self.w[p + "ssm_norm.weight"], self.eps) * th.nn.functional.silu(z)
+
+    @staticmethod
+    def delta_rule(q, k, v, g, beta):
+        """The gated delta rule, one token at a time: S <- e^g S; S += k (beta (v - S^T k))^T; o = S^T q.
+        q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n)."""
+        B, T, n, dk = k.shape
+        S = q.new_zeros(B, n, dk, v.shape[-1])
+        out = []
+        for t in range(T):
+            S = S * g[:, t].exp()[..., None, None]
+            kt = k[:, t]
+            delta = (v[:, t] - (S * kt[..., None]).sum(-2)) * beta[:, t, :, None]
+            S = S + kt[..., None] * delta[..., None, :]
+            out.append((S * q[:, t, ..., None]).sum(-2))
+        return th.stack(out, 1)
+
+    @th.no_grad()
+    def forward(self, tokens: th.Tensor):
+        """Run on tokens (B, T), every prompt the same length. Returns the last position's logits (B, V) and the
+        residual stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d))."""
+        x = self.embed(tokens)
+        inputs = []
+        for i in range(self.L):
+            inputs.append(x)
+            p = f"blk.{i}."
+            h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
+            if self.recurrent[i]:
+                x = x + self.lin(p + "ssm_out.weight", self.deltanet(i, h).flatten(-2))
+            else:
+                x = x + self.lin(p + "attn_output.weight", self.attn(i, h).flatten(-2))
+            h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
+            act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
+            x = x + self.lin(p + "ffn_down.weight", act)
+        inputs.append(x)
+        return self.unembed(rms(x[:, -1], self.w["output_norm.weight"], self.eps)), inputs

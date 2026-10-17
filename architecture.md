@@ -22,6 +22,8 @@ llm/                    GPT-2 small in plain torch: no packages beyond torch
   bonsai.sh             builds upstream llama.cpp at a pinned tag into _tools/ and fetches Ternary Bonsai 2 files, hash-checked
   server.py             a GGUF model behind llama-server as a margin oracle: Server(size).margins(cases)
   sandbox.py            the gate for third-party servers: Low integrity label, and a probe that Low cannot write user files
+  qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract
+  qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token parity with llama.cpp within its own batch noise
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 experiments/NAME.py     one question each, either track; docstring names the finding it feeds; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
@@ -49,6 +51,7 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **The explorer's facts or descriptions:** `web/explorer/build.py`, then `python -m web.explorer.build`; the page reads only `data.js`.
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
+- **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `4B`).
 - **New estimator:** `az/estimators/NAME.py` with `tail(w, budget)`, then `python -m az.rare NAME --suite heldout` to settle its design and `python -m az.rare NAME` once, a row in `benchmarks.md`, and an angle file.
 - **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
 - **Protocol (noise, draws, levels, truth precision):** `az/rare.py` and `az/bench.py`; the invariants in `CLAUDE.md` state it.
