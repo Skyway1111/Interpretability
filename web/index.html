@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>432 numbers: how a tiny neural network finds the second-largest number, and where it fails</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hero">
+  <h1>432 numbers.<br>What do they do?</h1>
+  <p>A tiny neural network reads ten numbers and points to the second-largest. Its makers published every one of its 432 weights and asked whether anyone could explain them.</p>
+  <p>This page takes it apart: what each piece does, how it decides, where it goes wrong and why, and what we still cannot explain. Everything you see is computed live from those 432 numbers.</p>
+  <nav id="toc"></nav>
+  <div class="scroll">Scroll to begin ↓</div>
+</header>
+<main id="story"></main>
+<footer>Built from <code>research/findings/</code>; every quoted number comes from a committed experiment. The sandbox: <a href="explorer/index.html">the explorer</a>.</footer>
+
+<script src="data.js"></script>
+<script src="model.js"></script>
+<script src="viz.js"></script>
+<script src="story.js"></script>
+<script src="ch/numbers.js"></script>
+<script src="ch/game.js"></script>
+<script src="ch/rule.js"></script>
+<script src="ch/record.js"></script>
+<script src="ch/clock.js"></script>
+<script src="ch/votes.js"></script>
+<script src="ch/ties.js"></script>
+<script>Story.start();</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+// Chapter 8: ties. Slide one input: the scores move smoothly but the right answer jumps at each tie, so the network
+// must be wrong in a sliver beside it. Slide two: errors hug the tie lines.
+Story.chapter('ties', {
+  title: 'Why it must fail at ties',
+  steps: [
+    `<p>Take one input and slide it from low to high, keeping the other nine fixed. The curves are the ten answer scores. The highest curve is the network's answer at that value.</p>
+     <p>Every curve is <b>smooth</b>. The network is built from multiplying, adding, and clipping, so a tiny nudge to an input only nudges the scores.</p>`,
+    `<p>But the right answer is not smooth. The moment the sliding number passes the second-largest, the second-largest <i>changes</i>, and the right answer <b>jumps</b> to a new position.</p>
+     <p>Smooth curves cannot jump. They need some room to cross, and in that room the network is wrong: the red sliver. No smooth network can avoid it. The best it can do is make the sliver thin.</p>`,
+    `<p>Now slide two inputs at once. Each pixel is one input: dark where the network is right, red where it's wrong. The thin lines mark ties, where two of the numbers are equal.</p>
+     <p>The errors hug the ties. Away from them the network is almost never wrong.</p>`,
+    `<p>Across random inputs, when the second- and third-largest are within 0.05 of each other, the network is right only <b data-fact="acc_st_near"></b> of the time. When they're far apart, <b data-fact="acc_st_far"></b>. Of all its mistakes, <b data-fact="err_third"></b> point to the <span class="third">third-largest</span>.</p>
+     <p>Remember trying to fool it in chapter 2? This is why near-equal numbers worked. Press <b>new slice</b> to change the other inputs.</p>`,
+  ],
+  mount(fig, bar) {
+    let x = [0.31, -1.2, 1.54, 0.1, -0.4, 1.05, -0.9, 0.66, -0.1, 0.4];
+    let stage = 0, grow = 1, map = null;
+    const tok = {}, g = M.rng(9), RES = 160;
+    const pick = () => { const o = M.order(x); return { a: o[2], b: o[1] }; };
+    let { a, b } = pick();
+    const lo = -1.5, hi = 2.5;
+
+    function slice1() {
+      const n = 400, out = [];
+      for (let i = 0; i <= n; i++) {
+        const v = lo + (hi - lo) * i / n, y = x.slice(); y[a] = v;
+        const L = M.run(M.base, y).logits;
+        out.push({ v, L: Array.from(L), ans: M.argmax(L), lab: M.label(y) });
+      }
+      return out;
+    }
+    function slice2() {
+      const img = new Uint8Array(RES * RES);
+      for (let i = 0; i < RES; i++) for (let j = 0; j < RES; j++) {
+        const y = x.slice(); y[a] = lo + (hi - lo) * (i + 0.5) / RES; y[b] = lo + (hi - lo) * (j + 0.5) / RES;
+        img[j * RES + i] = M.argmax(M.run(M.base, y).logits) === M.label(y) ? 0 : 1;
+      }
+      return img;
+    }
+    let s1 = slice1();
+
+    const cv = V.canvas(fig, (ctx, w, h) => {
+      if (stage < 2) {
+        const left = 60, right = 30, top = 40, bottom = 90, pw = w - left - right, ph = h - top - bottom;
+        const all = s1.flatMap(o => o.L), Lmin = Math.min(...all), Lmax = Math.max(...all);
+        const X = v => left + (v - lo) / (hi - lo) * pw, Y = L => top + (1 - (L - Lmin) / (Lmax - Lmin)) * ph;
+        const upto = Math.floor(grow * (s1.length - 1));
+        if (stage >= 1) for (let i = 0; i < upto; i++) if (s1[i].ans !== s1[i].lab) {
+          ctx.fillStyle = V.alpha(V.C.wrong, 0.35); ctx.fillRect(X(s1[i].v), top, X(s1[i + 1].v) - X(s1[i].v) + 0.5, ph);
+        }
+        const o = M.order(x), hot = { [o[0]]: V.C.max, [b]: V.C.second, [a]: V.C.third };
+        for (let k = 0; k < 10; k++) {
+          ctx.strokeStyle = hot[k] || V.alpha(V.C.ink2, 0.25); ctx.lineWidth = hot[k] ? 2.5 : 1;
+          ctx.beginPath(); for (let i = 0; i <= upto; i++) { const px = X(s1[i].v), py = Y(s1[i].L[k]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+          if (hot[k] && upto > 0) V.text(ctx, `score of ${k}`, X(s1[upto].v) + 4, Y(s1[upto].L[k]), { size: 11, color: hot[k] });
+        }
+        for (const [k, c] of [[o[0], V.C.max], [b, V.C.second]]) {
+          ctx.strokeStyle = c; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(x[k]), top); ctx.lineTo(X(x[k]), top + ph); ctx.stroke(); ctx.setLineDash([]);
+          V.text(ctx, k === b ? 'tie with 2nd' : 'tie with largest', X(x[k]), top - 8, { size: 11, color: c, align: 'center' });
+        }
+        // the right answer as a strip under the plot
+        const sy = top + ph + 20;
+        V.text(ctx, 'right answer:', left - 6, sy + 12, { size: 11, align: 'right' });
+        V.text(ctx, 'network:', left - 6, sy + 36, { size: 11, align: 'right' });
+        for (let i = 0; i < upto; i++) {
+          const x0 = X(s1[i].v), x1 = X(s1[i + 1].v) + 0.5;
+          ctx.fillStyle = s1[i].lab === b ? V.C.second : s1[i].lab === a ? V.C.third : V.C.max; ctx.fillRect(x0, sy, x1 - x0, 16);
+          ctx.fillStyle = s1[i].ans === b ? V.C.second : s1[i].ans === a ? V.C.third : s1[i].ans === o[0] ? V.C.max : V.C.other; ctx.fillRect(x0, sy + 24, x1 - x0, 16);
+        }
+        V.text(ctx, `sliding x${a}, the third-largest, from ${lo} to ${hi}`.replace(/-/g, '−'), left + pw / 2, h - 8, { size: 12, align: 'center', color: V.C.ink2 });
+      } else {
+        if (!map) map = slice2();
+        const side = Math.min(w - 120, h - 100), ox = (w - side) / 2 + 20, oy = 30, cell = side / RES;
+        for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
+          ctx.fillStyle = map[j * RES + i] ? V.C.wrong : V.C.surface2;
+          ctx.fillRect(ox + i * cell, oy + side - (j + 1) * cell, cell + 0.5, cell + 0.5);
+        }
+        const P = v => (v - lo) / (hi - lo) * side, o = M.order(x), others = [o[0], ...o.slice(3)].filter(k => k !== a && k !== b);
+        ctx.lineWidth = 1;
+        const vline = (v, c) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(ox + P(v), oy); ctx.lineTo(ox + P(v), oy + side); ctx.stroke(); };
+        const hline = (v, c) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(ox, oy + side - P(v)); ctx.lineTo(ox + side, oy + side - P(v)); ctx.stroke(); };
+        for (const k of others.slice(0, 3)) { vline(x[k], V.alpha(V.C.ink2, 0.35)); hline(x[k], V.alpha(V.C.ink2, 0.35)); }
+        ctx.strokeStyle = V.alpha(V.C.ink, 0.6); ctx.beginPath(); ctx.moveTo(ox, oy + side); ctx.lineTo(ox + side, oy); ctx.stroke();
+        let wrong = 0; for (const v of map) wrong += v;
+        V.text(ctx, `x${a} →`, ox + side / 2, oy + side + 22, { size: 12, align: 'center', color: V.C.ink2 });
+        ctx.save(); ctx.translate(ox - 18, oy + side / 2); ctx.rotate(-Math.PI / 2); V.text(ctx, `x${b} →`, 0, 0, { size: 12, align: 'center', color: V.C.ink2 }); ctx.restore();
+        V.text(ctx, `red: wrong (${(100 * wrong / map.length).toFixed(1)}% of this square)   lines: ties`, ox + side / 2, oy + side + 44, { size: 12, align: 'center' });
+      }
+    });
+
+    V.button(bar, 'new slice', () => { x = Array.from({ length: 10 }, g); ({ a, b } = pick()); s1 = slice1(); map = null; cv.redraw(); });
+    V.button(bar, 'replay', () => { if (stage < 2) V.tween(tok, 1500, u => { grow = u; cv.redraw(); }); });
+    return {
+      step(k) {
+        const enter = stage === 0 && k === 0; stage = k;
+        if (enter) V.tween(tok, 1500, u => { grow = u; cv.redraw(); }); else cv.redraw();
+      },
+    };
+  },
+});
