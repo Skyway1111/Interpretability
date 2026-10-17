@@ -37,6 +37,8 @@ A scrolling explainer in `web/` that a high-schooler can watch and use to learn 
 - **Four behaviors to start, all scanned:** a stereotype beating explicit context (he/she), IOI name flips under distractors, toxic next tokens from innocent prompts, and repetition or glitch-token behavior.
 - **Guided search reads slot votes, not the prompt's own margin.** A slot's vote is its value's effect on the margin in a neutral frame, one forward pass per value: the tie-point read of `research/findings/tail.md`. Prompts are proposed where the summed votes predict failure, the additive presumption of `research/angles/additive-presumption.md`. The cost counts every forward pass, the votes' included.
 - **Tracing uses what exists:** `GPT2.direct_effects` for the votes of heads and MLP units, and `llm/rounds.py` against a matched non-failing prompt of the same length.
+- **Votes read in context.** The finder ranks with `scene_lowrank` where scene × content interactions are low rank (`research/findings/llm-votes.md`); `additive` stays the cheap baseline.
+- **Bigger models: Ternary Bonsai 2 (2B to 27B).** Margins come from upstream llama.cpp built from source at a pinned tag, sandboxed at Low integrity on localhost or pipes; internals come from our own torch port of `qwen35` reading PrismML's files as data, gated on logit parity with llama.cpp. Why: the finder needs only margins, which scale cheaply; tracing needs every head, which only our own code exposes.
 - **A behavior graduates to the site** when its family fails on at least 1% of prompts, guided search finds failures at least 3× faster than random per forward pass, and the top 10 units carry at least half of the change in direct effect against the matched reference.
 
 ## Shape
