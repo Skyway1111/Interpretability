@@ -3,7 +3,7 @@
 > A six-neuron core (running max, increment, four phase-wheel comparators) drives ten satellites; the satellites carry the decision.
 > In canonical form the core takes ≤ 0.23 from the satellites, but satellites run at O(10–30). Cutting that feedback drops accuracy to 51%, and cutting their readout drops it to chance.
 > Every zoo seed computes the same core quantities, but mostly spread across neurons: only the example stores them in clean single neurons.
-> On two-impulse inputs the readout is a 2-D phase code (positions at −45° steps in W_oh's top singular plane, the state on its position's angle), but on Gaussian inputs the decision is full-rank: the top two directions agree with the model only 37% of the time.
+> The readout follows from W_hi and W_hh: it is the cross-entropy-optimal decoder of the state (R² 0.985), and its top plane is a clock because the comparators' block of W_hh turns the state 42° per step, so positions 0–7 fill the circle. On Gaussian inputs the decision still uses all ten directions.
 > Near a tie the decision is a cascade: gates as fixed thresholds on their own input get 89% of the seeds' decisions, and each round of gates retuning later gates adds the rest over three to five rounds; the example's satellites read the state, so no fixed-threshold account exists for it.
 
 ## Evidence
@@ -59,6 +59,26 @@ On two-impulse inputs, then, position is a phase read by matched filters. On Gau
 
 So the plane vector is a small residual of large cancellations, and the decision uses all ten readout directions: the satellites, read at 1–7 but running at O(10–30), carry as much of every logit as the comparators do. Positions 8 and 9 fall off the wheel even on two-impulse inputs and lean on the increment neuron's vote.
 
+## Why the readout takes its shape
+Deduced from W_hi and W_hh, then checked against W_oh. Raw output: [readout_derivation](../../results/experiments/readout_derivation.txt).
+
+| Fact | Number |
+|---|---|
+| The core block of W_hh alone (n2, n7, n6, n1, n8): eigenvalues | 0.96 at 0°; 0.93 at ±42.1° |
+| Two-impulse inputs, each gate pattern after both impulses: angle of its largest eigenvalue other than the positive reals, step-weighted median; share of steps within 10° of it | 46.1°; 0.82 |
+| Readout rows' angle step per position 0 → 7, median and range; the eight steps with the closing one, 7 → 0, sum to | 44.5°, 40–53°; 360° |
+| The commonest pattern with one gate shut: a comparator (n1, n6, n7, n8); any satellite | 35–46° at modulus 0.52–0.85; 42–49° |
+| Core gates settled (n2 and the comparators on, n4 off): at the later impulse's own step; one step after | 0.16; 1.00 |
+| The cross-entropy-optimal readout of h_10, fitted without W_oh, against W_oh with rows centered: per-row cosine; R² | ≥ 0.994; 0.985 |
+| Accuracy with W_oh; with the derived readout | 0.953; 0.957 |
+| A step ε on W_oh[j, n]: Spearman of ε²/2 · E[p_j (1 − p_j) h_n²] with the 160 measured accuracy drops at ±0.1 and ±0.5 ([whatif](whatif.md)); drop at 0.5 over drop at 0.1, median | 0.93–0.96; 21 (quadratic: 25) |
+| Zoo seeds, the derived readout: per-row cosine; R² | ≥ 0.984; 0.86–0.99 |
+| Zoo seeds, the turning angle against the readout step: s0, s3, s4; s1; s2 | 168° vs 159°, 153° vs 163°, 166° vs 168°; 180°, a flip, vs 136°; 110° with no wheel |
+
+So the clock is the comparators. Their block of W_hh turns the state 42° per step, and the satellites carry the turning state as rectified place cells without changing its angle. Eight steps of 45° close the circle, so the wheel holds positions 0–7, equally spaced. Position 8 would land on position 0's phase, and position 9 arrives before the core's gates settle, so each has its own neurons: n5 and n9 for position 8, n4 for position 9 ([votes.md](votes.md)).
+
+The rest of each row is the decoder. Given the states the recurrence computes, W_oh is the unique cross-entropy-optimal linear readout up to a common shift of its rows, so it holds nothing beyond W_hi, W_hh and the task. At that optimum a readout step costs second order, ε²/2 times the neuron's power where the answer is in doubt, so the costliest readout weights are those on the largest neurons, n2 and n7.
+
 ## The cascade near a tie
 Treat each (step, neuron) gate as a station. Round 0 freezes every gate at a reference route (lower inputs at equally spaced quantiles of their law), so the model is linear; round 1 computes each gate from the reference state and the actual input, a fixed threshold on that step's input; round k computes the gates from round k − 1's states, so stations shift later stations' thresholds; the rounds converge to the model. 256 configurations (family, T, M) at the tie S = T, 4,096 draws of the lower inputs each. Raw output: [station_rounds](../../results/experiments/station_rounds.txt).
 
@@ -88,5 +108,4 @@ Which stations carry it, 2^19 draws at the tie, clean example and three copies (
 The stations are the early steps: before the max arrives the state is small and each lower input's sign and size set the gates, and once it has arrived the lower inputs flip almost nothing directly (0.1 per step from step 6 on). The largest station is the first input's sign, which flips all sixteen step-0 gates and doubles the cascade. On the example the stations are the core's comparator and record gates at steps 1–4 and the retuning lands on the satellites; on the seeds a few satellites fire and one or two take the retuning. Two fifths of the retuning falls on the steps that read M, S and T: the lower inputs' early stations change how the top three are processed. The flip sets have a long tail, so there is no short list of stations: 17–62 sets cover half the draws and thousands the rest.
 
 ## Open
-- What each satellite computes is answered at the level of tuning: each is a place cell for the age of the max and of the 2nd max ([votes.md](votes.md)). Not yet: why the readout rows take the shapes they do.
-- Which gate sequence after the 2nd-max event makes the two-impulse rotation 45° per step.
+- Why training chose a 45° clock with two dedicated positions, where s0, s3 and s4 turn about 165° per step: the weights show each choice, not its reason.

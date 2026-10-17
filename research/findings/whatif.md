@@ -27,4 +27,4 @@ Why W_hh[7,2]: comparator 7 computes W_hh[7,2]·n2 − x_t with n2 ≈ the runni
 | Exact share that flip when the weight is stepped | 0.942 / 0.875 | 27 |
 | Sampled smoothed accuracy gradient on 2^16 Gaussian inputs (not deductive) | 0.881 / 0.791 | 16 |
 
-Within W_hh the deductive predictors reach 0.96–0.98; within W_hi and W_oh, whose effects are tiny, 0.2–0.8. The size of a step's effect follows from the same gradients through the noise model in [noise.md](noise.md).
+Within W_hh the deductive predictors reach 0.96–0.98; within W_hi and W_oh, whose effects are tiny, 0.2–0.8. Within W_oh the curvature of the readout's optimum ranks them at 0.93–0.96 ([circuit.md](circuit.md)). The size of a step's effect follows from the same gradients through the noise model in [noise.md](noise.md).
