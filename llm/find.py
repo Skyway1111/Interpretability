@@ -56,7 +56,7 @@ def margin(model, tok, cases: list[Case]) -> th.Tensor:
         chunk = order[start:end]
         lens = [len(ids[i]) for i in chunk]
         x = th.tensor([ids[i] + [0] * (lens[-1] - len(ids[i])) for i in chunk], device=DEV)
-        last = model.forward(x)[0][th.arange(len(chunk), device=DEV), th.tensor(lens, device=DEV) - 1]
+        last = model.last_logits(x, th.tensor(lens, device=DEV) - 1)
         f, _, e, _ = best(last, [cases[i] for i in chunk])
         out[chunk] = (f - e).cpu()
         start = end

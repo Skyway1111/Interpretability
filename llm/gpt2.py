@@ -175,6 +175,21 @@ class GPT2:
         logits = self._ln(x, self.lnf, sf) @ self.wte.T
         return logits, used, inputs, dict(heads=th.stack(heads_last, 1), mlp=th.stack(mlp_last, 1), lnf=sf[:, -1])
 
+    @th.no_grad()
+    def last_logits(self, tokens: th.Tensor, last: th.Tensor) -> th.Tensor:
+        """Logits (B, V) at position last[b] of each row: forward's own pass without its bookkeeping (states, residuals,
+        parts) and with the unembedding only where asked, for margins over many prompts."""
+        B, T = tokens.shape
+        x = self.wte[tokens] + self.wpe[:T]
+        mask = th.triu(th.ones(T, T, dtype=th.bool, device=x.device), 1)
+        for Ly in self.layers:
+            _, heads = self._attn(self._ln(x, Ly["ln1"], ln_scale(x)), Ly, None, mask)
+            x = x + heads.sum(1) + Ly["proj"][1]
+            z = self._ln(x, Ly["ln2"], ln_scale(x)) @ Ly["fc"][0] + Ly["fc"][1]
+            x = x + (gelu_gain(z) * z) @ Ly["out"][0] + Ly["out"][1]
+        x = x[th.arange(B, device=x.device), last]
+        return self._ln(x, self.lnf, ln_scale(x)) @ self.wte.T
+
     def direct_effects(self, parts: dict, u: th.Tensor, scale: th.Tensor | None = None):
         """Direct effect of each head (B, L, H) and each MLP unit (B, L, 3072) at the last position on the logit
         direction u (B, d), through the final LayerNorm at the given scale (B, 1), by default the pass's own; the
