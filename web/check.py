@@ -1,6 +1,6 @@
 """The site gate: rebuild data.js, load the explainer in headless Chrome with every chapter at its last step, and fail
 on a console error, a missing fact, a JS forward pass off az.model by more than 1e-9, accuracy over 20,000 inputs
-slower than 150 ms, or a measured number in the prose outside a data-fact span. Screenshots of each chapter go to
+slower than 150 ms, or a measured number in the prose outside a data-fact span; it lists the facts still pending. Screenshots of each chapter go to
 web/_shots/ (gitignored) for review.
 
 python -m web.check [CHAPTER ...] [--steps]   (--steps also shoots every step of the named chapters, motion reduced)
@@ -46,6 +46,7 @@ def main() -> None:
             e = Math.max(e, Math.abs(v - DATA.parity.logits[i][k])))); return e; }""")
         ms = page.evaluate("() => { M.accuracy(M.base, 20000); const t = performance.now(); M.accuracy(M.base, 20000); return performance.now() - t; }")
         stray = numbers_outside_facts(page)
+        pending = page.evaluate("() => DATA.pending || []")
         ids = page.evaluate("() => Story.chapters.map(c => c.id)")
         for i, cid in enumerate(ids, 1):
             if only and cid not in only:
@@ -72,6 +73,7 @@ def main() -> None:
     for name, good, detail in checks:
         print(f"{'ok ' if good else 'FAIL'} {name}: {detail or 'none'}")
         ok &= good
+    print("pending, framed until their experiments run: " + (", ".join(pending) or "none"))
     print(f"screenshots: {SHOTS}")
     if not ok:
         raise SystemExit(1)

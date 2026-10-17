@@ -1,9 +1,10 @@
 # What should transfer to transformers
 
 > Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment that would falsify it.
-> Exactness compounding geometrically, sub-additive effects as self-repair, near-boundary decisions as cascades, and a mechanism-built proposal that beats a generic one. None is run yet.
+> Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the fit's search lead over cross-entropy grows from 3× to 21× as failures get rarer; its estimate's lead stays flat ([llm-baselines](findings/llm-baselines.md)).
+> Claims 1 to 3 are parked: circuit-level IOI experiments that neither the explainer nor the failure finder needs.
 
-`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [cascade.md](findings/cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it.
+`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [cascade.md](findings/cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it. The LLM track took the fourth claim to the level of prompt families, where the finder lives ([llm-failures](findings/llm-failures.md), [llm-baselines](findings/llm-baselines.md)); the first three stay as written, unrun, for whoever needs the circuit.
 
 ## 1. Exactness compounds geometrically
 **Here.** With the k largest lower inputs exact and the rest through one route, the bias of the tie decision falls about 3× per input: +0.052, +0.023, +0.008, +0.003 for k = 0 to 3 on s0/0 ([lower_ranks](../results/experiments/lower_ranks.txt)).

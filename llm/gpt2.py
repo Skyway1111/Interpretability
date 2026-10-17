@@ -176,19 +176,27 @@ class GPT2:
         return logits, used, inputs, dict(heads=th.stack(heads_last, 1), mlp=th.stack(mlp_last, 1), lnf=sf[:, -1])
 
     @th.no_grad()
-    def last_logits(self, tokens: th.Tensor, last: th.Tensor) -> th.Tensor:
-        """Logits (B, V) at position last[b] of each row: forward's own pass without its bookkeeping (states, residuals,
-        parts) and with the unembedding only where asked, for margins over many prompts."""
+    def last_hidden(self, tokens: th.Tensor, last: th.Tensor, dtype=th.float32) -> th.Tensor:
+        """The final LayerNorm's output (B, d), in float32, at position last[b] of each row: forward's own pass without
+        its bookkeeping, attention fused (2e-5 from forward's in float32). float16 runs 2.5x faster and moves a logit
+        gap by about 0.01, at most 0.06 on IOI."""
+        F = th.nn.functional
+        c = lambda p: p.to(dtype)  # noqa: E731
         B, T = tokens.shape
-        x = self.wte[tokens] + self.wpe[:T]
-        mask = th.triu(th.ones(T, T, dtype=th.bool, device=x.device), 1)
+        x = (self.wte[tokens] + self.wpe[:T]).to(dtype)
         for Ly in self.layers:
-            _, heads = self._attn(self._ln(x, Ly["ln1"], ln_scale(x)), Ly, None, mask)
-            x = x + heads.sum(1) + Ly["proj"][1]
-            z = self._ln(x, Ly["ln2"], ln_scale(x)) @ Ly["fc"][0] + Ly["fc"][1]
-            x = x + (gelu_gain(z) * z) @ Ly["out"][0] + Ly["out"][1]
-        x = x[th.arange(B, device=x.device), last]
-        return self._ln(x, self.lnf, ln_scale(x)) @ self.wte.T
+            h = F.layer_norm(x, (self.d,), c(Ly["ln1"][0]), c(Ly["ln1"][1]), EPS)
+            q, k, v = (t.reshape(B, T, self.H, -1).transpose(1, 2) for t in (h @ c(Ly["qkv"][0]) + c(Ly["qkv"][1])).split(self.d, -1))
+            a = F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, self.d)
+            x = x + a @ c(Ly["proj"][0]) + c(Ly["proj"][1])
+            z = F.layer_norm(x, (self.d,), c(Ly["ln2"][0]), c(Ly["ln2"][1]), EPS) @ c(Ly["fc"][0]) + c(Ly["fc"][1])
+            x = x + F.gelu(z, approximate="tanh") @ c(Ly["out"][0]) + c(Ly["out"][1])
+        x = x[th.arange(B, device=x.device), last].float()
+        return F.layer_norm(x, (self.d,), self.lnf[0], self.lnf[1], EPS)
+
+    def last_logits(self, tokens: th.Tensor, last: th.Tensor) -> th.Tensor:
+        """Logits (B, V) at position last[b] of each row, for margins over many prompts."""
+        return self.last_hidden(tokens, last) @ self.wte.T
 
     def direct_effects(self, parts: dict, u: th.Tensor, scale: th.Tensor | None = None):
         """Direct effect of each head (B, L, H) and each MLP unit (B, L, 3072) at the last position on the logit

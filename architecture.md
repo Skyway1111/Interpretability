@@ -18,13 +18,21 @@ llm/                    GPT-2 small in plain torch: no packages beyond torch
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
   behaviors.py          the four prompt families, built for any tokenizer
-  find.py               margins, slot votes, the vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
+  find.py               margins, slot votes, the static vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
+  adaptive.py           the finder: a low-rank margin model refit on every pass run, predicting a whole family by broadcasting; search and estimate
+  baselines.py          a family as an index space (Radix), its cached table (family_table, keyed by case fingerprint); the controls:
+                        cross-entropy, helper-model ranking; estimate_rounds, the estimator form the samplers share
+  ioi_table.py          IOI's 118 million slot combinations on GPT-2 as one dense table, prompts assembled from token pieces
   bonsai.sh             builds upstream llama.cpp at a pinned tag and native/ into _tools/; fetches Ternary Bonsai 2 files, hash-checked
-  native/margins.cpp    bonsai-margins: a GGUF model on llama.cpp's C API over pipes, exact set maxima from the last logits
+  native/margins.cpp    bonsai-margins: a GGUF model on llama.cpp's C API over pipes; set maxima from the last logits, or
+                        continuation log-odds, each continuation run on a copy of its prompt's state
   server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
-  qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract
-  qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token parity with llama.cpp within its own batch noise
+  qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract;
+                        every unit's direct effect, and weight edits that scale units (units, gaps, scale)
+  qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise
+  chat.py               Bonsai's chat template (render, tools), the chat families (sycophancy, deception, tool calls, destructive
+                        commands) as continuation sets, and check_joint, the forced prefixes' tokenizer check
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 experiments/NAME.py     one question each, either track; docstring names the finding it feeds; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
@@ -53,6 +61,9 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
 - **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `4B`).
+- **A behavior:** a family in `llm/behaviors.py` (base-model prompts) or `llm/chat.py` (chat turns with a forced prefix and continuation sets); `python -m llm.chat` checks the template and prints a case per branch, and `experiments/llm_chat.py` runs `check_joint` before any margin. Then `experiments/llm_baselines.py` or `experiments/llm_chat.py`.
+- **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; `experiments/llm_baselines.py` opens with the estimators' unbiasedness check, and `experiments/llm_ioi.py` is the rare-event yardstick on GPT-2.
+- **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations`.
 - **New estimator:** `az/estimators/NAME.py` with `tail(w, budget)`, then `python -m az.rare NAME --suite heldout` to settle its design and `python -m az.rare NAME` once, a row in `benchmarks.md`, and an angle file.
 - **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
 - **Protocol (noise, draws, levels, truth precision):** `az/rare.py` and `az/bench.py`; the invariants in `CLAUDE.md` state it.

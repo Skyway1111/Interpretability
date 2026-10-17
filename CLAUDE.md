@@ -13,7 +13,7 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 - **Where code and data live:** `architecture.md`
 - **Terms (p, q, M, S, suite, ops, level c, ops to 10%, mse/samp, core, route):** `research/notation.md`
 - **The explainer site:** `plan.md`, Site, for the story and its rules; `architecture.md` for the code.
-- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/cascade.md`, `research/transfer.md`, and `plan.md`, LLM track.
+- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/cascade.md`, `research/transfer.md`, and `plan.md`, LLM track. The finder's standing against the controls: `research/findings/llm-baselines.md`; Bonsai's chat behaviors: `research/findings/llm-chat.md`; tracing and editing its deception: `research/findings/llm-deception.md`.
 
 ## Invariants
 - An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.
@@ -40,6 +40,7 @@ python -m az.check --fix                                # every change: doc lint
 python -m az.rare sampling --budgets 1e6,1e8,1e10      # yardstick harness: relative MSE over sampling's ≈ 1 where it expects hits
 python -m az.bench sampling --budgets 1e5,1e6           # accuracy control: mse/samp ≈ 1
 python -m llm.smoke                                     # GPT-2 changes: weights, tokenizer, the cascade's fixed point vs a plain forward, about 5 s
+python -m llm.chat                                      # chat-family changes: the renderer against the GGUF's own template, a case per family
 python -m web.check [CHAPTER ...] [--steps]             # site changes: headless Chrome, no console errors, JS = az.model, no typed facts; screenshots in web/_shots/
 python -m llm.sandbox                                   # before any third-party model server runs: its Low label, and a probe proving Low cannot write or delete user files
 ```

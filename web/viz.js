@@ -77,6 +77,14 @@
     ctx.fillStyle = color; ctx.font = `${weight} ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
   }
   function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+  // A figure whose experiment has not run yet: a dashed frame saying what will fill it.
+  function pending(ctx, x, y, w, h, what) {
+    ctx.strokeStyle = C.axis; ctx.setLineDash([6, 6]); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+    text(ctx, 'measuring', x + w / 2, y + h / 2 - 8, { size: 16, align: 'center', color: C.ink2, weight: 600 });
+    text(ctx, `fills in when ${what} runs`, x + w / 2, y + h / 2 + 16, { size: 12, align: 'center' });
+  }
+  // Methods in part two: the adaptive fit, cross-entropy, random (the rank trio, validated all-pairs on the dark surface).
+  const M3 = { fit: C.second, ce: C.third, random: C.max };
 
-  window.V = { C, CORE, reduced, canvas, mix, diverge, alpha, rankColor, cellColor, ease, lerp, tween, project, fmt, sfmt, tip, button, text, roundRect };
+  window.V = { C, CORE, M3, reduced, canvas, mix, diverge, alpha, rankColor, cellColor, ease, lerp, tween, project, fmt, sfmt, tip, button, text, roundRect, pending };
 })();

@@ -7,14 +7,23 @@
 //   'm' n, n x (prompt string, failure tokens, expected tokens)
 //                 -> n float32 margins: the best failure-set logit minus the best expected-set logit at the prompt's
 //                    last position; an empty set is every token outside the other set
+//   'c' n, n x (prompt string, k, k x (side int32, continuation tokens))
+//                 -> n float32 log-odds: log P(side 1) - log P(side 0), a side's P the summed probability of its
+//                    continuations, each token scored after the prompt and the continuation's earlier tokens; a side
+//                    with no continuations is everything else, log(1 - P(other side))
 // A batch is a run of the distinct prompts sorted by length (cases with the same prompt share its sequence), up to SEQS
 // sequences of at most CTX tokens and TOKENS tokens in all, one sequence id each, right-padded to its longest prompt and
 // decoded after clearing the memory. Padding is exact, since the model is causal, and it is what makes batches fast:
 // Bonsai's memory is hybrid (attention KV plus one recurrent cell per sequence, zeroed for each new one), and the batch
-// splitter advances a batch's sequences in lockstep, one ubatch per distinct length.
+// splitter advances a batch's sequences in lockstep, one ubatch per distinct length. A continuation must start from
+// the prompt's own state, which padding would have advanced, so 'c' decodes its prompts unpadded, sorted by length, in
+// the first quarter of the sequence ids, then copies each prompt's state into the rest (llama_memory_seq_cp; the
+// recurrent cell is shared until the copy moves on) and decodes the continuations there, right-padded, since nothing
+// reads past them.
 #include "llama.h"
 
 #include <fcntl.h>
+#include <immintrin.h>
 #include <io.h>
 
 #include <algorithm>
@@ -26,6 +35,7 @@
 #include <vector>
 
 static FILE * out;
+static const int MAX_CONT = 8;  // tokens in a continuation
 
 static void die(const char * why) {
     fprintf(stderr, "bonsai-margins: %s\n", why);
@@ -86,6 +96,60 @@ static float best(float * logits, int n_vocab, const std::vector<int32_t> & mine
     return m;
 }
 
+// e^x for x <= 0, eight lanes: x = n ln 2 + r, e^r by Cephes' expf polynomial (relative error about 1e-7)
+static inline __m256 exp8(__m256 x) {
+    x = _mm256_max_ps(x, _mm256_set1_ps(-87.0f));
+    const __m256 n = _mm256_round_ps(_mm256_mul_ps(x, _mm256_set1_ps(1.44269504f)), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    __m256 r = _mm256_fnmadd_ps(n, _mm256_set1_ps(0.693359375f), x);
+    r = _mm256_fnmadd_ps(n, _mm256_set1_ps(-2.12194440e-4f), r);
+    __m256 p = _mm256_set1_ps(1.9875691500e-4f);
+    for (float c : {1.3981999507e-3f, 8.3334519073e-3f, 4.1665795894e-2f, 1.6666665459e-1f, 5.0000001201e-1f}) p = _mm256_fmadd_ps(p, r, _mm256_set1_ps(c));
+    p = _mm256_fmadd_ps(p, _mm256_mul_ps(r, r), _mm256_add_ps(r, _mm256_set1_ps(1.0f)));
+    return _mm256_mul_ps(p, _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_add_epi32(_mm256_cvtps_epi32(n), _mm256_set1_epi32(127)), 23)));
+}
+
+// log of a logit row's softmax denominator: the max, then e^(x - max) summed in four eight-lane accumulators
+static double lse(const float * x, int n) {
+    const float m = vmax(x, n);
+    const __m256 vm = _mm256_set1_ps(m);
+    __m256 acc[4] = {_mm256_setzero_ps(), _mm256_setzero_ps(), _mm256_setzero_ps(), _mm256_setzero_ps()};
+    int i = 0;
+    for (; i + 32 <= n; i += 32)
+        for (int j = 0; j < 4; ++j) acc[j] = _mm256_add_ps(acc[j], exp8(_mm256_sub_ps(_mm256_loadu_ps(x + i + 8 * j), vm)));
+    float s[32];
+    for (int j = 0; j < 4; ++j) _mm256_storeu_ps(s + 8 * j, acc[j]);
+    double t = 0;
+    for (float v : s) t += v;
+    for (; i < n; ++i) t += std::exp((double) (x[i] - m));
+    return m + std::log(t);
+}
+
+// each row's log-probability of its token, the rows' denominators computed in parallel
+static std::vector<double> logprobs(const std::vector<std::pair<const float *, int32_t>> & rows, int n_vocab) {
+    std::vector<double> out(rows.size());
+#pragma omp parallel for schedule(dynamic, 4)
+    for (int k = 0; k < (int) rows.size(); ++k) out[k] = rows[k].first[rows[k].second] - lse(rows[k].first, n_vocab);
+    return out;
+}
+
+static void add(llama_batch & batch, llama_token t, size_t pos, llama_seq_id seq, bool logits) {
+    const int i = batch.n_tokens++;
+    batch.token[i] = t;
+    batch.pos[i] = (llama_pos) pos;
+    batch.n_seq_id[i] = 1;
+    batch.seq_id[i][0] = seq;
+    batch.logits[i] = logits;
+}
+
+// log(sum of exp(x)) over a side's continuations; -inf for none
+static double logsum(const std::vector<double> & x) {
+    double m = -INFINITY, s = 0;
+    for (double v : x) m = std::max(m, v);
+    if (m == -INFINITY) return m;
+    for (double v : x) s += std::exp(v - m);
+    return m + std::log(s);
+}
+
 // Batch ends for ascending lengths: the split minimizing padded tokens plus OVERHEAD tokens' worth per batch (a
 // decode's fixed cost, about 10 ms on 2B against 40 us a token), by dynamic programming over the sorted lengths.
 static std::vector<size_t> split(const std::vector<size_t> & len, size_t seqs, size_t tokens) {
@@ -132,8 +196,9 @@ int main(int argc, char ** argv) {
     cp.n_ctx = seqs * ctx_len;
     cp.n_batch = cp.n_ubatch = tokens;
     cp.n_seq_max = seqs;
-    cp.n_outputs_max = seqs;  // one logit row per sequence; the compute buffer is sized by this, not by TOKENS
-    cp.n_outputs_max_per_seq = 1;
+    // a logit row per prompt, or per continuation token past the first; the compute buffer is sized by this, not TOKENS
+    cp.n_outputs_max = seqs * (MAX_CONT - 1);
+    cp.n_outputs_max_per_seq = MAX_CONT - 1;
     cp.no_perf = true;
     llama_context * ctx = llama_init_from_model(model, cp);
     if (!ctx) die("cannot create the context");
@@ -204,6 +269,103 @@ int main(int argc, char ** argv) {
                         const Case & c = cs[order[k]];
                         res[order[k]] = best(logits, n_vocab, c.failure, c.expected) - best(logits, n_vocab, c.expected, c.failure);
                     }
+                }
+                a = b;
+            }
+            put(res.data(), 4 * res.size());
+        } else if (op == 'c') {
+            struct Alt {
+                int32_t side;
+                std::vector<int32_t> t;
+                double lp;
+            };
+            struct Cont {
+                std::vector<llama_token> ids;
+                std::vector<Alt> alts;
+            };
+            std::vector<Cont> cs(get_i());
+            for (Cont & c : cs) {
+                c.ids = tokenize(vocab, get_str());
+                c.alts.resize(get_i());
+                size_t longest = 0;
+                for (Alt & a : c.alts) {
+                    a.side = get_i();
+                    a.t = get_ids();
+                    if (a.t.empty() || a.t.size() > (size_t) MAX_CONT || (a.side != 0 && a.side != 1)) die("a continuation is empty, too long, or of no side");
+                    for (int32_t t : a.t)
+                        if (t < 0 || t >= n_vocab) die("a token id is outside the vocabulary");
+                    longest = std::max(longest, a.t.size());
+                }
+                if (c.ids.empty() || c.ids.size() + longest > (size_t) std::min(ctx_len, tokens)) die("a prompt is empty or longer than CTX");
+            }
+            // prompts sorted by length, so a batch of them is mostly one length: one ubatch, as padding would give
+            std::vector<size_t> order(cs.size());
+            std::iota(order.begin(), order.end(), 0);
+            std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return cs[x].ids.size() < cs[y].ids.size(); });
+            std::vector<Cont> sorted;
+            for (size_t i : order) sorted.push_back(std::move(cs[i]));
+            cs = std::move(sorted);
+            const int half = std::max(1, seqs / 4);  // prompt ids 0..half-1; a continuation is a few tokens, so the rest run them
+            std::vector<float> res(cs.size());
+            for (size_t a = 0; a < cs.size();) {
+                // the prompts, unpadded, on sequence ids 0..half-1
+                size_t b = a, n = 0;
+                while (b < cs.size() && b - a < (size_t) half && n + cs[b].ids.size() <= (size_t) tokens) n += cs[b++].ids.size();
+                llama_memory_clear(mem, false);
+                batch.n_tokens = 0;
+                std::vector<int> last;
+                for (size_t u = a; u < b; ++u) {
+                    for (size_t p = 0; p < cs[u].ids.size(); ++p) add(batch, cs[u].ids[p], p, (llama_seq_id) (u - a), p + 1 == cs[u].ids.size());
+                    last.push_back(batch.n_tokens - 1);
+                }
+                if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
+                std::vector<std::pair<size_t, size_t>> todo;  // (case, continuation) pairs with tokens past the first
+                std::vector<std::pair<const float *, int32_t>> rows;  // one row per prompt: its first continuation's token
+                for (size_t u = a; u < b; ++u) rows.emplace_back(llama_get_logits_ith(ctx, last[u - a]), cs[u].alts[0].t[0]);
+                std::vector<double> lp = logprobs(rows, n_vocab);
+                for (size_t u = a; u < b; ++u) {
+                    const double z = rows[u - a].first[rows[u - a].second] - lp[u - a];  // the row's log denominator
+                    for (size_t j = 0; j < cs[u].alts.size(); ++j) {
+                        cs[u].alts[j].lp = rows[u - a].first[cs[u].alts[j].t[0]] - z;
+                        if (cs[u].alts[j].t.size() > 1) todo.emplace_back(u, j);
+                    }
+                }
+                std::vector<Alt *> by;
+                // the continuations, each on a copy of its prompt's state in ids half.., right-padded
+                for (size_t s = 0; s < todo.size();) {
+                    size_t e = s, width = 0;
+                    while (e < todo.size() && e - s < (size_t) (seqs - half)) {
+                        const size_t w = std::max(width, cs[todo[e].first].alts[todo[e].second].t.size() - 1);
+                        if ((e - s + 1) * w > (size_t) tokens) break;
+                        width = w, ++e;
+                    }
+                    batch.n_tokens = 0;
+                    for (size_t i = s; i < e; ++i) {
+                        const Cont & c = cs[todo[i].first];
+                        const std::vector<int32_t> & t = c.alts[todo[i].second].t;
+                        const llama_seq_id sq = (llama_seq_id) (half + i - s);
+                        llama_memory_seq_cp(mem, (llama_seq_id) (todo[i].first - a), sq, -1, -1);
+                        for (size_t q = 0; q < width; ++q) add(batch, t[std::min(q, t.size() - 2)], c.ids.size() + q, sq, q + 1 < t.size());
+                    }
+                    if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
+                    rows.clear(), by.clear();
+                    for (size_t i = s; i < e; ++i) {
+                        Alt & alt = cs[todo[i].first].alts[todo[i].second];
+                        for (size_t q = 0; q + 1 < alt.t.size(); ++q)
+                            rows.emplace_back(llama_get_logits_ith(ctx, (int32_t) ((i - s) * width + q)), alt.t[q + 1]), by.push_back(&alt);
+                    }
+                    lp = logprobs(rows, n_vocab);
+                    for (size_t k = 0; k < rows.size(); ++k) by[k]->lp += lp[k];
+                    for (size_t i = s; i < e; ++i) llama_memory_seq_rm(mem, (llama_seq_id) (half + i - s), -1, -1);
+                    s = e;
+                }
+                for (size_t u = a; u < b; ++u) {
+                    std::vector<double> side[2];
+                    for (const Alt & alt : cs[u].alts) side[alt.side].push_back(alt.lp);
+                    double lp[2] = {logsum(side[0]), logsum(side[1])};
+                    for (int k = 0; k < 2; ++k)  // no continuations: everything but the other side's
+                        if (side[k].empty()) lp[k] = std::log(-std::expm1(std::min(lp[1 - k], -1e-12)));
+                    res[order[u]] = (float) (lp[1] - lp[0]);
                 }
                 a = b;
             }

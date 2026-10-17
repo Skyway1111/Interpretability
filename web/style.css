@@ -35,6 +35,7 @@ b, strong { color: var(--ink); font-weight: 600; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 .right { color: var(--right); } .wrong { color: var(--wrong); }
 code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; }
+.pending { color: var(--muted); font-style: italic; font-weight: 400; }
 
 #hero { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; padding: 0 8vw; }
 #hero h1 { font-size: clamp(36px, 6vw, 72px); line-height: 1.05; margin: 0 0 24px; font-weight: 650; letter-spacing: -0.01em; }

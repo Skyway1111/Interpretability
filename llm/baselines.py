@@ -14,14 +14,18 @@ truth is exact and every method can look margins up in the family's table instea
   margin its interpolation is exact, so the idea tested is the helper's ranking). Draws follow
   (1 - EPS) softmax(beta x predicted) + EPS uniform, beta set so half the proposal mass is predicted to fail.
 """
+import hashlib
 import math
+import time
 from itertools import product
+from pathlib import Path
 
 import torch as th
 
 from llm.behaviors import Behavior, Case
 
 EPS = 0.1  # defensive uniform share of every proposal
+CACHE = Path(__file__).resolve().parent.parent / "data" / "cache" / "llm_family"
 
 
 def family(beh: Behavior) -> list[Case]:
@@ -36,6 +40,102 @@ def family(beh: Behavior) -> list[Case]:
 
 def key(c: Case) -> tuple:
     return tuple(sorted(c.slots.items()))
+
+
+class Radix:
+    """A family as one index space: its branches in order, each the product of its slots' values, slots in dict order
+    and the last fastest. Where no values clash this is family()'s order; a table over it holds NaN where they do."""
+
+    def __init__(self, beh: Behavior):
+        self.beh, self.names = beh, list(beh.branches)
+        self.sizes = [[len(v) for v in sl.values()] for sl in beh.branches.values()]
+        self.offset, o = [], 0
+        for sz in self.sizes:
+            self.offset.append(o)
+            o += math.prod(sz)
+        self.N = o
+        self.strides = [th.tensor([math.prod(sz[k + 1:]) for k in range(len(sz))]) for sz in self.sizes]
+        self.share = th.tensor([math.prod(sz) / o for sz in self.sizes], dtype=th.float64)
+
+    def digits(self, idx: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        """Each index's branch (n,) and slot value positions (n, K); the branches must share their slot count."""
+        idx = idx.cpu()
+        bi = th.searchsorted(th.tensor(self.offset), idx, right=True) - 1
+        J = th.empty(len(idx), len(self.sizes[0]), dtype=th.long)
+        for k, sz in enumerate(self.sizes):
+            m = bi == k
+            J[m] = (idx[m, None] - self.offset[k]) // self.strides[k] % th.tensor(sz)
+        return bi, J
+
+    def index(self, slots: dict) -> int:
+        k = self.names.index(slots["branch"])
+        sl = self.beh.branches[slots["branch"]]
+        return self.offset[k] + sum(list(vals).index(slots[s]) * int(st) for (s, vals), st in zip(sl.items(), self.strides[k]))
+
+    def render(self, idx) -> list[Case | None]:
+        """The cases at these indices; None where values clash."""
+        bi, J = self.digits(th.as_tensor(idx))
+        out = []
+        for b, row in zip(bi.tolist(), J.tolist()):
+            sl = self.beh.branches[self.names[b]]
+            out.append(self.beh.render(self.names[b], {s: vals[j] for (s, vals), j in zip(sl.items(), row)}))
+        return out
+
+
+def draw(q: th.Tensor, n: int, gen: th.Generator) -> th.Tensor:
+    """n indices drawn with replacement by the weights q, of any length (torch.multinomial stops at 2^24)."""
+    cdf = q.double().cumsum(0)
+    u = th.rand(n, generator=gen, device=q.device, dtype=th.float64) * cdf[-1]
+    return th.searchsorted(cdf, u, right=True).clamp(max=len(q) - 1)
+
+
+def fingerprint(c: Case) -> int:
+    """What a case's margin depends on, its prompt and both sets, hashed to 64 bits: a cache's key."""
+    return int.from_bytes(hashlib.blake2b(repr((c.prompt, c.failure, c.expected)).encode(), digest_size=8).digest(), "little", signed=True)
+
+
+def family_table(name: str, beh: Behavior, margin, deadline: float, chunk: int = 8192):
+    """The whole family's cases and margins by `margin(cases)`, cached per case by fingerprint in
+    data/cache/llm_family/NAME_BEHAVIOR.pt and saved every `chunk` prompts, so a run past `deadline` (a time.time())
+    stops and the next resumes, and a changed family runs only its new cases; None until the table is complete."""
+    f, path = family(beh), CACHE / f"{name}_{beh.name}.pt"
+    keys, t = th.tensor([fingerprint(c) for c in f]), th.full((len(f),), th.nan)
+    if path.exists():
+        old_k, old_t = th.load(path)
+        pos = {k: i for i, k in enumerate(old_k.tolist())}
+        got = [(i, pos[k]) for i, k in enumerate(keys.tolist()) if k in pos]
+        if got:
+            i, j = zip(*got)
+            t[list(i)] = old_t[list(j)]
+    todo = t.isnan().nonzero()[:, 0].tolist()
+    for s in range(0, len(todo), chunk):
+        if time.time() > deadline:
+            print(f"{name} {beh.name}: {len(f) - len(todo) + s:,} of {len(f):,} margins cached; rerun to continue")
+            return None
+        t[todo[s:s + chunk]] = margin([f[i] for i in todo[s:s + chunk]]).float()
+        CACHE.mkdir(parents=True, exist_ok=True)
+        ok = ~t.isnan()
+        th.save((keys[ok], t[ok]), path)
+    return f, t
+
+
+class Table:
+    """A model whose margins are a family table's rows, so a predictor's probes cost lookups: llm.find.margin takes
+    it as the model, and oracle(idx) serves the samplers."""
+
+    def __init__(self, f: list[Case], t: th.Tensor):
+        self.index, self.t = {key(c): i for i, c in enumerate(f)}, t
+
+    def margins(self, cases):
+        return self.t[[self.index[key(c)] for c in cases]]
+
+    def oracle(self, idx):
+        return self.t[idx]
+
+
+def rel_rmse(ests, p: float) -> float | None:
+    """Relative RMSE of estimates of the rate p; None when the method was over budget."""
+    return None if ests[0] is None else math.sqrt(sum(((e - p) / p) ** 2 for e in ests) / len(ests))
 
 
 def proposal(pred: th.Tensor, c: float) -> th.Tensor:
@@ -58,7 +158,7 @@ def estimate_predicted(table: th.Tensor, pred: th.Tensor, cost: float, budget: i
     if n <= 0:
         return None
     q = proposal(pred, c)
-    i = th.multinomial(q, n, replacement=True, generator=gen)
+    i = draw(q, n, gen)
     return ((table[i] >= c).double() / (len(table) * q[i])).mean().item()
 
 
@@ -73,65 +173,139 @@ def helper_pool(n: int, ratio: float, budget: int, gen: th.Generator) -> th.Tens
     return th.randperm(n, generator=gen)[: min(n, int(budget / 2 / ratio))]
 
 
+def estimate_rounds(sampler, oracle, N: int, budget: int, c: float, gen: th.Generator, rounds: int = 8,
+                    final: float = 0.5, first: th.Tensor | None = None, skip: th.Tensor | None = None) -> float:
+    """The failure rate at c of a finite family over an index space of size N, by rounds of importance sampling from
+    an adaptive sampler: `sampler.propose(c)` gives draw weights over the indices, `sampler.observe(idx, m, w)` learns
+    from the cases run (importance weights w against the uniform family). Each round draws from the proposal
+    restricted to the cases not yet run, so a case once run counts exactly: the round's estimate is the failures known
+    so far plus the importance-sampling estimate of those among the rest, unbiased given the rounds before it. The
+    estimate is the mean over the last `final` share of rounds. `first` are indices run before the rounds (a warm
+    start); every draw is charged. `skip` marks indices that are not prompts (values that clash): never drawn, and
+    the rate is over the rest. `oracle(idx) -> margins`; the draws live on the generator's device."""
+    hit = th.zeros(N, dtype=th.bool, device=gen.device) if skip is None else skip.to(gen.device).clone()
+    M, known, spent, ests = N - int(hit.sum()), 0, 0, []
+
+    def observe(idx, m, w):
+        nonlocal known
+        u, inv = idx.unique(return_inverse=True)
+        mu = th.zeros(len(u), dtype=m.dtype, device=m.device).scatter_(0, inv, m)
+        known += int(((mu >= c) & ~hit[u]).sum())
+        hit[u] = True
+        sampler.observe(idx, m, w)
+
+    if first is not None and len(first):
+        first = first.to(gen.device)
+        m = oracle(first)
+        observe(first, m, th.ones(len(first), dtype=th.float64))
+        spent = len(first)
+    n = -(-(budget - spent) // rounds)  # ceiling: no remainder round of a few draws, whose estimate would be noise
+    while spent < budget:
+        if hit.all():
+            ests.append((known / M, budget - spent))
+            break
+        q = sampler.propose(c).double().masked_fill(hit, 0)
+        q /= q.sum()
+        idx = draw(q, min(n, budget - spent), gen)
+        m, w = oracle(idx), 1 / (M * q[idx])
+        ests.append(((known + ((m >= c).double() / q[idx]).mean().item()) / M, len(idx)))
+        observe(idx, m, w)
+        spent += len(idx)
+    keep = ests[int(len(ests) * (1 - final)):]
+    return sum(e * k for e, k in keep) / sum(k for _, k in keep)
+
+
 class CrossEntropy:
-    """Per (branch, slot) categorical proposals, adapted by the cross-entropy method. A clash-free family enumerates in
-    mixed-radix order (family()), so a draw's table index is arithmetic and every step is a tensor op."""
+    """Per (branch, slot) categorical proposals, adapted by the cross-entropy method over the family's index space
+    (Radix), so a draw's table index is arithmetic and every step is a tensor op on the generator's device. A table's
+    NaN, a clash, is not a prompt: never charged and never learned from."""
 
-    def __init__(self, beh: Behavior, n_cases: int):
-        self.sizes = [[len(v) for v in sl.values()] for sl in beh.branches.values()]
-        self.offset, o = [], 0
-        for sz in self.sizes:
-            self.offset.append(o)
-            o += math.prod(sz)
-        if o != n_cases:
-            raise ValueError("cross-entropy needs a family that enumerates without clashes")
-        self.strides = [th.tensor([math.prod(sz[k + 1:]) for k in range(len(sz))]) for sz in self.sizes]
+    def __init__(self, beh: Behavior):
+        self.radix = Radix(beh)
+        self.sizes, self.offset, self.total = self.radix.sizes, self.radix.offset, self.radix.N
 
-    def run(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, iters: int = 4, rho: float = 0.1,
-            smooth: float = 0.7, final: float = 0.5):
-        """Spend (1 - final) of the budget over `iters` cross-entropy rounds and the rest on importance sampling from
-        the last proposal. Returns (estimate of the rate at c, distinct failures found per distinct prompt run, since a
-        search caches the prompts it has already run)."""
-        nb, total = len(self.sizes), sum(math.prod(sz) for sz in self.sizes)
-        share = th.tensor([math.prod(sz) / total for sz in self.sizes], dtype=th.float64)
-        mix = lambda p: (1 - EPS) * p + EPS / len(p)  # noqa: E731
-        pb = share.clone()  # the first proposal is the nominal law: uniform over the family's prompts
-        ps = [[th.full((n,), 1 / n, dtype=th.float64) for n in sz] for sz in self.sizes]
+    def _reset(self, dev):
+        """The first proposal is the nominal law: uniform over the index space."""
+        self.share, self.strides = self.radix.share.to(dev), [s.to(dev) for s in self.radix.strides]
+        self.pb = self.share.clone()
+        self.ps = [[th.full((n,), 1 / n, dtype=th.float64, device=dev) for n in sz] for sz in self.sizes]
 
-        def draw(n):
-            qb = (1 - EPS) * pb + EPS * share
-            bi = th.multinomial(qb, n, replacement=True, generator=gen)
-            idx, logw, parts = th.empty(n, dtype=th.long), -(qb[bi] * total).log(), []
-            for k in range(nb):
-                pos = (bi == k).nonzero()[:, 0]
-                if not len(pos):
-                    continue
-                cols = []
-                for s, size in enumerate(self.sizes[k]):
-                    q = mix(ps[k][s])
-                    j = th.multinomial(q, len(pos), replacement=True, generator=gen)
-                    logw[pos] -= q[j].log()
-                    cols.append(j)
-                J = th.stack(cols, 1)
-                idx[pos] = self.offset[k] + (J * self.strides[k]).sum(1)
-                parts.append((k, pos, J))
-            return idx, logw.exp(), bi, parts
-
-        seen, n_iter = [], int(budget * (1 - final) / iters)
-        for _ in range(iters):
-            idx, w, bi, parts = draw(n_iter)
-            m = table[idx]
-            seen.append(idx)
-            e = (m >= min(c, m.quantile(1 - rho).item())).double() * w
-            if e.sum() == 0:
+    def _draw(self, n: int, gen: th.Generator):
+        """n draws from the current proposal: table indices, importance weights against the uniform index space, the
+        branch of each, and per branch the rows drawn with their slot choices."""
+        qb = (1 - EPS) * self.pb + EPS * self.share
+        bi = th.multinomial(qb, n, replacement=True, generator=gen)
+        idx, logw, parts = th.empty(n, dtype=th.long, device=qb.device), -(qb[bi] * self.total).log(), []
+        for k in range(len(self.sizes)):
+            pos = (bi == k).nonzero()[:, 0]
+            if not len(pos):
                 continue
-            pb = smooth * th.bincount(bi, weights=e, minlength=nb) / e.sum() + (1 - smooth) * pb
-            for k, pos, J in parts:
-                if e[pos].sum() > 0:
-                    for s in range(J.shape[1]):
-                        new = th.bincount(J[:, s], weights=e[pos], minlength=self.sizes[k][s])
-                        ps[k][s] = smooth * new / new.sum() + (1 - smooth) * ps[k][s]
-        idx, w, _, _ = draw(budget - iters * n_iter)
-        m = table[idx]
-        run = th.cat(seen + [idx]).unique()
-        return ((m >= c).double() * w).mean().item(), (table[run] >= c).sum().item() / len(run)
+            cols = []
+            for s, size in enumerate(self.sizes[k]):
+                q = (1 - EPS) * self.ps[k][s] + EPS / size
+                j = th.multinomial(q, len(pos), replacement=True, generator=gen)
+                logw[pos] -= q[j].log()
+                cols.append(j)
+            J = th.stack(cols, 1)
+            idx[pos] = self.offset[k] + (J * self.strides[k]).sum(1)
+            parts.append((k, pos, J))
+        return idx, logw.exp(), bi, parts
+
+    def _adapt(self, m: th.Tensor, w: th.Tensor, bi: th.Tensor, parts, c: float):
+        """One cross-entropy step toward the event: the proposal moves to the weighted elite, the draws at or above
+        the level, or above the (1 - rho) quantile when the level is out of reach."""
+        ok = ~m.isnan()
+        if not ok.any():
+            return
+        e = (m >= min(c, m[ok].quantile(1 - self.rho).item())).double() * w
+        if e.sum() == 0:
+            return
+        self.pb = self.smooth * th.bincount(bi, weights=e, minlength=len(self.sizes)) / e.sum() + (1 - self.smooth) * self.pb
+        for k, pos, J in parts:
+            if e[pos].sum() > 0:
+                for s in range(J.shape[1]):
+                    new = th.bincount(J[:, s], weights=e[pos], minlength=self.sizes[k][s])
+                    self.ps[k][s] = self.smooth * new / new.sum() + (1 - self.smooth) * self.ps[k][s]
+
+    def propose(self, c: float) -> th.Tensor:
+        """The current proposal over the whole index space, branch by branch as the outer product of its slot laws."""
+        out = []
+        for k, sz in enumerate(self.sizes):
+            q = th.full(sz, (1 - EPS) * self.pb[k].item() + EPS * self.share[k].item(), dtype=th.float64, device=self.pb.device)
+            for s, size in enumerate(sz):
+                q = q * ((1 - EPS) * self.ps[k][s] + EPS / size).reshape([size if j == s else 1 for j in range(len(sz))])
+            out.append(q.flatten())
+        return th.cat(out)
+
+    def observe(self, idx: th.Tensor, m: th.Tensor, w: th.Tensor):
+        """Adapt to cases run by index, decomposed into their branch and slot choices."""
+        bi, parts = th.empty(len(idx), dtype=th.long, device=idx.device), []
+        for k, sz in enumerate(self.sizes):
+            pos = ((idx >= self.offset[k]) & (idx < self.offset[k] + math.prod(sz))).nonzero()[:, 0]
+            if len(pos):
+                bi[pos] = k
+                parts.append((k, pos, (idx[pos, None] - self.offset[k]) // self.strides[k] % th.tensor(sz, device=idx.device)))
+        self._adapt(m, w, bi, parts, self.level)
+
+    def run(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, rounds: int = 8, final: float = 0.5,
+            rho: float = 0.1, smooth: float = 0.7) -> float:
+        """Estimate of the rate at c by estimate_rounds: the first round draws from the uniform family."""
+        self._reset(gen.device)
+        self.level, self.rho, self.smooth = c, rho, smooth
+        return estimate_rounds(self, lambda idx: table[idx], len(table), budget, c, gen, rounds, final, skip=table.isnan())
+
+    def search(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, rounds: int = 8, rho: float = 0.1,
+               smooth: float = 0.7) -> float:
+        """Failures at c found per pass when `budget` distinct prompts are run: rounds of draws from the proposal,
+        each adapting it, a prompt already run costing nothing more (a search caches), until the budget is spent."""
+        self._reset(gen.device)
+        self.rho, self.smooth = rho, smooth
+        skip = table.isnan()
+        hit, base, n = skip.clone(), int(skip.sum()), budget // rounds
+        budget = min(budget, len(table) - base)
+        while (spent := int(hit.sum()) - base) < budget:  # the uniform share keeps new prompts coming
+            idx, w, bi, parts = self._draw(min(n, budget - spent), gen)
+            hit[idx] = True
+            self._adapt(table[idx], w, bi, parts, c)
+        run = hit & ~skip
+        return (table[run] >= c).sum().item() / int(run.sum())

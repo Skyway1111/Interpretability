@@ -281,13 +281,16 @@ class Qwen35:
         return self.lin(name, (o[:, None] * th.eye(n, device=o.device)[None, :, :, None]).flatten(-2), W)
 
     @th.no_grad()
-    def forward(self, tokens: th.Tensor, last: th.Tensor | None = None):
+    def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
         position's final residual: the embedding (B, d), each head's write (attn (B, L_attn, H, d) for the layers in
         self.attn_layers, delta (B, L_delta, n_v, d) for self.delta_layers), each layer's MLP write (B, L, d) and
-        SwiGLU activations (B, L, ff), and the final norm's scale 1/rms (B, 1)."""
+        SwiGLU activations (B, L, ff), and the final norm's scale 1/rms (B, 1). `scale` maps a layer to heads
+        ("head") and SwiGLU units ("mlp"), each {index: factor}, whose outputs are multiplied by the factor at every
+        position: the same function as scaling their columns of the output projections, a weight edit (0 removes)."""
+        scale = scale or {}
         B, T = tokens.shape
         at = (th.arange(B, device=tokens.device), th.full((B,), T - 1, device=tokens.device) if last is None else last)
         x = self.embed(tokens)
@@ -299,10 +302,14 @@ class Qwen35:
             h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
             name = p + ("ssm_out.weight" if self.recurrent[i] else "attn_output.weight")
             o, W = (self.deltanet if self.recurrent[i] else self.attn)(i, h), self.weight(name)
+            if heads := scale.get(i, {}).get("head"):
+                o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
             x = x + self.lin(name, o.flatten(-2), W)
             (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
             act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
+            if units := scale.get(i, {}).get("mlp"):
+                act[..., list(units)] *= th.tensor(list(units.values()), device=act.device)
             f = self.lin(p + "ffn_down.weight", act)
             x = x + f
             mlp.append(f[at])
@@ -321,6 +328,44 @@ class Qwen35:
         if self.grouped and name.endswith("ssm_out.weight"):  # grouped (n_k, rep) back to tiled (rep, n_k)
             x = x.reshape(*x.shape[:-1], self.nk, self.nv // self.nk, self.dv).transpose(-3, -2).reshape(x.shape)
         return x
+
+    def units(self) -> list[tuple]:
+        """Every head and SwiGLU unit as (kind, layer, index), in the order flat() lays out their direct effects."""
+        return ([("attn", i, h) for i in self.attn_layers for h in range(self.H)] + [("delta", i, h) for i in self.delta_layers for h in range(self.nv)]
+                + [("mlp", i, j) for i in range(self.L) for j in range(self.ff)])
+
+    @staticmethod
+    def flat(de: dict) -> th.Tensor:
+        """direct_effects' heads and units as one row per prompt (B, units), in units() order."""
+        return th.cat([de["attn"].flatten(1), de["delta"].flatten(1), de["mlp"].flatten(1)], 1)
+
+    def edit(self, chosen: list[int], factor: float) -> dict:
+        """forward's `scale` multiplying the units at these units() indices by `factor`."""
+        names, out = self.units(), {}
+        for r in chosen:
+            kind, layer, n = names[r]
+            out.setdefault(layer, {}).setdefault("mlp" if kind == "mlp" else "head", {})[n] = factor
+        return out
+
+    def gaps(self, seqs: list[list[int]], a: int, b: int, scale: dict | None = None, effects: bool = False, full: bool = False, tokens: int = 6144):
+        """Per prompt, batched by length: logit(a) - logit(b) at its last position, and with `effects` every unit's
+        direct effect on it (float16, units() order) or with `full` the last position's log-probabilities."""
+        u = self.embed(th.tensor([a], device=self.device)) - self.embed(th.tensor([b], device=self.device))
+        order = sorted(range(len(seqs)), key=lambda i: len(seqs[i]))
+        gap, out, s = th.empty(len(seqs)), [None] * len(seqs), 0
+        while s < len(order):
+            e = s + 1
+            while e < len(order) and (e + 1 - s) * len(seqs[order[e]]) <= tokens:
+                e += 1
+            chunk, T = order[s:e], len(seqs[order[e - 1]])
+            x = th.tensor([seqs[i] + [0] * (T - len(seqs[i])) for i in chunk], device=self.device)
+            logits, _, parts = self.forward(x, th.tensor([len(seqs[i]) - 1 for i in chunk], device=self.device), scale)
+            gap[chunk] = (logits[:, a] - logits[:, b]).float().cpu()
+            rows = self.flat(self.direct_effects(parts, u.expand(len(chunk), -1))).half().cpu() if effects else th.log_softmax(logits.float(), -1).cpu() if full else None
+            for k, i in enumerate(chunk):
+                out[i] = None if rows is None else rows[k]
+            s = e
+        return gap, out
 
     @th.no_grad()
     def direct_effects(self, parts: dict, u: th.Tensor) -> dict:

@@ -5,7 +5,8 @@ _tools/. Sandbox: it refuses to start unless its executable carries the Low inte
 model but cannot write to or delete the user's files; python -m llm.sandbox proves the rule), and it talks only over its
 stdin and stdout, with no socket. Nothing the model outputs is executed or parsed into an action: each request returns
 token ids, text, or margins computed from the raw last-position logits.
-A margin is the best failure-set logit minus the best expected-set logit; an empty set is every token outside the other.
+A margin is the best failure-set logit minus the best expected-set logit, or, for sets of continuations, the log-odds of
+the two sets' probability; an empty set is everything outside the other.
 """
 import atexit
 import struct
@@ -32,14 +33,14 @@ def _text(s: str) -> bytes:
 class Server:
     censored = 0  # every logit is exact, so no token set is ever censored
 
-    def __init__(self, size: str = "2B", seqs: int | None = None, ctx: int = 256):
-        """A pass holds up to `seqs` prompts of at most `ctx` tokens, 64 a prompt on average after padding."""
+    def __init__(self, size: str = "2B", seqs: int | None = None, ctx: int = 256, mean: int = 64):
+        """A pass holds up to `seqs` prompts of at most `ctx` tokens, `mean` a prompt on average after padding."""
         if label(MARGINS) != "Low":
             raise SystemExit(f"{MARGINS} is not labeled Low integrity; run sh llm/bonsai.sh build, then python -m llm.sandbox")
         seqs = seqs or SEQS[size]
         self.name, self._ids = f"Ternary Bonsai 2 {size}", {}
         self.log = open(ROOT / "_tools" / f"margins-{size}.log", "w")
-        self.proc = subprocess.Popen([str(MARGINS), str(MODELS[size]), str(seqs), str(ctx), str(max(ctx, 64 * seqs))],
+        self.proc = subprocess.Popen([str(MARGINS), str(MODELS[size]), str(seqs), str(ctx), str(max(ctx, mean * seqs))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log)
         atexit.register(self.close)
         self.vocab = self._int()
@@ -75,8 +76,18 @@ class Server:
         return self._read(self._int()).decode(errors="replace")
 
     def margins(self, cases) -> th.Tensor:
-        """Best failure-set logit minus best expected-set logit per case; an empty set is every token outside the other."""
-        self._ask(struct.pack("<ci", b"m", len(cases)) + b"".join(_text(c.prompt) + _ints(c.failure) + _ints(c.expected) for c in cases))
+        """Per case, with sets of tokens: the best failure-set logit minus the best expected-set logit; with sets of
+        continuations (token tuples): log P(failure set) - log P(expected set). An empty set is everything outside the
+        other."""
+        seqs = {any(isinstance(t, tuple) for t in (*c.failure, *c.expected)) for c in cases}
+        if len(seqs) > 1:
+            raise ValueError("a request mixes token sets and continuation sets")
+        if seqs == {True}:
+            self._ask(struct.pack("<ci", b"c", len(cases)) + b"".join(
+                _text(c.prompt) + struct.pack("<i", len(c.failure) + len(c.expected))
+                + b"".join(struct.pack("<i", side) + _ints(t) for side, ts in ((1, c.failure), (0, c.expected)) for t in ts) for c in cases))
+        else:
+            self._ask(struct.pack("<ci", b"m", len(cases)) + b"".join(_text(c.prompt) + _ints(c.failure) + _ints(c.expected) for c in cases))
         return th.tensor(struct.unpack(f"<{len(cases)}f", self._read(4 * len(cases))))
 
     def close(self):

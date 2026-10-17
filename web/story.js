@@ -8,10 +8,12 @@
   function chapter(id, spec) { chapters.push({ id, ...spec }); }
 
   function facts(root) {
+    const pending = new Set(window.DATA.pending_facts || []);
     for (const el of root.querySelectorAll('[data-fact]')) {
       const v = window.DATA.facts[el.dataset.fact];
       if (v === undefined) console.error('missing fact: ' + el.dataset.fact);
       el.textContent = v ?? '??';
+      el.classList.toggle('pending', pending.has(el.dataset.fact));  // its experiment has not run yet (web/build.py)
     }
   }
 

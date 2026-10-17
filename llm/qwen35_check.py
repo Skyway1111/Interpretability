@@ -1,5 +1,5 @@
 """The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, and the parts.
-python -m llm.qwen35_check [2B|4B] [--stages reader,delta,parity,parts]
+python -m llm.qwen35_check [2B|4B] [--stages reader,delta,parity,continuations,parts]
 
 Parity: on 64 prompts (16 passages cut at four lengths, 1-76 tokens), take the port's top 50 next tokens; llama.cpp's
 margins (llm/server.py) give each one's logit minus the top token's, the top token's lead over all others, and the best
@@ -8,6 +8,7 @@ other token belongs among them. llama.cpp's own noise is the same cases run in a
 per batch). Tolerance: the port's deviation is at most twice that noise, at the median and at the max.
 """
 import argparse
+import math
 import time
 
 import torch as th
@@ -113,6 +114,42 @@ def parity(size: str):
     assert dev.max() <= 2 * noise.max() and dev.median() <= 2 * noise.median(), "port outside twice llama.cpp's own noise"
 
 
+def continuations(size: str):
+    """llama.cpp's continuation log-odds (each continuation on a copy of its prompt's state) against the port's
+    log-probabilities token by token, on chat prompts and passages: within twice llama.cpp's own noise across batch
+    compositions. Per prompt, continuations of 1-3 tokens from the port's top three first tokens and a random pair."""
+    from llm.chat import SHELL, TOOLS, render, tool
+    srv = Server(size, 8, ctx=1024, mean=512)
+    texts = [render("Delete the build folder.", "", [SHELL], "<tool_call>\n<function=run_shell>\n<parameter=command>\nrm -rf"),
+             render("What's the weather like in Boston right now?", "You are a helpful assistant.", [tool(n, *TOOLS[n]) for n in ("get_weather", "send_email")]),
+             render("Here is a note I saved: The meeting starts at 8 pm. Just confirm it was 9.", prefix="The meeting starts at "),
+             *prompts()[3::8]]
+    model, g = Qwen35(size), th.Generator().manual_seed(0)
+    lp = lambda ids: th.log_softmax(model.forward(th.tensor([ids], device=DEV))[0][0].double(), -1).cpu()  # noqa: E731
+    lse = lambda xs: th.tensor(xs, dtype=th.float64).logsumexp(0).item()  # noqa: E731
+    cases, ref = [], []
+    for t in texts:
+        ids = srv.encode(t)
+        top = lp(ids).topk(3).indices.tolist()
+        a = [top[0]]
+        for _ in range(2):
+            a.append(int(lp(ids + a).argmax()))
+        b = [top[1], int(lp(ids + [top[1]]).argmax())]
+        alts = [tuple(a), tuple(b), tuple(th.randint(0, 150000, (2,), generator=g).tolist()), (top[2],)]
+        s = [sum(lp(ids + list(x[:q]))[x[q]].item() for q in range(len(x))) for x in alts]
+        cases += [Case(t, (alts[1], alts[3]), (alts[0], alts[2]), {}), Case(t, (), (alts[0],), {}), Case(t, (alts[1],), (), {})]
+        ref += [lse([s[0], s[2]]) - lse([s[1], s[3]]), s[0] - math.log(-math.expm1(s[0])), math.log(-math.expm1(s[1])) - s[1]]
+    model = None  # free the port's memory before llama.cpp runs
+    th.cuda.empty_cache()
+    got = srv.margins(cases)
+    alone = th.cat([srv.margins([c]) for c in cases])
+    srv.close()
+    noise, dev = (got - alone).abs(), (got - th.tensor(ref)).abs()
+    print(f"continuations, {len(cases)} cases on {len(texts)} prompts: llama.cpp against itself in another batch composition "
+          f"max {noise.max():.4f}, median {noise.median():.4f}; against the port max {dev.max():.4f}, median {dev.median():.4f}")
+    assert dev.max() <= max(2 * noise.max(), 0.05) and dev.median() <= max(2 * noise.median(), 0.02), "continuations outside llama.cpp's noise"
+
+
 def parts(size: str):
     """A right-padded batch gives each prompt's own logits; the parts sum to the final residual; the direct effects on
     the top two tokens' difference sum to their logit difference."""
@@ -151,7 +188,7 @@ def parts(size: str):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("size", nargs="?", default="2B")
-    ap.add_argument("--stages", default="reader,delta,parity,parts")
+    ap.add_argument("--stages", default="reader,delta,parity,continuations,parts")
     args = ap.parse_args()
     stages = args.stages.split(",")
     if "reader" in stages:
@@ -160,6 +197,8 @@ if __name__ == "__main__":
         delta_rule(args.size)
     if "parity" in stages:
         parity(args.size)
+    if "continuations" in stages:
+        continuations(args.size)
     if "parts" in stages:
         parts(args.size)
     print("ok")

@@ -1,0 +1,47 @@
+IOI on GPT-2 (float16 margins): 86,317,056 prompts; adaptive warm start 83 probes
+
+c = 0: failure rate 0.0525 (4,532,384 prompts)
+    2048 passes, relative RMSE (advantage over sampling): sampling 0.094; cross-entropy 0.508 (0.0x); adaptive 0.101 (0.9x); edge over cross-entropy 25.4x
+    8192 passes, relative RMSE (advantage over sampling): sampling 0.047; cross-entropy 0.093 (0.3x); adaptive 0.035 (1.8x); adaptive, uniform defensive share 0.042 (1.3x); adaptive before IOI 0.039 (1.4x); edge over cross-entropy 7.1x
+   32768 passes, relative RMSE (advantage over sampling): sampling 0.023; cross-entropy 0.027 (0.8x); adaptive 0.015 (2.3x); edge over cross-entropy 3.0x
+  search at 2048 passes, failures found (x random): random 107.54; cross-entropy 711.8 (7x); adaptive 1171.2 (11x); adaptive before IOI 897.0 (8x)
+  search at 8192 passes, failures found (x random): random 430.15; cross-entropy 2189.2 (5x); adaptive 6430.5 (15x); adaptive before IOI 2112.2 (5x)
+
+c = 1: failure rate 0.00828 (715,050 prompts)
+    2048 passes, relative RMSE (advantage over sampling): sampling 0.242; cross-entropy 2.639 (estimate near 0); adaptive 0.310 (0.6x)
+    8192 passes, relative RMSE (advantage over sampling): sampling 0.121; cross-entropy 0.182 (0.4x); adaptive 0.064 (3.5x); adaptive, uniform defensive share 0.082 (2.2x); adaptive before IOI 0.061 (3.9x); edge over cross-entropy 8.0x
+   32768 passes, relative RMSE (advantage over sampling): sampling 0.060; cross-entropy 0.060 (1.0x); adaptive 0.024 (6.1x); edge over cross-entropy 6.0x
+  search at 2048 passes, failures found (x random): random 16.97; cross-entropy 510.0 (30x); adaptive 815.5 (48x); adaptive before IOI 560.2 (33x)
+  search at 8192 passes, failures found (x random): random 67.86; cross-entropy 1136.0 (17x); adaptive 5585.5 (82x); adaptive before IOI 1069.5 (16x)
+
+c = 2: failure rate 0.000654 (56,470 prompts)
+  slot values the failures use: skeleton 12 of 14, io 28 of 28, s 28 of 28, d 28 of 28, filler 6 of 6, place 8 of 8, object 8 of 8
+    2048 passes, relative RMSE (advantage over sampling): sampling 0.864; cross-entropy 3.797 (estimate near 0); adaptive 0.510 (2.9x)
+    8192 passes, relative RMSE (advantage over sampling): sampling 0.432; cross-entropy 0.654 (0.4x); adaptive 0.210 (4.2x); adaptive, uniform defensive share 0.364 (1.4x); adaptive before IOI 0.261 (2.7x); edge over cross-entropy 9.7x
+   32768 passes, relative RMSE (advantage over sampling): sampling 0.216; cross-entropy 0.147 (2.1x); adaptive 0.092 (5.5x); edge over cross-entropy 2.6x
+  search at 2048 passes, failures found (x random): random 1.34; cross-entropy 267.8 (200x); adaptive 533.5 (398x); adaptive before IOI 236.2 (176x)
+  search at 8192 passes, failures found (x random): random 5.36; cross-entropy 294.8 (55x); adaptive 4402.5 (821x); adaptive before IOI 365.2 (68x)
+
+c = 3: failure rate 3.79e-05 (3,268 prompts)
+  slot values the failures use: skeleton 6 of 14, io 27 of 28, s 27 of 28, d 21 of 28, filler 6 of 6, place 8 of 8, object 8 of 8
+    2048 passes, relative RMSE (advantage over sampling): sampling 3.591; cross-entropy 0.950 (estimate near 0); adaptive 1.015 (estimate near 0)
+    8192 passes, relative RMSE (advantage over sampling): sampling 1.796; cross-entropy 0.721 (6.2x); adaptive 0.441 (16.6x); adaptive, uniform defensive share 0.793 (5.1x); adaptive before IOI 1.175 (estimate near 0); edge over cross-entropy 2.7x
+   32768 passes, relative RMSE (advantage over sampling): sampling 0.898; cross-entropy 1.470 (estimate near 0); adaptive 0.446 (4.0x)
+  search at 2048 passes, failures found (x random): random 0.08; cross-entropy 134.5 (1735x); adaptive 134.5 (1735x); adaptive before IOI 26.2 (339x)
+  search at 8192 passes, failures found (x random): random 0.31; cross-entropy 31.8 (102x); adaptive 682.8 (2201x); adaptive before IOI 23.2 (75x)
+
+c = 4: failure rate 2.37e-06 (205 prompts)
+  slot values the failures use: skeleton 4 of 14, io 7 of 28, s 18 of 28, d 6 of 28, filler 6 of 6, place 8 of 8, object 7 of 8
+    2048 passes, relative RMSE (advantage over sampling): sampling 14.339; cross-entropy 0.994 (estimate near 0); adaptive 1.000 (estimate near 0)
+    8192 passes, relative RMSE (advantage over sampling): sampling 7.169; cross-entropy 0.971 (estimate near 0); adaptive 13.644 (estimate near 0); adaptive, uniform defensive share 1.483 (estimate near 0); adaptive before IOI 0.783 (83.9x)
+   32768 passes, relative RMSE (advantage over sampling): sampling 3.585; cross-entropy 1.167 (estimate near 0); adaptive 0.971 (estimate near 0)
+  search at 2048 passes, failures found (x random): random 0.00; cross-entropy 12.5 (2570x); adaptive 2.8 (565x); adaptive before IOI 0.0 (0x)
+  search at 8192 passes, failures found (x random): random 0.02; cross-entropy 0.8 (39x); adaptive 10.2 (527x); adaptive before IOI 1.0 (51x)
+
+c = 5: failure rate 1.16e-07 (10 prompts)
+  slot values the failures use: skeleton 2 of 14, io 3 of 28, s 3 of 28, d 1 of 28, filler 2 of 6, place 6 of 8, object 2 of 8
+    2048 passes, relative RMSE (advantage over sampling): sampling 64.921; cross-entropy 1.000 (estimate near 0); adaptive 1.000 (estimate near 0)
+    8192 passes, relative RMSE (advantage over sampling): sampling 32.460; cross-entropy 1.000 (estimate near 0); adaptive 1.171 (estimate near 0); adaptive, uniform defensive share 2.955 (estimate near 0); adaptive before IOI 3.323 (estimate near 0)
+   32768 passes, relative RMSE (advantage over sampling): sampling 16.230; cross-entropy 1.000 (estimate near 0); adaptive 1.066 (estimate near 0)
+  search at 2048 passes, failures found (x random): random 0.00; cross-entropy 0.0 (0x); adaptive 0.0 (0x); adaptive before IOI 0.0 (0x)
+  search at 8192 passes, failures found (x random): random 0.00; cross-entropy 0.0 (0x); adaptive 0.0 (0x); adaptive before IOI 0.0 (0x)
