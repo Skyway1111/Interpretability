@@ -19,20 +19,10 @@ import statistics as st
 import torch as th
 
 from llm.behaviors import behaviors
-from llm.find import additive, margin, scene_gain, scene_list, scene_lowrank, scene_votes, search
+from llm.find import additive, auc, margin, scene_gain, scene_list, scene_lowrank, scene_votes, search
 from llm.gpt2 import GPT2, Tokenizer
 
 N, BUDGET, SEEDS = 16384, 2048, (0, 1, 2, 3)
-
-
-def auc(score: th.Tensor, label: th.Tensor) -> float:
-    """Chance a random failure outranks a random non-failure (Mann-Whitney), nan without both."""
-    pos, n = int(label.sum()), len(label)
-    if pos in (0, n):
-        return float("nan")
-    rank = th.empty(n)
-    rank[score.argsort()] = th.arange(1, n + 1, dtype=th.float)
-    return ((rank[label].sum() - pos * (pos + 1) / 2) / (pos * (n - pos))).item()
 
 
 def spectrum(beh, b: str, s: str):

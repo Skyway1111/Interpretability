@@ -17,6 +17,12 @@ llm/                    GPT-2 small in plain torch: no packages beyond torch
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
+  behaviors.py          the four prompt families, built for any tokenizer
+  find.py               margins, slot votes, the vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
+  bonsai.sh             builds upstream llama.cpp at a pinned tag into _tools/ and fetches Ternary Bonsai 2 files, hash-checked
+  server.py             a GGUF model behind llama-server as a margin oracle: Server(size).margins(cases)
+  sandbox.py            the gate for third-party servers: Low integrity label, and a probe that Low cannot write user files
+_tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 experiments/NAME.py     one question each, either track; docstring names the finding it feeds; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
   README.md             map: question, status, frontier, generated index

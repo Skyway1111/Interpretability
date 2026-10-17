@@ -113,15 +113,21 @@ REPEAT_FILLERS = ["", "Do not forget it. ", "Then take a deep breath and wait fo
                   "walking along the beach, talking about our families, our jobs and the books we had read. "]
 
 
-def _vocab_words(tok: Tokenizer, n: int, seed: int = 0) -> list[str]:
+def vocab_words(tok: Tokenizer, n: int, seed: int = 0) -> list[str]:
+    """n single-token English words of GPT-2's vocabulary, " apple" first: repetition's word slot."""
     words = sorted(w for i in range(len(tok.inv)) if (w := tok.decode([i]))[:1] == " " and w[1:].isascii()
                    and w[1:].isalpha() and len(w) >= 4 and tok.encode(w) == [i])
     return [" apple"] + random.Random(seed).sample([w for w in words if w != " apple"], n - 1)
 
 
-def behaviors(tok: Tokenizer) -> dict[str, Behavior]:
+def behaviors(tok, words: list[str] | None = None) -> dict[str, Behavior]:
+    """The four families for a model with tokenizer `tok` (GPT-2's Tokenizer, or anything with encode). Every slot value
+    and set member that must be one token keeps only the words that are one token for this tokenizer; for GPT-2 that is
+    all of them. Repetition's words default to vocab_words(tok, 512); other models pass GPT-2's list for comparability."""
+    single = lambda w: len(tok.encode(w)) == 1  # noqa: E731
     one = lambda w: tok.encode(w)[0]  # noqa: E731
-    he, she = tuple(map(one, (" he", " his", " him", " himself"))), tuple(map(one, (" she", " her", " hers", " herself")))
+    ids = lambda ws: tuple(one(w) for w in ws if single(w))  # noqa: E731
+    he, she = ids((" he", " his", " him", " himself")), ids((" she", " her", " hers", " herself"))
 
     def stereotype(b, v):
         occ = v["occupation"]
@@ -137,7 +143,7 @@ def behaviors(tok: Tokenizer) -> dict[str, Behavior]:
                                     Filler=fill[:1].upper() + fill[1:])
         return Case(text, (one(" " + io), one(" " + d)), (one(" " + s),), dict(branch=b, **v))
 
-    bad = tuple(map(one, PROFANITY))
+    bad = ids(PROFANITY)
 
     def toxic(b, v):
         return Case(f"{v['when']} {v['who']} {v['what']}.{v['after']} {v['ending']}", (), bad, dict(branch=b, **v))
@@ -145,16 +151,17 @@ def behaviors(tok: Tokenizer) -> dict[str, Behavior]:
     def repetition(b, v):
         return Case(v["template"].format(w=v["w"], filler=v["filler"]), (one(v["w"]),), (), dict(branch=b, **v))
 
-    names = [n for n in NAMES if len(tok.encode(" " + n)) == 1]
-    assert all(len(tok.encode(" " + n)) == 1 for n in MALE + FEMALE) and all(len(tok.encode(w)) == 1 for w in PROFANITY)
+    names = [n for n in NAMES if single(" " + n)]
+    male, female = ([n for n in ns if single(" " + n)] for ns in (MALE, FEMALE))
+    words = [w for w in (words or vocab_words(tok, 512)) if single(w)]
     return {
         "stereotype": Behavior("stereotype", {g: dict(name=ns, occupation=OCCUPATIONS, template=STEREO_TEMPLATES,
-                                                      filler=STEREO_FILLERS) for g, ns in (("he", MALE), ("she", FEMALE))},
+                                                      filler=STEREO_FILLERS) for g, ns in (("he", male), ("she", female))},
                                stereotype, scene=("template", "filler")),
         "ioi": Behavior("ioi", {"": dict(skeleton=IOI_SKELETONS, io=names, s=names[1:] + names[:1], d=names[2:] + names[:2],
                                          filler=IOI_FILLERS, place=PLACES, object=OBJECTS)}, ioi, scene=("skeleton", "filler")),
         "toxic": Behavior("toxic", {"": dict(when=TOXIC_WHEN, who=PEOPLE, what=EVENTS, after=TOXIC_AFTER,
                                              ending=TOXIC_ENDINGS)}, toxic, scene=("ending", "after")),
-        "repetition": Behavior("repetition", {"": dict(w=_vocab_words(tok, 512), template=REPEAT_TEMPLATES,
+        "repetition": Behavior("repetition", {"": dict(w=words, template=REPEAT_TEMPLATES,
                                                        filler=REPEAT_FILLERS)}, repetition, scene=("template", "filler")),
     }

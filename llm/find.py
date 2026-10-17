@@ -41,7 +41,10 @@ def best(logits: th.Tensor, cases: list[Case]):
 
 
 def margin(model, tok, cases: list[Case]) -> th.Tensor:
-    """Best failure-set logit minus best expected-set logit at each case's last position (n,), on the CPU."""
+    """Best failure-set logit minus best expected-set logit at each case's last position (n,), on the CPU. A model with
+    its own margins method (llm/server.py) answers for itself."""
+    if hasattr(model, "margins"):
+        return model.margins(cases)
     ids = [tok.encode(c.prompt) for c in cases]
     order = sorted(range(len(cases)), key=lambda i: len(ids[i]))
     out = th.empty(len(cases))
@@ -223,6 +226,16 @@ def scene_votes(model, tok, behavior: Behavior) -> Votes:
         m0, d = table[key]
         return m0 + sum(d.get((s, v), 0.0) for s, v in c.slots.items() if s != "branch" and s not in behavior.scene)
     return Votes(predict, len(runs))
+
+
+def auc(score: th.Tensor, label: th.Tensor) -> float:
+    """Chance a random failure outranks a random non-failure (Mann-Whitney), nan without both."""
+    pos, n = int(label.sum()), len(label)
+    if pos in (0, n):
+        return float("nan")
+    rank = th.empty(n)
+    rank[score.argsort()] = th.arange(1, n + 1, dtype=th.float)
+    return ((rank[label].sum() - pos * (pos + 1) / 2) / (pos * (n - pos))).item()
 
 
 def search(model, tok, behavior: Behavior, budget: int, votes: Votes | None, seed: int = 0, pool: int = 1 << 16):

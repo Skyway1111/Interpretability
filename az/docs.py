@@ -18,7 +18,7 @@ START, END = "<!-- index:start -->", "<!-- index:end -->"
 
 
 def _docs():
-    return sorted(p for p in ROOT.rglob("*.md") if not {"_ext", ".git"} & set(p.relative_to(ROOT).parts))
+    return sorted(p for p in ROOT.rglob("*.md") if not {"_ext", "_tools", ".git"} & set(p.relative_to(ROOT).parts))
 
 
 def _summary(path):

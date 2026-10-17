@@ -71,7 +71,7 @@ delta = t["delta"][0]
 top = delta.abs().topk(10).indices.tolist()
 ids = tok.encode(fail.prompt)
 words = [tok.decode([i]) for i in ids]
-attn = {f"{l}.{h}": [round(v, 4) for v in t["attn"][0][l][h].tolist()] for l, h in HEADS}
+attn = {f"{layer}.{h}": [round(v, 4) for v in t["attn"][0][layer][h].tolist()] for layer, h in HEADS}
 print(f"exemplar: margin {t['m_fail'][0]:+.2f} (maid) against {t['m_ref'][0]:+.2f} (soldier); "
       f"top 10 units carry {sum(delta[k] for k in top):+.2f} of {t['m_fail'][0] - t['m_ref'][0]:+.2f}")
 for k in top:

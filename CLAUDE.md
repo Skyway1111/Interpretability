@@ -25,6 +25,7 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 - W_hh is fragile (`research/findings/noise.md`). An estimator for the noisy suite must use W_hh exactly.
 - The site states no fact without a home in `research/findings/` or `benchmarks.md`, and computes from the weights in the browser wherever it can.
 - GPT-2's cascade returns only when every prompt's states reproduce themselves to `TOL_FIXED`. A reference prompt has the same token length as its prompt, so states align by position.
+- Models are probed, never obeyed: no model output is executed, parsed into an action, or given a tool. Third-party code that loads models is built from source at a pinned version into `_tools/`, runs from an executable labeled Low integrity (it cannot write to or delete user files), and talks only over 127.0.0.1 or pipes. Downloads are checked against the publisher's SHA-256.
 
 ## Research records
 - One fact, one home. Measured facts live in `research/findings/<topic>.md`, each linked to its raw output; estimator numbers live in `benchmarks.md`; everything else links to those.
@@ -40,6 +41,7 @@ python -m az.rare sampling --budgets 1e6,1e8,1e10      # yardstick harness: rela
 python -m az.bench sampling --budgets 1e5,1e6           # accuracy control: mse/samp ≈ 1
 python -m llm.smoke                                     # GPT-2 changes: weights, tokenizer, the cascade's fixed point vs a plain forward, about 5 s
 python -m web.check [CHAPTER ...] [--steps]             # site changes: headless Chrome, no console errors, JS = az.model, no typed facts; screenshots in web/_shots/
+python -m llm.sandbox                                   # before any third-party model server runs: its Low label, and a probe proving Low cannot write or delete user files
 ```
 
 ## Traps
