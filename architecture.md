@@ -30,7 +30,8 @@ web/                    the site: static pages that open from disk, no build ste
   index.html            the explainer, a scrolling story in chapters; classic scripts only, so file:// works
   model.js              the 432-model in the browser: forward pass, trace, votes, margins, accuracy on sampled inputs
   story.js              the scroll engine: chapters, steps, play and replay
-  ch/NAME.js            one chapter's figures and widgets
+  ch/NAME.js            one chapter's prose, figures and widgets (consecutive chapters sharing a figure share a file)
+  check.py              the site gate: headless Chrome, parity, speed, typed numbers; screenshots to web/_shots/
   build.py              writes data.js, the weights and the facts the story quotes, from az/ and results/
   explorer/             the sandbox: open index.html (three.js from a CDN); build.py writes its data.js
 data/models.npz         all six models; data/checkpoints.npz: 5 seeds x 12 checkpoints (both committed)

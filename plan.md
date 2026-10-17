@@ -10,7 +10,7 @@ A scrolling explainer in `web/` that a high-schooler can watch and use to learn 
 - **Static, no build, no network.** Classic scripts only, so `web/index.html` opens from disk. The story uses canvas 2D and SVG, with no libraries. Why: 432 weights run in the browser in microseconds, and a dependency buys nothing a 3-D projection in 40 lines cannot.
 - **The model runs live.** `web/model.js` computes every figure from the weights in the page, so a dragged weight or input updates every chart. Precomputed data covers only what is too slow for the page: results quoted from `results/`.
 - **Facts have one home.** A measured number in the prose is a `<span data-fact="KEY">` filled from `DATA.facts`. `web/build.py` computes each fact from `az/` or reads it from `results/`, and fails when a source is missing. Structural constants (10 inputs, 16 neurons, 432 weights) may be literal.
-- **A chapter is one file.** `web/ch/NAME.js` holds its prose, as a template string, plus its figure and steps, and registers itself with `Story`. `index.html` holds only the frame and the chapter order. Why: chapters can be written in parallel and moved without touching each other.
+- **A chapter lives in one file.** `web/ch/NAME.js` holds its prose, as a template string, plus its figure and steps, and registers itself with `Story`. Consecutive chapters that share a figure or helpers share a file (`record.js`, `limits.js`). `index.html` holds only the frame and the chapter order. Why: chapters can be written in parallel and moved without touching each other.
 - **Visual language.** Defined once in `web/style.css` as CSS variables and in `web/viz.js` as constants: inputs, core neurons, place cells, positive and negative weights, correct and wrong. The core is the six neurons of `research/findings/circuit.md`. Correct and wrong use a colorblind-safe pair. Charts follow the `dataviz` skill.
 - **Register.** Second person, short paragraphs, every term introduced with a picture before its name. Math the story does not need goes in a closed `<details>` box. Honest throughout: the last chapter states what is not explained.
 - **The explorer becomes the sandbox.** `web/explorer/` keeps three.js and is linked from the last chapter. Its forward pass moves onto `web/model.js` when it is next changed.
@@ -29,7 +29,7 @@ A scrolling explainer in `web/` that a high-schooler can watch and use to learn 
 11. **Breaking it.** Nudge W_hh[7,2] by 0.02 and watch accuracy fall; why W_hh is fragile. (whatif.md, noise.md)
 12. **What we cannot explain yet.** The cascade near a tie, 92% route coverage, no short list. (circuit.md, votes.md)
 13. **The same shapes in GPT-2.** Exemplars from the LLM track.
-14. **Sandbox.** The explorer.
+14. **The whole machine on one card.** Every cell's job, timers by their impulse responses, and the explorer.
 
 ### LLM track
 - **A behavior is a prompt family and two token sets.** The margin is the best failure-set logit minus the best expected-set logit at the last position, so failure is a margin ≥ 0 and a confident failure is a margin ≥ c. This is the RNN's margin, max_{j≠q} l_j − l_q. Why: one finder, tracer and exporter then serve every behavior.

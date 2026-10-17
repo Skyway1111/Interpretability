@@ -39,6 +39,7 @@ python -m az.check --fix                                # every change: doc lint
 python -m az.rare sampling --budgets 1e6,1e8,1e10      # yardstick harness: relative MSE over sampling's ≈ 1 where it expects hits
 python -m az.bench sampling --budgets 1e5,1e6           # accuracy control: mse/samp ≈ 1
 python -m llm.smoke                                     # GPT-2 changes: weights, tokenizer, the cascade's fixed point vs a plain forward, about 5 s
+python -m web.check [CHAPTER ...] [--steps]             # site changes: headless Chrome, no console errors, JS = az.model, no typed facts; screenshots in web/_shots/
 ```
 
 ## Traps
