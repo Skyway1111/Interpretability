@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE / "_shots"
-LITERAL = {"432", "256", "160"}  # structural constants the prose may state outright
+LITERAL = {"432", "256", "160", "20000"}  # structural constants the prose may state outright: weights, the page's test sample
 
 
 def numbers_outside_facts(page) -> list[str]:

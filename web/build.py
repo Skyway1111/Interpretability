@@ -74,6 +74,11 @@ wh, = grab("noise_sensitivity.txt", r"example:.*?noise on Wh only, sigma 0\.003:
 wi, = grab("noise_sensitivity.txt", r"example:.*?noise on Wi only, sigma 0\.003: mean ([\d.]+)")
 facts["noise_acc"], facts["noise_wh"], facts["noise_wi"] = pct(float(n2), 1), pct(float(wh), 1), pct(float(wi), 1)
 
+sets50, sets90 = grab("cascade_stations.txt", r"^example:.*?sets for 50 / 90% of draws (\d+) / (\d+)")
+facts["cascade_sets50"], facts["cascade_sets90"] = sets50, f"{int(sets90):,}"
+share, with_, without = grab("cascade_stations.txt", r"^example:.*?first input's sign: flips every gate at step 0 on ([\d.]+) of draws, with ([\d.]+) gates retuned later against ([\d.]+)")
+facts["sign_share"], facts["sign_with"], facts["sign_without"] = pct(float(share)), f"{float(with_):.0f}", f"{float(without):.1f}"
+
 agree, = grab("canonical_routes.txt", r"reference linear map': agreement with the model ([\d.]+)")
 near_r, = grab("canonical_routes.txt", r"reference surrogate agreement near a tie ([\d.]+)")
 facts["route_agree"], facts["route_near"] = pct(float(agree)), pct(float(near_r))
@@ -81,7 +86,9 @@ facts["route_agree"], facts["route_near"] = pct(float(agree)), pct(float(near_r)
 w = load("example")
 x = np.random.default_rng(0).standard_normal((64, 10))
 logits = trace(w, th.tensor(x, dtype=th.float64))[0].numpy()
-data = dict(weights=dict(Wi=w.Wi.tolist(), Wh=w.Wh.tolist(), Wo=w.Wo.tolist()), facts=facts,
+table = np.load(EXP / "weight_whatif.npy")  # 432 weights (Wi, Wh, Wo row-major) x steps -0.5 -0.1 -0.02 +0.02 +0.1 +0.5
+drop = (float(acc) - table[:, [1, 4]].mean(1)).round(4)  # mean accuracy lost at +-0.1, the chapter 11 map
+data = dict(weights=dict(Wi=w.Wi.tolist(), Wh=w.Wh.tolist(), Wo=w.Wo.tolist()), facts=facts, whatif=drop.tolist(),
             parity=dict(x=x.tolist(), logits=logits.tolist()))
 out = Path(__file__).with_name("data.js")
 out.write_text("window.DATA = " + json.dumps(data) + ";\n", encoding="utf-8")

@@ -74,34 +74,48 @@
     return banks.get(key);
   }
 
-  // Share of bank inputs answered right, with one preallocated state: the hot loop of every what-if slider.
+  // The hot loop of every slider and histogram: logits of input X[o..o+10) into L, with preallocated state, and the
+  // label (2nd largest's position) returned.
   const hA = new Float64Array(N), hB = new Float64Array(N);
+  function forwardInto(W, X, o, L) {
+    let h = hA, g = hB; h.fill(0);
+    for (let t = 0; t < T; t++) {
+      const xt = X[o + t];
+      for (let i = 0; i < N; i++) {
+        let a = W.Wi[i] * xt; const r = i * N;
+        for (let j = 0; j < N; j++) a += W.Wh[r + j] * h[j];
+        g[i] = a > 0 ? a : 0;
+      }
+      const tmp = h; h = g; g = tmp;
+    }
+    let m1 = -Infinity, m2 = -Infinity, q1 = 0, q2 = 0;
+    for (let k = 0; k < T; k++) {
+      let a = 0; const r = k * N;
+      for (let j = 0; j < N; j++) a += W.Wo[r + j] * h[j];
+      L[k] = a;
+      const v = X[o + k];
+      if (v > m1) { m2 = m1; q2 = q1; m1 = v; q1 = k; } else if (v > m2) { m2 = v; q2 = k; }
+    }
+    return q2;
+  }
+  const Lbuf = new Float64Array(T);
+  // Share of bank inputs answered right.
   function accuracy(W, n = 20000, seed = 1) {
     const X = bank(n, seed);
     let right = 0;
-    for (let s = 0; s < n; s++) {
-      const o = s * T;
-      let h = hA, g = hB; h.fill(0);
-      for (let t = 0; t < T; t++) {
-        const xt = X[o + t];
-        for (let i = 0; i < N; i++) {
-          let a = W.Wi[i] * xt; const r = i * N;
-          for (let j = 0; j < N; j++) a += W.Wh[r + j] * h[j];
-          g[i] = a > 0 ? a : 0;
-        }
-        const tmp = h; h = g; g = tmp;
-      }
-      let best = -Infinity, arg = 0, m1 = -Infinity, m2 = -Infinity, q1 = 0, q2 = 0;
-      for (let k = 0; k < T; k++) {
-        let a = 0; const r = k * N;
-        for (let j = 0; j < N; j++) a += W.Wo[r + j] * h[j];
-        if (a > best) { best = a; arg = k; }
-        const v = X[o + k];
-        if (v > m1) { m2 = m1; q2 = q1; m1 = v; q1 = k; } else if (v > m2) { m2 = v; q2 = k; }
-      }
-      if (arg === q2) right++;
-    }
+    for (let s = 0; s < n; s++) { const q = forwardInto(W, X, s * T, Lbuf); if (argmax(Lbuf) === q) right++; }
     return right / n;
+  }
+  // How confidently wrong on each bank input: (best other score - the label's score) / |x|, the rare-event level c.
+  function margins(W, n, seed = 1) {
+    const X = bank(n, seed), out = new Float64Array(n);
+    for (let s = 0; s < n; s++) {
+      const o = s * T, q = forwardInto(W, X, o, Lbuf);
+      let bo = -Infinity, nx = 0;
+      for (let k = 0; k < T; k++) { if (k !== q && Lbuf[k] > bo) bo = Lbuf[k]; nx += X[o + k] * X[o + k]; }
+      out[s] = (bo - Lbuf[q]) / Math.sqrt(nx);
+    }
+    return out;
   }
 
   // Top-k eigenvectors of a symmetric n×n matrix (array of rows) by power iteration with deflation, largest first.
@@ -126,5 +140,5 @@
     return { e1, e2, coords, angle: h => { const [a, b] = coords(h); return Math.atan2(b, a); }, row: k => W.Wo.subarray(k * N, k * N + N) };
   }
 
-  window.M = { N, T, base: weights(window.DATA.weights), weights, clone, run, readout, order, label, argmax, margin, votes, rng, bank, accuracy, eig, plane };
+  window.M = { N, T, base: weights(window.DATA.weights), weights, clone, run, readout, order, label, argmax, margin, votes, rng, bank, accuracy, margins, eig, plane };
 })();
