@@ -12,7 +12,12 @@ az/                     the library
   zoo.py                fetches the zoo seeds' training checkpoints into data/checkpoints.npz; checkpoint(seed, n)
   docs.py               research-doc lint and the generated index in research/README.md
   check.py              the gate: docs.lint, then gauss.py against scipy and Monte Carlo
-experiments/NAME.py     one question each; docstring names the finding it feeds; common.py holds shared setup
+llm/                    GPT-2 small in plain torch: no packages beyond torch
+  gpt2.py               safetensors reader, byte-level BPE tokenizer, forward with injectable states, direct effects
+  rounds.py             the cascade: rounds of layers retuning layers, settle depths
+  smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
+  fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
+experiments/NAME.py     one question each, either track; docstring names the finding it feeds; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
   README.md             map: question, status, frontier, generated index
   findings/TOPIC.md     measured facts by topic, each row linked to its raw output
@@ -21,14 +26,22 @@ research/               the knowledge base, three disclosure layers (map → fil
 results/
   experiments/NAME.txt  raw output of experiments/NAME.py (committed)
   bench/NAME_sigmaS.json  bench rows per estimator (committed)
-explorer/               the explorer: open index.html (three.js from a CDN, no build); build.py writes data.js from the weights and results/
+web/                    the site: static pages that open from disk, no build step
+  index.html            the explainer, a scrolling story in chapters; classic scripts only, so file:// works
+  model.js              the 432-model in the browser: forward pass, trace, votes, margins, accuracy on sampled inputs
+  story.js              the scroll engine: chapters, steps, play and replay
+  ch/NAME.js            one chapter's figures and widgets
+  build.py              writes data.js, the weights and the facts the story quotes, from az/ and results/
+  explorer/             the sandbox: open index.html (three.js from a CDN); build.py writes its data.js
 data/models.npz         all six models; data/checkpoints.npz: 5 seeds x 12 checkpoints (both committed)
 data/cache/             regenerable truth arrays (gitignored)
 _ext/                   downloaded sources; untrusted and gitignored
 ```
 
 ## Where to change what
-- **The explorer's facts or descriptions:** `explorer/build.py`, then `python -m explorer.build`; the page reads only `data.js`.
+- **The explorer's facts or descriptions:** `web/explorer/build.py`, then `python -m web.explorer.build`; the page reads only `data.js`.
+- **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.
+- **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
 - **New estimator:** `az/estimators/NAME.py` with `tail(w, budget)`, then `python -m az.rare NAME --suite heldout` to settle its design and `python -m az.rare NAME` once, a row in `benchmarks.md`, and an angle file.
 - **New measurement:** `experiments/NAME.py` with a `Finding:` line, its output in `results/experiments/`, and a row in the findings file.
 - **Protocol (noise, draws, levels, truth precision):** `az/rare.py` and `az/bench.py`; the invariants in `CLAUDE.md` state it.

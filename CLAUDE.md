@@ -1,6 +1,6 @@
-# Interpretability: ARC's 432-parameter model
+# Interpretability: ARC's 432-parameter model, and what carries to LLMs
 
-Make M_{16,10}, ARC's 2nd-argmax RNN, interpretable and explorable to a human: what each of its 16 neurons and 432 weights does, how the decision is made, and what changing a weight does, stated well enough to drive a visual explorer (neurons, links, descriptions, what-if). Jacob Hilton's question in `firefox_lTYxMKh8F8.png` is the origin.
+Make M_{16,10}, ARC's 2nd-argmax RNN, understood by a human: what each of its 16 neurons and 432 weights does, how the decision is made, where and why it fails, and what changing a weight does. Jacob Hilton's question in `firefox_lTYxMKh8F8.png` is the origin. Two products carry it: an explainer site a high-schooler can watch and use (`web/`), and the same failure finding on GPT-2 small (`llm/`), to show which of the RNN's lessons scale. The roadmap and its success criteria: `plan.md`.
 Mechanistic means deduced from the weights and the circuit. Measurements validate an account; they are not the account.
 The estimator yardstick is rare events: how often a noise-perturbed copy is confidently wrong, at levels running from its error rate down to about 1e-6, scored by the ops an estimator needs for 10% relative error against sampling's: `az/estimators/NAME.py` → `python -m az.rare NAME`. Understanding should buy an advantage that grows as the event gets rarer, the property that carries over to tail risk in large models.
 
@@ -12,6 +12,8 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 - **Scoreboard and estimator numbers:** `benchmarks.md`, canonical.
 - **Where code and data live:** `architecture.md`
 - **Terms (p, q, M, S, suite, ops, level c, ops to 10%, mse/samp, core, route):** `research/notation.md`
+- **The explainer site:** `plan.md`, Site, for the story and its rules; `architecture.md` for the code.
+- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/cascade.md`, `research/transfer.md`, and `plan.md`, LLM track.
 
 ## Invariants
 - An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.
@@ -21,6 +23,8 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 - Ops are multiply-adds, counted by the estimator itself; transcendental and CDF costs live in `az/ops.py`. Sampling costs `SAMPLE_OPS` = 2880 per input, Hilton's convention, plus 10 for |x| on the rare-event levels (`TAIL_OPS`).
 - Suite: 6 base models × 32 draws of N(0, 0.002²) on every weight. Accuracy truth is 2^24 float64 samples per model. Rare-event truth is float32 counts on 2^31 inputs per bench model and 2^30 per held-out model (noise seeds 5000 + i); settle designs on the held-out suite, then score the bench suite once.
 - W_hh is fragile (`research/findings/noise.md`). An estimator for the noisy suite must use W_hh exactly.
+- The site states no fact without a home in `research/findings/` or `benchmarks.md`, and computes from the weights in the browser wherever it can.
+- GPT-2's cascade returns only when every prompt's states reproduce themselves to `TOL_FIXED`. A reference prompt has the same token length as its prompt, so states align by position.
 
 ## Research records
 - One fact, one home. Measured facts live in `research/findings/<topic>.md`, each linked to its raw output; estimator numbers live in `benchmarks.md`; everything else links to those.
@@ -34,6 +38,7 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 python -m az.check --fix                                # every change: doc lint and index rebuild, then estimator math vs brute force, about 10 s
 python -m az.rare sampling --budgets 1e6,1e8,1e10      # yardstick harness: relative MSE over sampling's ≈ 1 where it expects hits
 python -m az.bench sampling --budgets 1e5,1e6           # accuracy control: mse/samp ≈ 1
+python -m llm.smoke                                     # GPT-2 changes: weights, tokenizer, the cascade's fixed point vs a plain forward, about 5 s
 ```
 
 ## Traps
@@ -41,4 +46,5 @@ python -m az.bench sampling --budgets 1e5,1e6           # accuracy control: mse/
 
 ## Environment
 - Windows 11, Git Bash. Python 3.14, torch 2.11 with CUDA (RTX 5080), numpy, scipy.
-- Run from the repo root without `-I` (`az` and `experiments` are local packages). Use `-I` only for scripts that read `_ext/`, which holds untrusted downloads (gitignored; sources in `research/prior-work.md`).
+- Run from the repo root without `-I` (`az`, `llm`, `web` and `experiments` are local packages).
+- `_ext/` holds untrusted downloads (gitignored; sources in `research/prior-work.md` and `llm/fetch.sh`). Code reads its files as data and never imports from it; a script that would put it on the import path runs with `-I`.

@@ -1,16 +1,16 @@
 # What should transfer to transformers
 
-> Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment in ../Cascade that would falsify it.
+> Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment that would falsify it.
 > Exactness compounding geometrically, sub-additive effects as self-repair, near-boundary decisions as cascades, and a mechanism-built proposal that beats a generic one. None is run yet.
 
-The sibling project `../Cascade` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`cascade/rounds.py`, results in `../Cascade/results/ioi.txt`). Each claim below names the quantity, the prediction, and the result that would kill it. Every experiment would run as `python -m experiments.NAME > results/NAME.txt` there.
+`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [cascade.md](findings/cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it.
 
 ## 1. Exactness compounds geometrically
 **Here.** With the k largest lower inputs exact and the rest through one route, the bias of the tie decision falls about 3× per input: +0.052, +0.023, +0.008, +0.003 for k = 0 to 3 on s0/0 ([lower_ranks](../results/experiments/lower_ranks.txt)).
 
 **Claim.** In GPT-2 on IOI, run the k units with the largest change of direct effect on the model's own states and every other unit on the reference's. The mean error of the logit difference IO − S then falls by a constant factor per unit, units ranked by that change.
 
-**Experiment.** `exact_units.py`: a unit mask in `cascade/rounds.py`'s round 0, k = 0 to 30 heads, both references, 192 prompts. Fit log mean |err| against k. The claim dies if the fit is not linear: a cliff at the name movers and then a plateau, or a power law.
+**Experiment.** `exact_units.py`: a unit mask in `llm/rounds.py`'s round 0, k = 0 to 30 heads, both references, 192 prompts. Fit log mean |err| against k. The claim dies if the fit is not linear: a cliff at the name movers and then a plateau, or a power law.
 
 ## 2. Summed single effects overstate the joint effect
 **Here.** Adding each lower input's exact 1-D effect overstates the wedge depth by 2–16%. Where two inputs both lower the margin, their pairwise term is positive in 57% of pairs and adds back about a tenth of their sum: later components compensate ([additive-presumption](angles/additive-presumption.md)).

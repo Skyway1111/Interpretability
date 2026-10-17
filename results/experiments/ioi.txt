@@ -1,0 +1,115 @@
+192 prompts, 28 single-token names, lengths [14, 15, 17]
+model: logit difference IO - S mean 2.96, sd 1.12, share positive 1.000
+
+== ABC reference (the circuit broken: a third name as the second subject) ==
+rounds to the model's own pass: median 12, max 13 (one layer per round; 12 is the full depth)
+round mean IO-S sign agrees R^2 vs model mean |err|
+    0     -1.71       0.089      -17.912       4.67
+    1     -1.06       0.344      -17.221       4.11
+    2      3.68       0.875       -5.687       2.27
+    3      3.35       0.823      -11.774       3.06
+    4      0.52       0.604      -14.932       3.42
+    5     -0.05       0.510      -19.257       3.93
+    6     -0.47       0.453      -13.518       3.60
+    7     -0.61       0.401      -18.664       4.04
+    8      1.89       0.594      -12.734       3.55
+    9      4.03       0.948       -4.019       1.84
+   10      2.21       0.932       -0.186       0.96
+   11      2.71       0.990        0.918       0.26
+   12      2.95       1.000        0.999       0.01
+   13      2.96       1.000        1.000       0.00
+round 0 is the model linearized at the reference's states: -0.58 of the model's mean logit difference, sign right on 0.089 of prompts
+
+the circuit: units whose direct effect on IO - S differs by more than 0.1 logits between the reference's states and the model's
+  heads 14.3 of 144 per prompt, carrying +4.13 logits of the +4.55 change in the direct effects; MLP units 1 of 36,864
+  heads by layer, share in the circuit: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.09, 0.3, 0.47, 0.28]
+  circuit heads settled at their layer's bound (round layer + 1) 0.06, at round = layer 0.70, earlier 0.24
+  heads outside the circuit whose effect swung by more than 0.1 at some intermediate round and came back: 39.5 of 129.7
+
+heads: share of prompts on which the head is in the circuit, the mean change of its direct effect (logits), and its median settle round against the layer's bound, with the published role
+  most often in the circuit: 9.9 1.00 [name mover], 10.7 0.99 [negative name mover], 10.0 0.98 [name mover], 9.6 0.98 [name mover], 11.10 0.98 [negative name mover], 10.10 0.97 [backup name mover], 10.6 0.90 [backup name mover], 10.2 0.86 [backup name mover], 10.1 0.78 [backup name mover], 11.2 0.71 [backup name mover]
+  largest change of effect: 9.9 2.59 [name mover], 10.7 1.69 [negative name mover], 9.6 1.18 [name mover], 11.10 0.99 [negative name mover], 10.0 0.77 [name mover], 10.10 0.56 [backup name mover], 10.2 0.33 [backup name mover], 10.6 0.30 [backup name mover], 11.2 0.26 [backup name mover], 10.1 0.23 [backup name mover]
+  published circuit heads (in the circuit / effect change / median settle round of layer bound):
+     0.1  0.00 / 0.00 / 0 of 1  duplicate token
+     0.10 0.00 / 0.00 / 0 of 1  duplicate token
+     2.2  0.00 / 0.00 / 0 of 3  previous token
+     3.0  0.00 / 0.00 / 0 of 4  duplicate token
+     4.11 0.00 / 0.00 / 0 of 5  previous token
+     5.5  0.00 / 0.00 / 0 of 6  induction
+     5.8  0.00 / 0.00 / 0 of 6  induction
+     5.9  0.00 / 0.00 / 0 of 6  induction
+     6.9  0.00 / 0.00 / 0 of 7  induction
+     7.3  0.15 / 0.06 / 6 of 8  S-inhibition
+     7.9  0.47 / 0.10 / 7 of 8  S-inhibition
+     8.6  0.43 / 0.11 / 8 of 9  S-inhibition
+     8.10 0.48 / 0.11 / 8 of 9  S-inhibition
+     9.0  0.44 / 0.11 / 9 of 10  backup name mover
+     9.6  0.98 / 1.18 / 9 of 10  name mover
+     9.7  0.15 / 0.05 / 9 of 10  backup name mover
+     9.9  1.00 / 2.59 / 9 of 10  name mover
+    10.0  0.98 / 0.77 / 10 of 11  name mover
+    10.1  0.78 / 0.23 / 10 of 11  backup name mover
+    10.2  0.86 / 0.33 / 10 of 11  backup name mover
+    10.6  0.90 / 0.30 / 10 of 11  backup name mover
+    10.7  0.99 / 1.69 / 10 of 11  negative name mover
+    10.10 0.97 / 0.56 / 10 of 11  backup name mover
+    11.2  0.71 / 0.26 / 11 of 12  backup name mover
+    11.9  0.08 / 0.04 / 11 of 12  backup name mover
+    11.10 0.98 / 0.99 / 11 of 12  negative name mover
+
+== same-task reference (two other names, same structure) ==
+rounds to the model's own pass: median 12, max 13 (one layer per round; 12 is the full depth)
+round mean IO-S sign agrees R^2 vs model mean |err|
+    0      2.37       0.880       -2.184       1.57
+    1      6.32       0.766     -202.405       8.32
+    2      1.15       0.677       -9.683       2.90
+    3      1.51       0.578     -338.567      11.62
+    4     -0.72       0.422      -17.220       3.96
+    5     -2.09       0.344      -71.615       6.85
+    6     -0.63       0.359      -12.460       3.61
+    7     -0.53       0.427      -21.751       4.43
+    8      0.40       0.578       -9.029       2.89
+    9      5.75       0.896      -20.573       3.84
+   10      2.52       0.891       -1.543       1.40
+   11      2.47       0.990        0.726       0.52
+   12      2.95       1.000        0.999       0.01
+   13      2.96       1.000        1.000       0.00
+round 0 is the model linearized at the reference's states: 0.80 of the model's mean logit difference, sign right on 0.880 of prompts
+
+the circuit: units whose direct effect on IO - S differs by more than 0.1 logits between the reference's states and the model's
+  heads 14.1 of 144 per prompt, carrying +0.54 logits of the +0.62 change in the direct effects; MLP units 1 of 36,864
+  heads by layer, share in the circuit: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.08, 0.3, 0.43, 0.34]
+  circuit heads settled at their layer's bound (round layer + 1) 0.03, at round = layer 0.79, earlier 0.19
+  heads outside the circuit whose effect swung by more than 0.1 at some intermediate round and came back: 56.3 of 129.9
+
+heads: share of prompts on which the head is in the circuit, the mean change of its direct effect (logits), and its median settle round against the layer's bound, with the published role
+  most often in the circuit: 9.9 0.96 [name mover], 10.7 0.91 [negative name mover], 11.10 0.89 [negative name mover], 9.6 0.85 [name mover], 10.0 0.83 [name mover], 10.2 0.83 [backup name mover], 10.10 0.82 [backup name mover], 11.1 0.76, 11.2 0.75 [backup name mover], 10.1 0.68 [backup name mover]
+  largest change of effect: 9.9 0.92 [name mover], 10.7 0.73 [negative name mover], 11.10 0.53 [negative name mover], 9.6 0.51 [name mover], 10.0 0.45 [name mover], 10.2 0.37 [backup name mover], 10.10 0.36 [backup name mover], 11.1 0.32, 11.2 0.31 [backup name mover], 10.1 0.28 [backup name mover]
+  published circuit heads (in the circuit / effect change / median settle round of layer bound):
+     0.1  0.00 / 0.00 / 0 of 1  duplicate token
+     0.10 0.00 / 0.00 / 0 of 1  duplicate token
+     2.2  0.00 / 0.00 / 0 of 3  previous token
+     3.0  0.00 / 0.00 / 0 of 4  duplicate token
+     4.11 0.00 / 0.00 / 0 of 5  previous token
+     5.5  0.00 / 0.00 / 0 of 6  induction
+     5.8  0.00 / 0.00 / 0 of 6  induction
+     5.9  0.00 / 0.00 / 0 of 6  induction
+     6.9  0.00 / 0.00 / 0 of 7  induction
+     7.3  0.11 / 0.05 / 7 of 8  S-inhibition
+     7.9  0.24 / 0.07 / 7 of 8  S-inhibition
+     8.6  0.23 / 0.07 / 8 of 9  S-inhibition
+     8.10 0.40 / 0.10 / 8 of 9  S-inhibition
+     9.0  0.34 / 0.08 / 9 of 10  backup name mover
+     9.6  0.85 / 0.51 / 9 of 10  name mover
+     9.7  0.24 / 0.07 / 8 of 10  backup name mover
+     9.9  0.96 / 0.92 / 9 of 10  name mover
+    10.0  0.83 / 0.45 / 10 of 11  name mover
+    10.1  0.68 / 0.28 / 10 of 11  backup name mover
+    10.2  0.83 / 0.37 / 10 of 11  backup name mover
+    10.6  0.65 / 0.28 / 10 of 11  backup name mover
+    10.7  0.91 / 0.73 / 10 of 11  negative name mover
+    10.10 0.82 / 0.36 / 10 of 11  backup name mover
+    11.2  0.75 / 0.31 / 11 of 12  backup name mover
+    11.9  0.17 / 0.06 / 11 of 12  backup name mover
+    11.10 0.89 / 0.53 / 11 of 12  negative name mover
+

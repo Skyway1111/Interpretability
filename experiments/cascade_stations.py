@@ -9,7 +9,7 @@ S = T and 4,096 draws of the lower inputs each, the clean example and three suit
 Reported: the maps by step; the share of retunings at the steps that read M, S and T; the ten most active stations
 after step 0 (where the first input's sign flips every gate at once, a station on its own) and the ten most retuned
 gates, with their shares of all flips; and how concentrated the round-1 flip sets are. The clean example's A and B
-maps go to results/experiments/cascade_stations.npy for the explorer (python -m explorer.build).
+maps go to results/experiments/cascade_stations.npy for the explorer (python -m web.explorer.build).
 
 Finding: research/findings/circuit.md
 """

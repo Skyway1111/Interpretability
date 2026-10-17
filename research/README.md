@@ -13,8 +13,8 @@
 - Accuracy is closed for structure-based estimates, each route measured: the error set inside a (family, record history) cell is a non-convex union of over a hundred linear pieces ([exact-accuracy](angles/exact-accuracy.md)); merging routes to 10^-3 needs over a million components ([route-mixture](angles/route-mixture.md)); the tie margin is not Gaussian over the lower inputs ([margin-gaussian](angles/margin-gaussian.md)); one route needs about four lower inputs exact, and adding their exact 1-D effects overstates the wedge depth by 2–16% ([additive-presumption](angles/additive-presumption.md)). The constraints and costed ideas: [requirements.md](requirements.md).
 - Why the readout rows take their shapes: the decoder of the age code, derived rather than read off.
 - The near-tie residual as gate flips of the reference route. Its shape is measured: a cascade, with fixed thresholds on each input giving 89% of the seeds' decisions and three to five rounds of gates retuning gates giving the rest; the stations sit at the early steps, before the max arrives, and the first input's sign is the largest of them ([circuit](findings/circuit.md)). The explorer shows it for any input (`why this answer`).
-- The explorer shows neurons, links, votes per input, what-if per weight, and the cascade behind an answer. Not yet: the zoo seeds, whose stations are satellites rather than the core.
-- The cascade generalized to GPT-2 small on indirect-object identification, one round per layer with settle depths by direct effect: the sibling project `../Cascade` (its `results/ioi.txt`).
+- The explorer (`web/explorer/`) shows neurons, links, votes per input, what-if per weight, and the cascade behind an answer. Not yet: the zoo seeds, whose stations are satellites rather than the core. The explainer around it: `plan.md`, Site.
+- The cascade on GPT-2 small recovers the IOI circuit's output half, one round per layer ([cascade.md](findings/cascade.md)). Finding and tracing GPT-2's failures with the RNN's tools: `plan.md`, LLM track.
 - Phase 3 rewrites recurrence and readout together; localizing it needs dense checkpoints ([training-dynamics](angles/training-dynamics.md)).
 
 ## How this tree works
@@ -56,6 +56,7 @@
 ### Findings
 | Finding | Summary |
 |---|---|
+| [cascade](findings/cascade.md) | On IOI, rounds of layers retuning layers recover the published circuit's output half with no manual work: 14 heads of 144. |
 | [circuit](findings/circuit.md) | A six-neuron core (running max, increment, four phase-wheel comparators) drives ten satellites; the satellites carry the decision. |
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
 | [linearity](findings/linearity.md) | Locally linear, not low-dimensional: patterns stay diverse with the input ordering fixed, and no natural coordinates linearize margins. |

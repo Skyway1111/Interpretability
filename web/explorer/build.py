@@ -1,6 +1,6 @@
-"""Build explorer/data.js, everything the explorer shows, from the weights and the committed results.
+"""Build web/explorer/data.js, everything the explorer shows, from the weights and the committed results.
 
-python -m explorer.build
+python -m web.explorer.build
 
 Recomputes the cheap facts (impulse responses, coefficients and votes by rank, margin sensitivities) and reads the
 probed what-if table and the row damage from results/experiments/. Descriptions are templated from those numbers.
@@ -17,7 +17,7 @@ from experiments.common import DEV, contributions, inputs, order_stat_means, ran
 from experiments.station_rounds import run
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE.parent / "results" / "experiments"
+RESULTS = HERE.parents[1] / "results" / "experiments"
 DELTAS = [-0.5, -0.1, -0.02, 0.02, 0.1, 0.5]
 CORE = {2: "running max", 4: "new-record increment", 7: "comparator: max − x", 6: "comparator: max before last − x",
         1: "comparator: max before last two − x", 8: "comparator: 2nd max − x"}
