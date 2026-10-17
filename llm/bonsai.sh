@@ -1,11 +1,12 @@
 #!/bin/sh
 # The Ternary Bonsai 2 backend: upstream llama.cpp built from source at a pinned tag, and PrismML's official files.
-#   sh llm/bonsai.sh build        clone ggml-org/llama.cpp at $TAG, build llama-server with CUDA for sm_120, label it Low
-#                                 integrity so the server can read but never write or delete the user's files
+#   sh llm/bonsai.sh build        clone ggml-org/llama.cpp at $TAG, build llama-server with CUDA for sm_120 and our
+#                                 bonsai-margins (llm/native/) on its libraries, label both Low integrity so they can
+#                                 read but never write or delete the user's files
 #   sh llm/bonsai.sh fetch 2B     download a model into _ext/bonsai/ and check its SHA-256 against PrismML's;
 #                                 sizes 2B, 4B, 9B, 27B (Q2_0, the ternary weights in upstream's 2-bit type)
 # $TAG holds ggml-org/llama.cpp#29600 (Bonsai 2's Hadamard runtime, merged a9d27ac). Built code goes to _tools/,
-# downloads to _ext/; both are gitignored. llm/server.py runs the server; it never executes anything a model writes.
+# downloads to _ext/; both are gitignored. llm/server.py runs bonsai-margins; it never executes anything a model writes.
 set -e
 TAG=b11706
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,10 +30,15 @@ build)
     -DCUDA_cublas_LIBRARY="$m/lib/x64/cublas.lib" -DCUDA_cublasLt_LIBRARY="$m/lib/x64/cublasLt.lib" \
     -DCMAKE_CUDA_STANDARD_INCLUDE_DIRECTORIES="$m/include" -DCMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES="$m/include"
   cmake --build "$src/build" --config Release --target llama-server -j
-  exe="$src/build/bin/Release/llama-server.exe"
-  cp "$cub"/bin/cublas*.dll "$(cygpath -u "$CUDA_PATH")/bin/cudart64_12.dll" "$(dirname "$exe")/"
-  MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$exe")" /setintegritylevel low
-  echo "built $exe at Low integrity"
+  # our margin oracle (llm/native/margins.cpp) on the same libraries; its exe lands beside llama-server's
+  cmake -S "$root/llm/native" -B "$src/build-margins" -G "Visual Studio 17 2022" -A x64 -DLLAMA="$(cygpath -m "$src")"
+  cmake --build "$src/build-margins" --config Release
+  bin="$src/build/bin/Release"
+  cp "$cub"/bin/cublas*.dll "$(cygpath -u "$CUDA_PATH")/bin/cudart64_12.dll" "$bin/"
+  for exe in llama-server bonsai-margins; do
+    MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$bin/$exe.exe")" /setintegritylevel low
+  done
+  echo "built llama-server.exe and bonsai-margins.exe in $bin at Low integrity"
   ;;
 fetch)
   case "$2" in

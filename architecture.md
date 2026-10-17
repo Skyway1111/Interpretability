@@ -19,9 +19,10 @@ llm/                    GPT-2 small in plain torch: no packages beyond torch
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
   behaviors.py          the four prompt families, built for any tokenizer
   find.py               margins, slot votes, the vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
-  bonsai.sh             builds upstream llama.cpp at a pinned tag into _tools/ and fetches Ternary Bonsai 2 files, hash-checked
-  server.py             a GGUF model behind llama-server as a margin oracle: Server(size).margins(cases)
-  sandbox.py            the gate for third-party servers: Low integrity label, and a probe that Low cannot write user files
+  bonsai.sh             builds upstream llama.cpp at a pinned tag and native/ into _tools/; fetches Ternary Bonsai 2 files, hash-checked
+  native/margins.cpp    bonsai-margins: a GGUF model on llama.cpp's C API over pipes, exact set maxima from the last logits
+  server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode
+  sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
   qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token parity with llama.cpp within its own batch noise
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored

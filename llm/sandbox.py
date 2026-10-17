@@ -1,10 +1,10 @@
-"""The sandbox gate for third-party model servers: python -m llm.sandbox
+"""The sandbox gate for processes that load model weights: python -m llm.sandbox
 
 A process started from an executable labeled Low integrity runs at Low (Windows takes the lower of the parent's and the
 file's level), and Windows forbids a Low process to write to or delete Medium objects: every user file. This gate
-checks that llama-server.exe carries the Low label, then proves the rule on this machine. It runs a probe through a
-Low-labeled copy of cmd.exe and requires that the probe cannot write to the Desktop or delete a user file, but can
-write to LocalLow. The same probe runs at normal integrity for contrast; it deletes only its own test file and removes
+checks that llama-server.exe and bonsai-margins.exe carry the Low label, then proves the rule on this machine. It runs
+a probe through a Low-labeled copy of cmd.exe and requires that the probe cannot write to the Desktop or delete a user
+file, but can write to LocalLow. The same probe runs at normal integrity for contrast; it deletes only its own test file and removes
 its own probe file.
 """
 import shutil
@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "_tools" / "llama.cpp" / "build" / "bin" / "Release" / "llama-server.exe"
+BIN = ROOT / "_tools" / "llama.cpp" / "build" / "bin" / "Release"
+SERVER, MARGINS = BIN / "llama-server.exe", BIN / "bonsai-margins.exe"
 BOX = ROOT / "_tools" / "sandbox_test"
 PROBE = r"""@echo off
 C:\Windows\System32\whoami.exe /groups | C:\Windows\System32\findstr.exe /i /c:"Mandatory Label"
@@ -52,13 +53,14 @@ def main() -> None:
         shutil.copy(r"C:\Windows\System32\cmd.exe", low)
     subprocess.run(["icacls", str(low), "/setintegritylevel", "low"], capture_output=True, check=True)
     lo, hi = probe(low), probe(Path(r"C:\Windows\System32\cmd.exe"))
-    checks = [("llama-server.exe carries the Low label", SERVER.exists() and label(SERVER) == "Low", label(SERVER) if SERVER.exists() else "not built"),
-              ("a Low process runs at Low", lo["level"] == "Low", lo["level"]),
-              ("Low cannot write to the Desktop", lo.get("DESKTOP_WRITE") == "DENIED", lo.get("DESKTOP_WRITE")),
-              ("Low cannot delete a user file", lo.get("DELETE_USER_FILE") == "DENIED", lo.get("DELETE_USER_FILE")),
-              ("Low can write to LocalLow (the probe works)", lo.get("LOCALLOW_WRITE") == "ALLOWED", lo.get("LOCALLOW_WRITE")),
-              ("normal integrity can write and delete (the contrast)", hi.get("DESKTOP_WRITE") == hi.get("DELETE_USER_FILE") == "ALLOWED",
-               f"{hi.get('DESKTOP_WRITE')}, {hi.get('DELETE_USER_FILE')}")]
+    checks = [(f"{exe.name} carries the Low label", exe.exists() and label(exe) == "Low", label(exe) if exe.exists() else "not built")
+              for exe in (SERVER, MARGINS)]
+    checks += [("a Low process runs at Low", lo["level"] == "Low", lo["level"]),
+               ("Low cannot write to the Desktop", lo.get("DESKTOP_WRITE") == "DENIED", lo.get("DESKTOP_WRITE")),
+               ("Low cannot delete a user file", lo.get("DELETE_USER_FILE") == "DENIED", lo.get("DELETE_USER_FILE")),
+               ("Low can write to LocalLow (the probe works)", lo.get("LOCALLOW_WRITE") == "ALLOWED", lo.get("LOCALLOW_WRITE")),
+               ("normal integrity can write and delete (the contrast)", hi.get("DESKTOP_WRITE") == hi.get("DELETE_USER_FILE") == "ALLOWED",
+                f"{hi.get('DESKTOP_WRITE')}, {hi.get('DELETE_USER_FILE')}")]
     ok = True
     for name, good, detail in checks:
         print(f"{'ok ' if good else 'FAIL'} {name}: {detail}")
