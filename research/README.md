@@ -60,7 +60,7 @@
 | [circuit](findings/circuit.md) | A six-neuron core (running max, increment, four phase-wheel comparators) drives ten satellites; the satellites carry the decision. |
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
 | [linearity](findings/linearity.md) | Locally linear, not low-dimensional: patterns stay diverse with the input ordering fixed, and no natural coordinates linearize margins. |
-| [llm-baselines](findings/llm-baselines.md) | Votes read in context beat a structure-blind cross-entropy sampler at finding GPT-2's c = 2 failures, and at counting them on small budgets. |
+| [llm-baselines](findings/llm-baselines.md) | Votes are the best search for c = 2 stereotype and insult failures on GPT-2, Bonsai 2B and Bonsai 27B; read in context on 5 of 6. |
 | [llm-failures](findings/llm-failures.md) | Of four behaviors only stereotype graduates: an occupation overrides an explicit name on 30% of prompts, through eight units. |
 | [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |
 | [noise](findings/noise.md) | W_hh is the fragile matrix: N(0, 0.002²) noise costs 2–11 points of accuracy, while W_hi and W_oh shrug it off. |

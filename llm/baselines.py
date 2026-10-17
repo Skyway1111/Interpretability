@@ -68,6 +68,11 @@ def search_predicted(table: th.Tensor, pred: th.Tensor, cost: float, budget: int
     return (table[pred.argsort(descending=True)[:n]] >= c).sum().item() / budget if n > 0 else 0.0
 
 
+def helper_pool(n: int, ratio: float, budget: int, gen: th.Generator) -> th.Tensor:
+    """The random prompts a helper can rank with half the budget, at `ratio` of a target pass per helper pass."""
+    return th.randperm(n, generator=gen)[: min(n, int(budget / 2 / ratio))]
+
+
 class CrossEntropy:
     """Per (branch, slot) categorical proposals, adapted by the cross-entropy method. A clash-free family enumerates in
     mixed-radix order (family()), so a draw's table index is arithmetic and every step is a tensor op."""
