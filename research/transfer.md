@@ -27,7 +27,7 @@ The sibling project `../Cascade` runs GPT-2 small on indirect-object identificat
 **Experiment.** `boundary_rounds.py`: the cascade on prompts binned by the model's |IO − S|. The template set of `ioi.py` stays positive on every prompt (mean 2.96, sd 1.12), so the near-boundary bin needs harder prompts: distractor names and longer fillers. Per bin, report the share of circuit heads that settle before their layer's bound and the count of heads outside the circuit that swing by more than 0.1 logits. The claim dies if both shares are flat across bins.
 
 ## 4. A mechanism-built proposal whose advantage grows with rarity
-**Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises from 1.72 at c = 2 to 183 at c = 8 ([benchmarks.md](../benchmarks.md), [tail.md](findings/tail.md)).
+**Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises with c ([benchmarks.md](../benchmarks.md), [tail.md](findings/tail.md)).
 
 **Claim.** The tie that fixes the margin has an attention analog. Where a name mover attends equally to the IO and S positions, its output is the mean of the two names' OV outputs, and one forward pass at that tie gives the logit difference the rest of the model falls back on. A proposal built from those ties beats sampling on rare confident errors, and its advantage grows as the errors get rarer.
 
