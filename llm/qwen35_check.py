@@ -1,5 +1,5 @@
-"""The qwen35 port's gate: the Q2_0 reader, then next-token parity with llama.cpp.
-python -m llm.qwen35_check [2B|4B] [--stages reader,parity]
+"""The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, and the parts.
+python -m llm.qwen35_check [2B|4B] [--stages reader,delta,parity,parts]
 
 Parity: on 64 prompts (16 passages cut at four lengths, 1-76 tokens), take the port's top 50 next tokens; llama.cpp's
 margins (llm/server.py) give each one's logit minus the top token's, the top token's lead over all others, and the best
@@ -64,6 +64,26 @@ def reader(size: str):
         print(f"{n} {tuple(W.shape)}: {len(d)} scales in [{d.min().item():.4f}, {d.max().item():.4f}], codes -1/0/+1/+2 {codes}")
 
 
+def delta_rule(size: str):
+    """The chunked delta rule against its definition, one token at a time, over 150 tokens (three chunks)."""
+    gen = th.Generator(device=DEV).manual_seed(0)
+    B, T, n, d = 2, 150, 4, 128
+    l2 = lambda t: t / t.norm(dim=-1, keepdim=True)  # noqa: E731
+    q, k = l2(th.randn(B, T, n, d, device=DEV, generator=gen)) / d**0.5, l2(th.randn(B, T, n, d, device=DEV, generator=gen))
+    v = th.randn(B, T, n, d, device=DEV, generator=gen)
+    g = -th.rand(B, T, n, device=DEV, generator=gen) ** 4 * 12  # decays from e^-12 to none, as the models' gates span
+    beta = th.rand(B, T, n, device=DEV, generator=gen)
+    S, ref = q.new_zeros(B, n, d, d), []
+    for t in range(T):
+        S = S * g[:, t].exp()[..., None, None]
+        S = S + k[:, t, ..., None] * ((v[:, t] - (S * k[:, t, ..., None]).sum(-2)) * beta[:, t, :, None])[..., None, :]
+        ref.append((S * q[:, t, ..., None]).sum(-2))
+    ref = th.stack(ref, 1)
+    err = ((Qwen35.delta_rule(q, k, v, g, beta) - ref).norm() / ref.norm()).item()
+    print(f"chunked delta rule vs one token at a time: relative error {err:.1e}")
+    assert err < 1e-5
+
+
 def parity(size: str):
     srv = Server(size)
     texts = prompts()
@@ -93,16 +113,55 @@ def parity(size: str):
     assert dev.max() <= 2 * noise.max() and dev.median() <= 2 * noise.median(), "port outside twice llama.cpp's own noise"
 
 
+def parts(size: str):
+    """A right-padded batch gives each prompt's own logits; the parts sum to the final residual; the direct effects on
+    the top two tokens' difference sum to their logit difference."""
+    model = Qwen35(size)
+    g = th.Generator().manual_seed(0)
+    lens = [5, 12, 1, 9]
+    rows = [[760, 6511, 314, 9338, 369]] + [th.randint(0, 150000, (n,), generator=g).tolist() for n in lens[1:]]  # "The capital of France is"
+    x = th.tensor([r + [0] * (max(lens) - len(r)) for r in rows], device=DEV)
+    last = th.tensor(lens, device=DEV) - 1
+    t0 = time.perf_counter()
+    logits, inputs, p = model.forward(x, last)
+    t1 = time.perf_counter()
+    alone = th.stack([model.forward(th.tensor([r], device=DEV))[0][0] for r in rows])
+    pad = (logits - alone).abs().max().item()
+    final = inputs[-1][th.arange(len(rows)), last]
+    total = p["embed"] + p["attn"].sum((1, 2)) + p["delta"].sum((1, 2)) + p["mlp"].sum(1)
+    resid = ((total - final).norm(dim=-1) / final.norm(dim=-1)).max().item()
+    top = logits.topk(2).indices
+    de = model.direct_effects(p, model.embed(top[:, 0]) - model.embed(top[:, 1]))
+    de_sum = de["embed"] + de["attn"].sum((1, 2)) + de["delta"].sum((1, 2)) + de["mlp"].sum((1, 2))
+    gap = logits.gather(1, top) @ th.tensor([1.0, -1.0], device=DEV)
+    vocab = GGUF(MODELS[size]).meta["tokenizer.ggml.tokens"]
+    print(f"'The capital of France is' -> {[vocab[i].replace('Ġ', ' ') for i in logits[0].topk(5).indices.tolist()]}; batch of {len(rows)} x {max(lens)} in {t1 - t0:.2f} s")
+    print(f"right padding vs alone: max |dlogit| {pad:.2e}; parts vs final residual: max relative error {resid:.2e}")
+    print(f"direct effects sum vs top-2 logit gap: max error {(de_sum - gap).abs().max().item():.2e} (gaps {[round(v, 3) for v in gap.tolist()]})")
+    a, d_ = de["attn"][0].abs().max(), de["delta"][0].abs().max()
+    print(f"prompt 0: largest attention head {a:.3f}, DeltaNet head {d_:.3f}, MLP unit {de['mlp'][0].abs().max():.3f}")
+    adj = 0.0
+    for name in ("blk.0.ssm_out.weight", "blk.0.ffn_down.weight", "blk.3.attn_output.weight"):  # <rotate x, y> = <x, rotate_T y>
+        u, v = th.randn(2, model.shapes[name][1], device=DEV, dtype=th.float64).float()
+        adj = max(adj, abs((model.rotate(name, u) @ v - u @ model.rotate_T(name, v)).item()) / v.norm().item() / u.norm().item())
+    print(f"rotate_T as rotate's adjoint (ssm_out {'grouped' if model.grouped else 'unpermuted'}): relative error {adj:.1e}")
+    assert pad < 1e-3 and resid < 1e-5 and (de_sum - gap).abs().max() < 1e-3 and adj < 1e-5
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("size", nargs="?", default="2B")
-    ap.add_argument("--stages", default="reader,parity")
+    ap.add_argument("--stages", default="reader,delta,parity,parts")
     args = ap.parse_args()
     stages = args.stages.split(",")
     if "reader" in stages:
         reader(args.size)
+    if "delta" in stages:
+        delta_rule(args.size)
     if "parity" in stages:
         parity(args.size)
+    if "parts" in stages:
+        parts(args.size)
     print("ok")
 
 

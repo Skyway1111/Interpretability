@@ -138,6 +138,8 @@ class Qwen35:
         self.dv, self.conv = hp("ssm.inner_size") // self.nv, hp("ssm.conv_kernel")
         rec = hp("attention.recurrent_layers")
         self.recurrent = [bool(r) for r in rec[: self.L]] if rec else [(i + 1) % hp("full_attention_interval", 4) != 0 for i in range(self.L)]
+        self.attn_layers = [i for i in range(self.L) if not self.recurrent[i]]
+        self.delta_layers = [i for i in range(self.L) if self.recurrent[i]]
         # the Hadamard contract
         assert m["prism.hadamard.version"] == 2 and m["prism.hadamard.tied_output"] and "output.weight" not in g.infos
         assert m["prism.hadamard.transform"] == "normalized-sylvester-walsh-hadamard" and m["prism.hadamard.axis"] == "input-last-dimension"
@@ -248,36 +250,85 @@ class Qwen35:
         return rms(o, self.w[p + "ssm_norm.weight"], self.eps) * th.nn.functional.silu(z)
 
     @staticmethod
-    def delta_rule(q, k, v, g, beta):
-        """The gated delta rule, one token at a time: S <- e^g S; S += k (beta (v - S^T k))^T; o = S^T q.
-        q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n)."""
+    def delta_rule(q, k, v, g, beta, C: int = 64):
+        """The gated delta rule from S = 0: per token S <- e^g S, S += k (beta (v - S^T k))^T, o = S^T q.
+        Computed C tokens at a time (transformers' torch_chunk_gated_delta_rule; its row loop is the triangular solve
+        here). q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n); returns o (B, T, n, d_v)."""
         B, T, n, dk = k.shape
-        S = q.new_zeros(B, n, dk, v.shape[-1])
-        out = []
-        for t in range(T):
-            S = S * g[:, t].exp()[..., None, None]
-            kt = k[:, t]
-            delta = (v[:, t] - (S * kt[..., None]).sum(-2)) * beta[:, t, :, None]
-            S = S + kt[..., None] * delta[..., None, :]
-            out.append((S * q[:, t, ..., None]).sum(-2))
-        return th.stack(out, 1)
+        dv, pad = v.shape[-1], -T % C
+        F = th.nn.functional
+        q, k, v = (F.pad(t.transpose(1, 2), (0, 0, 0, pad)).reshape(B, n, -1, C, t.shape[-1]) for t in (q, k, v))
+        g, beta = (F.pad(t.transpose(1, 2), (0, pad)).reshape(B, n, -1, C) for t in (g, beta))
+        g = g.cumsum(-1)  # decay from each chunk's start
+        causal = th.ones(C, C, dtype=th.bool, device=q.device).tril()
+        decay = (g[..., :, None] - g[..., None, :]).masked_fill(~causal, -th.inf).exp()  # e^(g_i - g_j), i >= j
+        kb = k * beta[..., None]
+        A = ((kb @ k.transpose(-1, -2)) * decay).tril(-1) + th.eye(C, device=q.device)
+        uw = th.linalg.solve_triangular(A, th.cat([v * beta[..., None], kb * g.exp()[..., None]], -1), upper=False, unitriangular=True)
+        u, w = uw[..., :dv], uw[..., dv:]
+        S, out = q.new_zeros(B, n, dk, dv), []
+        for c in range(q.shape[2]):
+            qc, kc, gc = q[:, :, c], k[:, :, c], g[:, :, c]
+            vn = u[:, :, c] - w[:, :, c] @ S
+            out.append((qc * gc.exp()[..., None]) @ S + ((qc @ kc.transpose(-1, -2)) * decay[:, :, c]) @ vn)
+            S = S * gc[..., -1, None, None].exp() + (kc * (gc[..., -1:] - gc).exp()[..., None]).transpose(-1, -2) @ vn
+        return th.stack(out, 2).reshape(B, n, -1, dv)[:, :, :T].transpose(1, 2)
+
+    def _heads(self, name: str, o: th.Tensor, W: th.Tensor) -> th.Tensor:
+        """Each head's write into the residual: per-head outputs o (B, n, hd) through the output projection one head
+        at a time (the others zeroed), (B, n, d); they sum to the projection of all heads."""
+        n = o.shape[1]
+        return self.lin(name, (o[:, None] * th.eye(n, device=o.device)[None, :, :, None]).flatten(-2), W)
 
     @th.no_grad()
-    def forward(self, tokens: th.Tensor):
-        """Run on tokens (B, T), every prompt the same length. Returns the last position's logits (B, V) and the
-        residual stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d))."""
+    def forward(self, tokens: th.Tensor, last: th.Tensor | None = None):
+        """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
+        is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
+        stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
+        position's final residual: the embedding (B, d), each head's write (attn (B, L_attn, H, d) for the layers in
+        self.attn_layers, delta (B, L_delta, n_v, d) for self.delta_layers), each layer's MLP write (B, L, d) and
+        SwiGLU activations (B, L, ff), and the final norm's scale 1/rms (B, 1)."""
+        B, T = tokens.shape
+        at = (th.arange(B, device=tokens.device), th.full((B,), T - 1, device=tokens.device) if last is None else last)
         x = self.embed(tokens)
-        inputs = []
+        inputs, attn, delta, mlp, acts = [], [], [], [], []
+        embed = x[at]
         for i in range(self.L):
             inputs.append(x)
             p = f"blk.{i}."
             h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
-            if self.recurrent[i]:
-                x = x + self.lin(p + "ssm_out.weight", self.deltanet(i, h).flatten(-2))
-            else:
-                x = x + self.lin(p + "attn_output.weight", self.attn(i, h).flatten(-2))
+            name = p + ("ssm_out.weight" if self.recurrent[i] else "attn_output.weight")
+            o, W = (self.deltanet if self.recurrent[i] else self.attn)(i, h), self.weight(name)
+            x = x + self.lin(name, o.flatten(-2), W)
+            (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
             act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
-            x = x + self.lin(p + "ffn_down.weight", act)
+            f = self.lin(p + "ffn_down.weight", act)
+            x = x + f
+            mlp.append(f[at])
+            acts.append(act[at])
         inputs.append(x)
-        return self.unembed(rms(x[:, -1], self.w["output_norm.weight"], self.eps)), inputs
+        xl = x[at]
+        scale = th.rsqrt((xl * xl).mean(-1, keepdim=True) + self.eps)
+        logits = self.unembed(xl * scale * self.w["output_norm.weight"])
+        parts = dict(embed=embed, attn=th.stack(attn, 1), delta=th.stack(delta, 1), mlp=th.stack(mlp, 1), act=th.stack(acts, 1), scale=scale)
+        return logits, inputs, parts
+
+    def rotate_T(self, name: str, y: th.Tensor) -> th.Tensor:
+        """The adjoint of rotate: maps y in the folded weight's input basis back to the primal one, so a folded
+        weight's primal columns are read as W^T u = rotate_T(W_f^T u) without forming W."""
+        x = self._H(y) * self.signs[y.shape[-1]]
+        if self.grouped and name.endswith("ssm_out.weight"):  # grouped (n_k, rep) back to tiled (rep, n_k)
+            x = x.reshape(*x.shape[:-1], self.nk, self.nv // self.nk, self.dv).transpose(-3, -2).reshape(x.shape)
+        return x
+
+    @th.no_grad()
+    def direct_effects(self, parts: dict, u: th.Tensor) -> dict:
+        """Direct effect of every part on the logit direction u (B, d), e.g. embed(a) - embed(b) (the head is tied, so
+        a token's embedding row is its unembedding row), through the final norm at the pass's own scale: embed (B,),
+        attn (B, L_attn, H), delta (B, L_delta, n_v), mlp (B, L, ff) per SwiGLU unit. The model has no biases, so they
+        sum to u's logit difference."""
+        gu = u * self.w["output_norm.weight"] * parts["scale"]  # (B, d)
+        down = th.stack([self.rotate_T(n, gu @ self.weight(n)) for n in (f"blk.{i}.ffn_down.weight" for i in range(self.L))], 1)
+        return dict(embed=(parts["embed"] * gu).sum(-1), attn=th.einsum("blhd,bd->blh", parts["attn"], gu),
+                    delta=th.einsum("blhd,bd->blh", parts["delta"], gu), mlp=parts["act"] * down)
