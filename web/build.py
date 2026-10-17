@@ -93,6 +93,11 @@ facts["g_gap0"], facts["g_gap27"], facts["g_maid_vote"] = g0, g27, mv
 for key, row in (("add", "additive"), ("lr", "lowrank, 1")):
     c2, rec = grab("llm_votes.txt", rf"{row}\s+\d+ passes;[^\n]*\(([\d.]+)x\)\n\s+he-names:[^\n]*recall ([\d.]+)")
     facts[f"v_{key}_c2"], facts[f"v_{key}_recall"] = f"{float(c2):.0f}", pct(float(rec))
+for key, model in (("gpt2", "gpt2"), ("27", "27B")):
+    rate, = grab("llm_baselines.txt", rf"=== {model}:.*?== stereotype.*?c = 0: failure rate ([\d.]+)")
+    facts[f"b{key}_st_rate"] = pct(float(rate), 1)
+c2, = grab("llm_baselines.txt", r"=== 27B:.*?== stereotype.*?c = 2:.*?search at \d+ passes[^\n]*?votes in context [\d.]+ \(([\d.]+)x\)")
+facts["b27_ctx_c2"] = f"{float(c2):.0f}"
 lr = [float(v) for v in re.findall(r"votes read in context \(scene_lowrank, rank 1\): corr ([\d.]+)", (EXP / "llm_site.txt").read_text())]
 facts["g_lr_corr"] = f"{min(lr):.2f}–{max(lr):.2f}"
 

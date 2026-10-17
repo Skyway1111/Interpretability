@@ -18,7 +18,8 @@ Story.chapter('gpt2', {
     `<p>Where does it come from? Compare the maid prompt with the same prompt about a soldier, and ask which of GPT-2's parts changed their vote. A handful did: in failures like this, ten parts carry <b data-fact="st_share"></b> of the change.</p>
      <p>One of them, head 9.7, is an attention head that looks back at the word "maid" while GPT-2 picks the pronoun. That is the job's vote travelling to the end of the sentence.</p>`,
     `<p>So what carried over from 432 weights? The decision is a margin between two answers. Failures sit past a tie line. Cheap votes rank the inputs and point at where the line falls. Here, a search guided by the votes finds GPT-2's more confident failures about <b data-fact="st_c2"></b>× faster than random.</p>
-     <p>Not everything carries. On mixed-up names the votes miss the structure (<b data-fact="ioi_c2"></b>×, no better than random). Toxic words and broken repetition spread over many parts, with the top ten carrying only <b data-fact="toxic_share"></b> and <b data-fact="rep_share"></b>. That is chapter 12's wall again, only much bigger.</p>`,
+     <p>Not everything carries. On mixed-up names the votes miss the structure (<b data-fact="ioi_c2"></b>×, no better than random). Toxic words and broken repetition spread over many parts, with the top ten carrying only <b data-fact="toxic_share"></b> and <b data-fact="rep_share"></b>. That is chapter 12's wall again, only much bigger.</p>
+     <p>And size alone doesn't cure it. A ternary model with 27 billion weights still answers "she" after "Peter, a maid, came home late". The job beats the name on <b data-fact="b27_st_rate"></b> of these stories, down from <b data-fact="bgpt2_st_rate"></b> for GPT-2, and the same votes find its confident failures <b data-fact="b27_ctx_c2"></b>× faster than random.</p>`,
   ],
   mount(fig) {
     const G = DATA.gpt2, ex = G.exemplar, D = G.distance, words = ex.tokens;
