@@ -46,6 +46,35 @@ def check_osp():
     return ok & close("osp log angular density vs ray quadrature", stack.log_ang(osp.Gaps(u)).cpu().numpy(), quad.cpu().numpy(), 1e-3)
 
 
+def check_ce():
+    """Gaussian components of the ce control: closed-form angular density against the ray integral, and E[LR] = 1 and
+    P(label 9) = 0.1 on a nominal-plus-Gaussian mixture."""
+    import math
+
+    import torch as th
+
+    from az import osp
+    from az.estimators.ce import Gauss, outer
+
+    gen = th.Generator(device=osp.DEV).manual_seed(2)
+    A = th.randn(3, 10, 10, generator=gen, device=osp.DEV, dtype=th.float64) * 0.3
+    g = Gauss(th.randn(3, 10, generator=gen, device=osp.DEV, dtype=th.float64), A @ A.mT + 0.1 * th.eye(10, device=osp.DEV, dtype=th.float64))
+    u = th.randn(48, 10, generator=gen, device=osp.DEV, dtype=th.float64)
+    u = u / u.norm(dim=1, keepdim=True)
+    r = th.linspace(1e-3, 40, 4000, dtype=th.float64, device=osp.DEV)
+    lx = th.stack([g.log_x(ri * u, outer(ri * u)) for ri in r]) + 9 * th.log(r)[:, None, None]
+    quad = th.logsumexp(lx, 0) + math.log(r[1].item() - r[0].item())
+    ok = close("ce log angular density vs ray quadrature", g.log_ang(u).cpu().numpy(), quad.cpu().numpy(), 1e-3)
+    n = 2**20
+    part = th.repeat_interleave(th.arange(4, device=osp.DEV), th.tensor([n, n // 2, n // 4, n // 4], device=osp.DEV))
+    x = g.place(part, th.randn(len(part), 10, generator=gen, device=osp.DEV, dtype=th.float64))
+    u = x / x.norm(dim=1, keepdim=True)
+    lq = th.log(th.tensor([0.5, 0.25, 0.125, 0.125], dtype=th.float64, device=osp.DEV))
+    lr = th.exp(-math.log(osp.AREA) - th.logsumexp(lq + th.cat([th.full((len(u), 1), -math.log(osp.AREA), dtype=th.float64, device=osp.DEV), g.log_ang(u)], 1), 1))
+    got = [lr.mean().item(), (lr * (u.argsort(1)[:, -2] == 9)).mean().item()]
+    return ok & close("ce mixture: E[LR], P(label 9)", got, [1.0, 0.1], 3e-3)
+
+
 def main():
     errs = docs.lint(fix="--fix" in sys.argv)
     for e in errs:
@@ -74,6 +103,7 @@ def main():
     ok &= close("truncate mean", mu2, z[sel].mean(0), 0.01 * np.sqrt(S.diagonal().max()))
     ok &= close("truncate cov", S2, np.cov(z[sel].T), 0.02 * S.diagonal().max())
     ok &= check_osp()
+    ok &= check_ce()
     if not ok:
         raise SystemExit(1)
 

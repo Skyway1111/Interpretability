@@ -1,7 +1,7 @@
 # What should transfer to transformers
 
 > Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment in ../Cascade that would falsify it.
-> Exactness compounding geometrically, sub-additive effects as self-repair, near-boundary decisions as cascades, and a mechanism-built proposal whose advantage grows with rarity. None is run yet; the main track did not stall.
+> Exactness compounding geometrically, sub-additive effects as self-repair, near-boundary decisions as cascades, and a mechanism-built proposal that beats a generic one. None is run yet.
 
 The sibling project `../Cascade` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`cascade/rounds.py`, results in `../Cascade/results/ioi.txt`). Each claim below names the quantity, the prediction, and the result that would kill it. Every experiment would run as `python -m experiments.NAME > results/NAME.txt` there.
 
@@ -26,9 +26,9 @@ The sibling project `../Cascade` runs GPT-2 small on indirect-object identificat
 
 **Experiment.** `boundary_rounds.py`: the cascade on prompts binned by the model's |IO − S|. The template set of `ioi.py` stays positive on every prompt (mean 2.96, sd 1.12), so the near-boundary bin needs harder prompts: distractor names and longer fillers. Per bin, report the share of circuit heads that settle before their layer's bound and the count of heads outside the circuit that swing by more than 0.1 logits. The claim dies if both shares are flat across bins.
 
-## 4. A mechanism-built proposal whose advantage grows with rarity
-**Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises with c ([benchmarks.md](../benchmarks.md), [tail.md](findings/tail.md)).
+## 4. A mechanism-built proposal beats a generic one
+**Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises with c, and it beats Gaussians fitted to the same events by a flat factor of about 5 ([benchmarks.md](../benchmarks.md), [mode-mixture](angles/mode-mixture.md)).
 
-**Claim.** The tie that fixes the margin has an attention analog. Where a name mover attends equally to the IO and S positions, its output is the mean of the two names' OV outputs, and one forward pass at that tie gives the logit difference the rest of the model falls back on. A proposal built from those ties beats sampling on rare confident errors, and its advantage grows as the errors get rarer.
+**Claim.** The tie that fixes the margin has an attention analog. Where a name mover attends equally to the IO and S positions, its output is the mean of the two names' OV outputs, and one forward pass at that tie gives the logit difference the rest of the model falls back on. A proposal built from those ties beats a Gaussian-mixture proposal fitted to the same rare confident errors at every level.
 
-**Experiment.** `rare_ld.py`: Gaussian noise of scale σ on the residual stream at the name positions. The event at level c is IO − S ≤ −c, with truth from 2^24 noise draws per prompt. The proposal is a mixture of mean shifts toward each circuit head's attention tie, plus a defensive share of the nominal noise. Report ops to 10% relative RMSE against sampling at c = 0, 1, 2, 3. The claim dies if the advantage is flat or falls as c rises.
+**Experiment.** `rare_ld.py`: Gaussian noise of scale σ on the residual stream at the name positions. The event at level c is IO − S ≤ −c, with truth from 2^24 noise draws per prompt. The proposal is a mixture of mean shifts toward each circuit head's attention tie, plus a defensive share of the nominal noise. The control is a Gaussian mixture fitted by EM to the same events, the design of `az/estimators/ce.py`. Report ops to 10% relative RMSE against sampling and against the control at c = 0, 1, 2, 3. The claim dies if the tie proposal does not beat the control.

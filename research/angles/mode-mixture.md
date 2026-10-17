@@ -2,6 +2,7 @@
 
 > Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c.
 > `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Bench advantage over five realizations: 1.64 at c = 2, 92 at c = 8. The T gap carries most of it.
+> Gaussians fitted to the same events gain with c too: the structure's own share is a flat factor of about 5, not one that grows with rarity.
 
 **Status:** active
 
@@ -47,6 +48,16 @@ Each row changes one part of the design without the order stage, one realization
 | nominal share 0.1; 0.3 | 1.64; 1.88 | 7.79; 7.56 | 28.1; 31.9 | 104; 86.3 |
 
 The T gap is the T-end wedge and the all-negative mode, where the lower inputs hug T. Without it the proposal is a two-gap law, and c = 8 drops elevenfold. A lower-gap scale per position is what lets one input dominate below zero. The other rows move by less than the spread of realizations.
+
+## Against a generic proposal
+`az/estimators/ce.py` keeps every part of the design but the components: full-covariance Gaussians fitted by EM to the same events, the cross-entropy method's family, with a first stage that re-learns each level's component weights. Its components per level and first stage were chosen on the held-out suite over three salts ([ce_score](../../results/experiments/ce_score.txt)). modes over ce, paired by salt 0 to 4:
+
+| Suite | c = 0 | c = 2 | c = 4 | c = 6 | c = 8 |
+|---|---|---|---|---|---|
+| held-out, geometric mean; range | 1.59; 1.10–1.96 | 3.71; 3.12–4.28 | 4.63; 3.79–5.28 | 5.02; 3.32–7.83 | 3.95; 1.79–10.3 |
+| bench, geometric mean; range | 1.57; 1.36–1.82 | 3.67; 2.93–4.75 | 5.20; 4.57–5.92 | 5.29; 4.03–9.26 | 5.36; 3.31–8.27 |
+
+ce's own advantage grows from 0.45 at c = 2 to 17 at c = 8 on the bench suite ([benchmarks.md](../../benchmarks.md)), so most of modes' growth with c is importance sampling's. The structure adds a flat factor of about 5 from c = 4 on: per salt, the slope of the log ratio over c falls on both sides of zero. At c = 2 the factor of 3.7 is the difference between losing to sampling and beating it. More Gaussian components help at c = 8 and hurt at c = 2, where each component's density costs more per point than it covers.
 
 ## Limits
 - **c = 2 is modest.** There the tail is the near-tie wedges at both ends, whose depth the lower inputs set through the margin at the tie. Noise moves them between orders, and the c = 2 budget, about 11,000 points at its 10% crossing, holds too few events to learn 720 orders.
