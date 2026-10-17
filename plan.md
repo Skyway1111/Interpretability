@@ -6,6 +6,7 @@ A scrolling explainer in `web/` that a high-schooler can watch and use to learn 
 ## Decisions
 
 ### Site
+- **Title: Rogue waves.** Rare, confident failures built from ordinary parts lining up, which simple adding underestimates because the parts interact: the RNN's tail and GPT-2's stereotype slice both show it.
 - **One page, scrolling chapters.** Each chapter has a sticky figure that animates as its steps scroll past, a replay control, and a live widget. Why: watchable and usable at once, the Distill and 3Blue1Brown register.
 - **Static, no build, no network.** Classic scripts only, so `web/index.html` opens from disk. The story uses canvas 2D and SVG, with no libraries. Why: 432 weights run in the browser in microseconds, and a dependency buys nothing a 3-D projection in 40 lines cannot.
 - **The model runs live.** `web/model.js` computes every figure from the weights in the page, so a dragged weight or input updates every chart. Precomputed data covers only what is too slow for the page: results quoted from `results/`.
@@ -73,5 +74,4 @@ experiments/llm_scan.py   each behavior: failure rate by level, guided against r
 ## Not yet specified
 - Which further GPT-2 behaviors to scan, and how the finder should handle interactions the additive votes miss (`research/findings/llm-failures.md`, the stereotype slice).
 - Folding the explorer's forward pass onto `web/model.js`.
-- Whether the rare-event yardstick moves from sampling to the `ce` control (awaiting a decision).
 - Hosting: GitHub Pages or a release bundle.
