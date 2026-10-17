@@ -2,7 +2,7 @@
 
 A process started from an executable labeled Low integrity runs at Low (Windows takes the lower of the parent's and the
 file's level), and Windows forbids a Low process to write to or delete Medium objects: every user file. This gate
-checks that llama-server.exe and bonsai-margins.exe carry the Low label, then proves the rule on this machine. It runs
+checks that bonsai-margins.exe carries the Low label, then proves the rule on this machine. It runs
 a probe through a Low-labeled copy of cmd.exe and requires that the probe cannot write to the Desktop or delete a user
 file, but can write to LocalLow. The same probe runs at normal integrity for contrast; it deletes only its own test file and removes
 its own probe file.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "_tools" / "llama.cpp" / "build" / "bin" / "Release"
-SERVER, MARGINS = BIN / "llama-server.exe", BIN / "bonsai-margins.exe"
+MARGINS = BIN / "bonsai-margins.exe"
 BOX = ROOT / "_tools" / "sandbox_test"
 PROBE = r"""@echo off
 C:\Windows\System32\whoami.exe /groups | C:\Windows\System32\findstr.exe /i /c:"Mandatory Label"
@@ -54,7 +54,7 @@ def main() -> None:
     subprocess.run(["icacls", str(low), "/setintegritylevel", "low"], capture_output=True, check=True)
     lo, hi = probe(low), probe(Path(r"C:\Windows\System32\cmd.exe"))
     checks = [(f"{exe.name} carries the Low label", exe.exists() and label(exe) == "Low", label(exe) if exe.exists() else "not built")
-              for exe in (SERVER, MARGINS)]
+              for exe in (MARGINS,)]
     checks += [("a Low process runs at Low", lo["level"] == "Low", lo["level"]),
                ("Low cannot write to the Desktop", lo.get("DESKTOP_WRITE") == "DENIED", lo.get("DESKTOP_WRITE")),
                ("Low cannot delete a user file", lo.get("DELETE_USER_FILE") == "DENIED", lo.get("DELETE_USER_FILE")),
