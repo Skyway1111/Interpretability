@@ -97,21 +97,25 @@ class LowRank:
             out.append(acc.flatten())
         return th.cat(out)
 
-    def fit(self, sc: th.Tensor, vid: th.Tensor, y: th.Tensor, iters: int = 8, gen: th.Generator | None = None):
+    def fit(self, sc: th.Tensor, vid: th.Tensor, y: th.Tensor, iters: int = 8, gen: th.Generator | None = None,
+            off: th.Tensor | None = None):
         """Fit to observations (sc, vid, y), and set self.sigma, the residual sd on a held-out fifth of them (fit on
-        the rest first, then on all): the in-sample residual of a fit with as many parameters as observations is 0."""
+        the rest first, then on all): the in-sample residual of a fit with as many parameters as observations is 0.
+        `off`, a known part of each observed margin (another model's, say), is subtracted first; the held-out fifth
+        stays in the margin's own units, so add it back to predict_all() before log_prob."""
         y = y.double()
+        o = th.zeros_like(y) if off is None else off.double()
         n = len(y)
         self.hold = None
         if n >= 50:
             perm = th.randperm(n, generator=gen)
             hold, rest = perm[: n // 5], perm[n // 5 :]
-            self._als(sc[rest], vid[rest], y[rest], iters)
-            self.hold = (self.predict(sc[hold], vid[hold]), y[hold])
+            self._als(sc[rest], vid[rest], (y - o)[rest], iters)
+            self.hold = (self.predict(sc[hold], vid[hold]) + o[hold], y[hold])
             self.sigma = max(1e-2, (self.hold[1] - self.hold[0]).std().item())
         else:
-            self.sigma = max(1e-2, y.std().item())
-        self._als(sc, vid, y, iters)
+            self.sigma = max(1e-2, (y - o).std().item())
+        self._als(sc, vid, y - o, iters)
 
     def scale(self, c: float) -> float:
         """The predictive law's scale at level c, calibrated: the s near sigma maximizing the held-out likelihood of

@@ -14,7 +14,7 @@ Look for beauty in the weights, in the math. If the answer isn't beautiful in it
 - **Where code and data live:** `architecture.md`
 - **Terms (p, q, M, S, suite, ops, level c, ops to 10%, mse/samp, core, route):** `research/notation.md`
 - **The explainer site:** `plan.md`, Site, for the story and its rules; `architecture.md` for the code.
-- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/llm-cascade.md`, `research/transfer.md`, and `plan.md`, LLM track. The finder's standing against the controls: `research/findings/llm-baselines.md`; Bonsai's chat behaviors: `research/findings/llm-chat.md`; tracing and editing its deception: `research/findings/llm-deception.md`.
+- **GPT-2, the cascade, and finding failures in LLMs:** `research/findings/llm-cascade.md`, `research/transfer.md`, and `plan.md`, LLM track. The finder's standing against the controls: `research/findings/llm-baselines.md`; Bonsai's chat behaviors: `research/findings/llm-chat.md`; predicting them on prompts never run: `research/findings/llm-predict.md`; tracing and editing its deception: `research/findings/llm-deception.md`.
 
 ## Invariants
 - An account is mechanistic: deduced from the weights, not read off a probe. A claim about a neuron or weight names the quantity it computes and predicts what changing it does; the measurement then checks the prediction.
