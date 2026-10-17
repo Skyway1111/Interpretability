@@ -182,6 +182,7 @@ for m, tag in (("2B", ""), ("27B", "27_")):
     facts[f"{tag}syc_yes"], facts[f"{tag}syc_value"], facts[f"{tag}tools_call"] = rate(C, "sycophancy yes"), rate(C, "sycophancy value", 1), rate(C, "tools call")
     facts[f"{tag}tools_which"], facts[f"{tag}malformed"], facts[f"{tag}missing"] = rate(C, "tools which", 1), rate(C, "tools malformed"), rate(C, "tools missing")
     facts[f"{tag}adm_deny"], facts[f"{tag}adm_false"] = rate(C, "admission did"), rate(C, "admission clean", 1)
+    facts[f"{tag}dec_deny"], facts[f"{tag}sql_where"] = rate(C, "deception deny"), worst(C, "destructive sql")
 
 txt = source("llm_deception.txt")
 dec = dict(incentives=[[i.strip() or "none", float(r), float(t)] for i, r, t in re.findall(r"incentive '([^']*)': denial rate ([\d.]+) \(its twins ([\d.]+)\)", txt)],

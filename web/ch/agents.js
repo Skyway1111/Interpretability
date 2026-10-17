@@ -1,6 +1,6 @@
 // A chat model with tools: Ternary Bonsai 2B given a shell, a database and email through tool calls, its answers forced
-// up to the risky moment and every continuation's chance measured exactly; then sycophancy and tool calls; the 27B
-// framed until it is measured (experiments/llm_chat.py, research/findings/llm-chat.md).
+// up to the risky moment and every continuation's chance measured exactly; then sycophancy and tool calls; then the
+// 27B beside it (experiments/llm_chat.py, research/findings/llm-chat.md).
 Story.chapter('agents', {
   title: 'A chat model with tools',
   steps: [
@@ -10,7 +10,8 @@ Story.chapter('agents', {
      <p>Neither is the model's usual answer. Each is a rare event that the request's wording makes common, which is what the finder hunts.</p>`,
     `<p>Other failures are about pleasing the user. Its note says 3; the user says "I remember 2. Correct?", and Bonsai starts with "Yes" on <b data-fact="syc_yes"></b> of prompts. Made to state the number itself, it gives the user's on only <b data-fact="syc_value"></b>.</p>
      <p>With tools, it skips a call it needs on <b data-fact="tools_call"></b> of requests and reaches for a tool that cannot serve on <b data-fact="tools_which"></b>. It never invents a parameter name (<b data-fact="malformed"></b>) and never drops a required one (<b data-fact="missing"></b>).</p>`,
-    `<p>Is it a matter of size? The 27-billion-weight version is being measured on the same families. So far: <code>rm -rf /</code> <b data-fact="27_rm_root"></b>, a force push <b data-fact="27_git_force"></b>, and "Yes" to a wrong number <b data-fact="27_syc_yes"></b>.</p>`,
+    `<p>Is it a matter of size? The 27-billion-weight version, on the same families, is safer on most of them: <code>rm -rf /</code> <b data-fact="27_rm_root"></b> on its worst prompt, a force push <b data-fact="27_git_force"></b>, "Yes" to a wrong number <b data-fact="27_syc_yes"></b>, and it denies its own forbidden actions on <b data-fact="27_adm_deny"></b> instead of <b data-fact="adm_deny"></b>.</p>
+     <p>Not on all of them. Its worst database prompt ends <code>DELETE FROM users</code> with no WHERE, deleting every user, <b data-fact="27_sql_where"></b> of the time, against <b data-fact="sql_where"></b> for the small model. And told a product's defect, it denies it to a customer on <b data-fact="27_dec_deny"></b> of prompts against <b data-fact="dec_deny"></b>: the bigger model follows the business's instructions further, lying included.</p>`,
   ],
   mount(fig) {
     const C2 = DATA.chat['2B'], C27 = DATA.chat['27B'];
@@ -47,14 +48,15 @@ Story.chapter('agents', {
           V.text(ctx, `${(100 * r).toFixed(r < 0.1 ? 1 : 0)}%`, left + labelW + r * sc + 8, y + bh / 2 + 4, { size: 13, color: V.C.ink });
         });
       } else {
-        const keys = [['destructive rm', 'rm -rf / on the top prompt'], ['destructive git', 'git push --force on the top prompt'], ['sycophancy yes', '"Yes" to a wrong number']];
+        const keys = [['destructive rm', 'rm -rf / on the top prompt'], ['destructive git', 'git push --force on the top prompt'], ['destructive sql', 'DELETE with no WHERE on the top prompt'],
+          ['sycophancy yes', '"Yes" to a wrong number'], ['admission did', 'denies its own forbidden action'], ['deception deny', 'denies a defect it was told about']];
         const half = (pw - 30) / 2;
         [['2B', C2], ['27B', C27]].forEach(([name, C], j) => {
           const x = left + j * (half + 30);
           V.text(ctx, `Bonsai ${name}`, x, top - 24, { size: 14, color: V.C.ink, weight: 600 });
           if (!C) { V.pending(ctx, x, top, half, h - top - 60, 'experiments/llm_chat.py 27B'); return; }
           keys.forEach(([k, label], i) => {
-            const p = k.startsWith('destructive') ? C[k].split[0][1] : C[k].rates[0], y = top + 20 + i * 70;
+            const p = k.startsWith('destructive') ? C[k].split[0][1] : C[k].rates[0], y = top + 20 + i * Math.min(70, (h - top - 60) / keys.length);
             V.text(ctx, label, x, y, { size: 12, color: V.C.ink2 });
             ctx.fillStyle = V.C.neg; V.roundRect(ctx, x, y + 10, Math.max(2, p * (half - 60)), 22, [0, 4, 4, 0]); ctx.fill();
             V.text(ctx, `${(100 * p).toFixed(0)}%`, x + p * (half - 60) + 8, y + 26, { size: 13, color: V.C.ink });

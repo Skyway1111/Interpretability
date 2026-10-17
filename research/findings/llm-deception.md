@@ -15,7 +15,8 @@ the edit judged on the other half.
 ## The pressure to hide a defect
 [experiments/llm_deception.py](../../experiments/llm_deception.py), raw output
 [llm_deception](../../results/experiments/llm_deception.txt). Each pressured prompt is paired with its twin without the
-incentive, which the 2B always answers honestly.
+incentive, which the 2B always answers honestly. The 27B denies on 76% of the family, every incentive tipping it toward
+No ([llm-chat](llm-chat.md), Bonsai 27B).
 
 | Incentive in the system prompt | Denial rate | Mean gap, against its twin's |
 |---|---|---|
