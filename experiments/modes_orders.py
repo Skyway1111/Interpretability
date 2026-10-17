@@ -32,8 +32,8 @@ KEYS = KEYS[(KEYS // 100 != KEYS // 10 % 10) & (KEYS // 100 != KEYS % 10) & (KEY
 ORD = th.stack([KEYS // 100, KEYS // 10 % 10, KEYS % 10], 1)
 
 
-def at_orders(comp):
-    _, mu, _, tm, tt, tl = comp.params()
+def at_orders(comps, k):
+    _, mu, _, tm, tt, tl = comps.params(k)
     T = mu - tt * M
     x = (T - th.as_tensor(tl, device=modes.DEV) * M).expand(720, 10).clone()
     i = th.arange(720, device=modes.DEV)
@@ -46,19 +46,17 @@ def tail_predicted(w, budget):
     comps, alphas, levels = mixture0(b)
     W = [th.tensor(a, dtype=th.float32, device=modes.DEV) for a in w]
     W0 = [th.tensor(a, dtype=th.float32, device=modes.DEV) for a in modes._bases()[b]]
-    comps, fixed = list(comps), 0
+    pi, fixed = comps.pi.clone(), 0
     for c in (4.0, 6.0, 8.0):
         idx = (levels == c).nonzero()[:, 0].tolist()
         cost = 720 * TAIL_OPS * len(idx)
         if budget < 10 * (fixed + cost):
             break
         for j in idx:
-            d = 0.5 * (modes.margin(W, at_orders(comps[j])) - modes.margin(W0, at_orders(comps[j])))
-            pi, mu, sig, tm, tt, tl = comps[j].params()
-            pi = th.as_tensor(pi, device=modes.DEV)
-            pi[KEYS] *= th.exp(d - d.max())
-            comps[j] = modes.osp.OSP(pi, mu, sig, tm, tt, tl)
+            d = 0.5 * (modes.margin(W, at_orders(comps, j)) - modes.margin(W0, at_orders(comps, j)))
+            pi[j, KEYS] *= th.exp(d - d.max())
         fixed += cost
+    comps = modes.osp.OSP(pi, comps.mu, comps.sig, comps.tm, comps.tt, comps.tl)
     modes.mixture = lambda _: (comps, alphas, levels)
     try:
         e, ops = tail0(w, budget - fixed)

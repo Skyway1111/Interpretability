@@ -14,7 +14,8 @@ def close(name, got, want, tol):
 
 
 def check_osp():
-    """Gap proposals: K9 against its closed forms; a nominal-plus-concentrated mixture against exact probabilities."""
+    """Gap proposals: K9 against its closed forms; a nominal-plus-concentrated mixture against exact probabilities; the
+    closed-form angular density against quadrature of the ray integral."""
     import math
 
     import torch as th
@@ -25,14 +26,24 @@ def check_osp():
     want = [math.log(2**4 * 24), 3200 + 0.5 * math.log(2 * math.pi) + 9 * math.log(80) + math.log1p(36 / 6400), math.log(math.factorial(9)) - 10 * math.log(80)]
     ok = close("logk9 vs closed forms", osp.logk9(s).cpu().numpy(), want, 1e-3)
     pi = osp.valid_keys().double() * (th.arange(osp.KEYS, device=osp.DEV) % 100 // 10 == 9)
-    comp = osp.OSP(pi / pi.sum(), -0.5, 0.1, 0.5, 0.05, th.linspace(0.1, 0.6, 10))  # label at 9, near the all-negative vertex
+    comp = osp.OSP(pi, -0.5, 0.1, 0.5, 0.05, th.linspace(0.1, 0.6, 10))  # label at 9, near the all-negative vertex
     gen = th.Generator(device=osp.DEV).manual_seed(0)
     n = 2**20
     x = th.cat([th.randn(n, 10, generator=gen, device=osp.DEV, dtype=th.float64), comp.sample(n, gen)])
     u = x / x.norm(dim=1, keepdim=True)
-    lr = osp.mixture_weight([comp], th.tensor([0.5], dtype=th.float64, device=osp.DEV), 0.5, u)
+    lr = osp.mixture_weight(comp, th.tensor([0.5], dtype=th.float64, device=osp.DEV), 0.5, u)
     got = [lr.mean().item(), (lr * (u.argsort(1)[:, -2] == 9)).mean().item(), (lr * ((u > 0).sum(1) <= 1)).mean().item()]
-    return ok & close("osp mixture: E[LR], P(label 9), P(<= 1 positive)", got, [1.0, 0.1, 11 / 1024], 3e-3)
+    ok &= close("osp mixture: E[LR], P(label 9), P(<= 1 positive)", got, [1.0, 0.1, 11 / 1024], 3e-3)
+    # the closed-form angular density of a three-component stack against the ray integral of its density in x
+    rng = th.Generator(device=osp.DEV).manual_seed(1)
+    stack = osp.OSP(th.rand(3, osp.KEYS, generator=rng, device=osp.DEV, dtype=th.float64) * osp.valid_keys(), [0.6, -0.4, 0.0],
+                    [0.3, 0.1, 0.5], [0.8, 0.05, 1.5], [0.02, 0.4, 0.2], th.rand(3, 10, generator=rng, device=osp.DEV, dtype=th.float64) + 0.1)
+    u = th.cat([stack.sample(16, gen, k) for k in range(3)])
+    u = u / u.norm(dim=1, keepdim=True)
+    r = th.linspace(1e-3, 40, 4000, dtype=th.float64, device=osp.DEV)
+    lx = th.stack([stack.log_x(osp.Gaps(ri * u)) for ri in r]) + 9 * th.log(r)[:, None, None]
+    quad = th.logsumexp(lx, 0) + math.log(r[1].item() - r[0].item())
+    return ok & close("osp log angular density vs ray quadrature", stack.log_ang(osp.Gaps(u)).cpu().numpy(), quad.cpu().numpy(), 1e-3)
 
 
 def main():

@@ -48,10 +48,10 @@ def tail_random(w, budget):
         m = min(2**20, n - start)
         k = th.multinomial(probs, m, replacement=True, generator=gen)
         x = th.randn(m, 10, generator=gen, device=modes.DEV, dtype=th.float64)
-        for j, c in enumerate(comps):
+        for j in range(len(comps)):
             sel = k == j + 1
             if sel.any():
-                x[sel] = c.sample(int(sel.sum()), gen)
+                x[sel] = comps.sample(int(sel.sum()), gen, j)
         u = x / x.norm(dim=1, keepdim=True)
         s += ((modes.margin(W, u)[:, None] >= lv) * osp.mixture_weight(comps, alphas, modes.BETA, u)[:, None]).sum(0)
     return (s / n).cpu().numpy(), n * per + 6 * 432

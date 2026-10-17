@@ -27,10 +27,10 @@ def gain(W, comps, al, p, c, n=2**20):
     probs = th.cat([th.tensor([0.1], dtype=th.float64, device=DEV), 0.9 * al / al.sum()])
     k = th.multinomial(probs, n, replacement=True, generator=gen)
     x = th.randn(n, 10, generator=gen, device=DEV, dtype=th.float64)
-    for j, comp in enumerate(comps):
+    for j in range(len(comps)):
         sel = k == j + 1
         if sel.any():
-            x[sel] = comp.sample(int(sel.sum()), gen)
+            x[sel] = comps.sample(int(sel.sum()), gen, j)
     u = x / x.norm(dim=1, keepdim=True)
     h = (margin(W, u) >= c) * osp.mixture_weight(comps, probs[1:], 0.1, u)
     return ((1 - p) / p) / (((h - p) ** 2).mean() / p**2).item()
@@ -39,13 +39,9 @@ def gain(W, comps, al, p, c, n=2**20):
 def reorder(comps, al, u, prior):
     """Each component's pi re-estimated from events u by its responsibilities, plus `prior` times its event weight of its own pi."""
     g = osp.Gaps(u)
-    r = th.softmax(th.stack([th.log(a) + comp.log_ang(g) for a, comp in zip(al, comps)], 1), 1)
-    out = []
-    for k, comp in enumerate(comps):
-        pi = (th.bincount(g.key, weights=r[:, k], minlength=osp.KEYS) + prior * r[:, k].sum() * comp.pi) * osp.valid_keys()
-        _, mu, sig, tm, tt, tl = comp.params()
-        out.append(osp.OSP(pi / pi.sum(), mu, sig, tm, tt, tl))
-    return out, r.mean(0) * 0.5 + 0.5 * al / al.sum()
+    r = th.softmax(th.log(al) + comps.log_ang(g), 1)
+    mass = th.stack([th.bincount(g.key, weights=r[:, k], minlength=osp.KEYS) for k in range(len(comps))])
+    return comps.reordered(mass, prior), r.mean(0) * 0.5 + 0.5 * al / al.sum()
 
 
 def copy_events(W, c, want, seed):

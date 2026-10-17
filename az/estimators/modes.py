@@ -45,7 +45,7 @@ def _forward(W, u):
     Wi, Wh, Wo = W
     h = th.zeros(len(u), 16, device=DEV)
     for t in range(10):
-        h = th.relu(h @ Wh.T + u[:, t, None] * Wi)
+        h = th.addmm(u[:, t, None] * Wi, h, Wh.T).relu_()
     return h @ Wo.T
 
 
@@ -104,13 +104,12 @@ def base_of(w) -> int:
 
 
 def mixture(b: int):
-    """The base's components, their weights in the mixture (summing to 1 - BETA), and each one's level."""
-    comps, alphas, levels = [], [], []
-    for c, (cs, al) in library()[b].items():
-        comps += cs
-        alphas.append((1 - BETA) * SHARE[c] / sum(SHARE.values()) * al / al.sum())
-        levels += [c] * len(cs)
-    return comps, th.cat(alphas), th.tensor(levels, dtype=th.float64, device=DEV)
+    """The base's components stacked, their weights in the mixture (summing to 1 - BETA), and each one's level."""
+    lv = library()[b]
+    comps = osp.OSP.cat([cs for cs, _ in lv.values()])
+    alphas = th.cat([(1 - BETA) * SHARE[c] / sum(SHARE.values()) * al / al.sum() for c, (_, al) in lv.items()])
+    levels = th.cat([th.full((len(cs),), c, dtype=th.float64, device=DEV) for c, (cs, _) in lv.items()])
+    return comps, alphas, levels
 
 
 def counts(probs: th.Tensor, n: int) -> th.Tensor:
@@ -119,18 +118,6 @@ def counts(probs: th.Tensor, n: int) -> th.Tensor:
     c = raw.floor().long()
     c[(raw - c).argsort(descending=True)[: n - int(c.sum())]] += 1
     return c
-
-
-def reorder(comps, mass, prior):
-    """Each component's order law from the order mass its events carried, plus `prior` times that mass of its own law."""
-    out = []
-    for c, m in zip(comps, mass):
-        if m.sum() > 0:
-            pi, mu, sig, tm, tt, tl = c.params()
-            pi = th.as_tensor(pi, device=DEV)
-            c = osp.OSP((m + prior * m.sum() * pi) * osp.valid_keys(), mu, sig, tm, tt, tl)
-        out.append(c)
-    return out
 
 
 def tail(w, budget):
@@ -144,20 +131,24 @@ def tail(w, budget):
     shifts = th.stack([th.rand(14, generator=gen, device=DEV, dtype=th.float64) for _ in range(len(cnt))])
     step = th.tensor(roberts(14), dtype=th.float64, device=DEV)
     lv = th.tensor(LEVELS, dtype=th.float64, device=DEV)
-    s = th.zeros(len(LEVELS), dtype=th.float64, device=DEV)
     mass = th.zeros(len(comps), osp.KEYS, dtype=th.float64, device=DEV)
 
     def stage(parts, lo, hi, learn):
-        """Points lo_j..hi_j of every part, drawn from the mixture they make up, by the balance heuristic."""
+        """Points lo_j..hi_j of every part j (the nominal law first), drawn from the mixture they make up, weighted by the
+        balance heuristic; with learn, each point adds its soft event weight to its components' order mass."""
         m = hi - lo
-        beta, al = m[0].item() / m.sum().item(), m[1:].double() / m.sum()
+        N = int(m.sum())
+        beta, al = m[0].item() / N, m[1:].double() / N
+        part = th.repeat_interleave(th.arange(len(m), device=DEV), m)
+        idx = th.arange(N, device=DEV) - th.repeat_interleave(m.cumsum(0) - m - lo, m)  # each point's lattice index in its part
         out = th.zeros(len(LEVELS), dtype=th.float64, device=DEV)
-        batch = []
-
-        def flush():
-            x = th.cat(batch)
+        for a in range(0, N, CHUNK):
+            j = part[a : a + CHUNK]
+            U = ((shifts[j] + idx[a : a + CHUNK, None].double() * step) % 1.0).clamp(1e-15, 1 - 1e-15)
+            z = th.special.ndtri(U[:, 1:])
+            x = parts.place((j - 1).clamp(min=0), U[:, 0], z)
+            x[j == 0] = z[j == 0, :10]
             u = x / x.norm(dim=1, keepdim=True)
-            batch.clear()
             g = osp.Gaps(u)
             lq = osp.mixture_logs(parts, al, beta, g)
             lse = th.logsumexp(lq, 1)
@@ -165,22 +156,11 @@ def tail(w, budget):
             f = margin(W, u)
             if learn:
                 r = th.exp(lq[:, 1:] - lse[:, None])  # responsibilities
-                soft = th.special.ndtr((f[:, None] - levels) / SOFT)
-                mass.index_add_(1, g.key, (lr[:, None] * r * soft).T)
-            return ((f[:, None] >= lv) * lr[:, None]).sum(0)
-
-        for j in range(len(cnt)):
-            for a in range(lo[j].item(), hi[j].item(), CHUNK):
-                i = th.arange(a, min(hi[j].item(), a + CHUNK), device=DEV, dtype=th.float64)[:, None]
-                U = ((shifts[j] + i * step) % 1.0).clamp(1e-15, 1 - 1e-15)
-                batch.append(th.special.ndtri(U[:, 1:11]) if j == 0 else parts[j - 1].place(U[:, 0], th.special.ndtri(U[:, 1:])))
-                if sum(map(len, batch)) >= CHUNK:
-                    out += flush()
-        if batch:
-            out += flush()
+                mass.index_add_(1, g.key, (lr[:, None] * r * th.special.ndtr((f[:, None] - levels) / SOFT)).T)
+            out += ((f[:, None] >= lv) * lr[:, None]).sum(0)
         return out
 
-    s += stage(comps, th.zeros_like(cnt), first, learn=bool(ADAPT))
+    s = stage(comps, th.zeros_like(cnt), first, learn=bool(ADAPT))
     if ADAPT:
-        s += stage(reorder(comps, mass, PRIOR), first, cnt, learn=False)
+        s += stage(comps.reordered(mass, PRIOR), first, cnt, learn=False)
     return (s / n).cpu().numpy(), n * per + 6 * 432

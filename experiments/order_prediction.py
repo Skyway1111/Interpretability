@@ -29,9 +29,9 @@ ORD = th.stack([KEYS // 100, KEYS // 10 % 10, KEYS % 10], 1)
 M = math.sqrt(2 / math.pi)
 
 
-def at_orders(comp, mt):
-    """The component's point with the gaps to M and T at mt times their mean and the lower gaps at theirs, at every order."""
-    _, mu, _, tm, tt, tl = comp.params()
+def at_orders(comps, k, mt):
+    """Component k's point with the gaps to M and T at mt times their mean and the lower gaps at theirs, at every order."""
+    _, mu, _, tm, tt, tl = comps.params(k)
     T = mu - tt * mt
     x = (T - th.as_tensor(tl, device=DEV) * M).expand(720, 10).clone()
     i = th.arange(720, device=DEV)
@@ -41,23 +41,19 @@ def at_orders(comp, mt):
 
 def with_orders(comps, weights):
     """Components with pi times weight over the 720 orders, smoothed half toward their own pi."""
-    out = []
-    for c, w in zip(comps, weights):
-        pi, mu, sig, tm, tt, tl = c.params()
-        new = th.zeros(osp.KEYS, dtype=th.float64, device=DEV)
-        new[KEYS] = c.pi[KEYS] * w
-        out.append(osp.OSP(new / new.sum() + c.pi, mu, sig, tm, tt, tl))
-    return out
+    new = th.zeros_like(comps.pi)
+    new[:, KEYS] = comps.pi[:, KEYS] * th.stack(weights)
+    return osp.OSP(new / new.sum(1, keepdim=True) + comps.pi, comps.mu, comps.sig, comps.tm, comps.tt, comps.tl)
 
 
 def from_points(comps, al, u, keep):
     """Order weights from points u with keep-weights: each component's responsibility mass per order over its library pi."""
     g = osp.Gaps(u)
-    r = th.softmax(th.stack([th.log(a) + c.log_ang(g) for a, c in zip(al, comps)], 1), 1)
+    r = th.softmax(th.log(al) + comps.log_ang(g), 1)
     out = []
-    for k, c in enumerate(comps):
+    for k in range(len(comps)):
         m = th.bincount(g.key, weights=r[:, k] * keep, minlength=osp.KEYS)[KEYS]
-        out.append(m / m.sum().clamp(min=1e-300) / c.pi[KEYS].clamp(min=1e-300))
+        out.append(m / m.sum().clamp(min=1e-300) / comps.pi[k, KEYS].clamp(min=1e-300))
     return out
 
 
@@ -66,10 +62,10 @@ def gain(W, comps, al, p, c, n=2**20):
     probs = th.cat([th.tensor([0.1], dtype=th.float64, device=DEV), 0.9 * al / al.sum()])
     k = th.multinomial(probs, n, replacement=True, generator=gen)
     x = th.randn(n, 10, generator=gen, device=DEV, dtype=th.float64)
-    for j, comp in enumerate(comps):
+    for j in range(len(comps)):
         sel = k == j + 1
         if sel.any():
-            x[sel] = comp.sample(int(sel.sum()), gen)
+            x[sel] = comps.sample(int(sel.sum()), gen, j)
     u = x / x.norm(dim=1, keepdim=True)
     h = (margin(W, u) >= c) * osp.mixture_weight(comps, probs[1:], 0.1, u)
     return ((1 - p) / p) / (((h - p) ** 2).mean() / p**2).item()
@@ -92,7 +88,7 @@ for c in (2.0, 4.0):
         u = th.cat(found)[:20000]
         row = [gain(W, comps, al, p, c), gain(W, with_orders(comps, from_points(comps, al, u, th.ones(len(u), dtype=th.float64, device=DEV))), al, p, c)]
         for mt in (M, 0.1):
-            d = [0.5 * (margin(W, at_orders(k, mt)) - margin(W0, at_orders(k, mt))) for k in comps]
+            d = [0.5 * (margin(W, at_orders(comps, k, mt)) - margin(W0, at_orders(comps, k, mt))) for k in range(len(comps))]
             row.append(gain(W, with_orders(comps, [th.exp(x - x.max()) for x in d]), al, p, c))
         pool = ev[b][c].to(DEV)
         probe = pool[th.randperm(len(pool), generator=th.Generator().manual_seed(0))[:4000].to(DEV)]

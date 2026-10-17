@@ -31,17 +31,20 @@ def _k9_table() -> th.Tensor:
 
 
 _K9 = _k9_table()
+_DK9 = _K9[1:] - _K9[:-1]
 
 
 def logk9(s: th.Tensor) -> th.Tensor:
-    """log K9 by linear interpolation on [-60, 60] and the leading asymptotics outside it."""
+    """log K9 by linear interpolation on [-60, 60] and the leading asymptotics outside it, evaluated only where needed."""
     x = (s.clamp(-60, 60) + 60) * ((len(_S) - 1) / 120)
     i = x.floor().long().clamp(max=len(_S) - 2)
-    w = x - i
-    mid = _K9[i] * (1 - w) + _K9[i + 1] * w
-    lo = math.log(math.factorial(9)) - 10 * th.log(-s.clamp(max=-60))
-    hi = s**2 / 2 + 0.5 * math.log(2 * math.pi) + 9 * th.log(s.clamp(min=60)) + th.log1p(36 / s.clamp(min=60) ** 2)
-    return th.where(s < -60, lo, th.where(s > 60, hi, mid))
+    out = _K9[i] + (x - i) * _DK9[i]
+    far = s.abs() > 60
+    if far.any():
+        t = s[far]
+        out[far] = th.where(t < 0, math.log(math.factorial(9)) - 10 * th.log(-t),
+                            t**2 / 2 + 0.5 * math.log(2 * math.pi) + 9 * th.log(t.abs()) + th.log1p(36 / t**2))
+    return out
 
 
 def valid_keys() -> th.Tensor:
@@ -64,46 +67,68 @@ class Gaps:
 
 
 class OSP:
+    """K gap-proposal components with stacked parameters: pi (K, 1000), mu, sig, tm, tt (K,), tl (K, 10), so that every
+    density, placement and reorder is one vectorized op over components. tl may be a scalar or one row of 10."""
+
     def __init__(self, pi, mu, sig, tm, tt, tl):
-        self.pi = th.as_tensor(pi, dtype=th.float64, device=DEV).reshape(KEYS)
-        self.pi = self.pi / self.pi.sum()
-        self.cdf = self.pi.cumsum(0)
-        self.mu, self.sig, self.tm, self.tt = (float(v) for v in (mu, sig, tm, tt))
-        self.tl = th.as_tensor(tl, dtype=th.float64, device=DEV).expand(10).clone()  # lower-gap scale per position
+        f = lambda a: th.as_tensor(a, dtype=th.float64, device=DEV)  # noqa: E731
+        self.pi = f(pi).reshape(-1, KEYS)
+        self.pi = self.pi / self.pi.sum(1, keepdim=True)
+        K = len(self.pi)
+        self.mu, self.sig, self.tm, self.tt = (f(v).reshape(-1).expand(K).clone() for v in (mu, sig, tm, tt))
+        self.tl = f(tl).expand(K, 10).clone()  # lower-gap scale per component and position
+        self.cdf = (self.pi.cumsum(1) + th.arange(K, device=DEV)[:, None]).reshape(-1)  # row k shifted by k: one sorted array
         a = th.arange(KEYS, device=DEV)
-        top = self.tl.log()[th.stack([a // 100, (a // 10) % 10, a % 10], 1)].sum(1)  # the three positions not below T
-        self.ckey = (th.log(self.pi.clamp(min=1e-300)) - self.tl.log().sum() + top - math.log(self.sig * math.sqrt(2 * math.pi)) + 9 * H
-                     - math.log(self.tm * self.tt) - self.mu**2 / (2 * self.sig**2))
+        top = self.tl.log()[:, th.stack([a // 100, (a // 10) % 10, a % 10], 1)].sum(2)  # the three positions not below T
+        self.ckey = (th.log(self.pi.clamp(min=1e-300)) - self.tl.log().sum(1, keepdim=True) + top + 9 * H
+                     - (th.log(self.sig * math.sqrt(2 * math.pi)) + th.log(self.tm * self.tt) + self.mu**2 / (2 * self.sig**2))[:, None]
+                     ).T.contiguous()  # (1000, K): the constant per order, read by row
 
-    def params(self):
-        return self.pi.cpu().numpy(), self.mu, self.sig, self.tm, self.tt, self.tl.cpu().numpy()
+    def __len__(self):
+        return len(self.mu)
 
-    def sample(self, n: int, gen: th.Generator) -> th.Tensor:
-        return self.place(th.rand(n, generator=gen, device=DEV, dtype=th.float64), th.randn(n, 13, generator=gen, device=DEV, dtype=th.float64))
+    @staticmethod
+    def cat(parts: list["OSP"]) -> "OSP":
+        return OSP(*(th.cat([getattr(p, a) for p in parts]) for a in ("pi", "mu", "sig", "tm", "tt", "tl")))
 
-    def place(self, ukey: th.Tensor, z: th.Tensor) -> th.Tensor:
-        """Points from a uniform choosing (p, q, r) by pi's inverse CDF and 13 standard normals z, so that lattices apply."""
-        k = th.searchsorted(self.cdf, ukey.contiguous(), right=True).clamp(max=KEYS - 1)
-        n = len(k)
+    def params(self, k: int = 0):
+        return self.pi[k].cpu().numpy(), self.mu[k].item(), self.sig[k].item(), self.tm[k].item(), self.tt[k].item(), self.tl[k].cpu().numpy()
+
+    def sample(self, n: int, gen: th.Generator, k: int = 0) -> th.Tensor:
+        """n points of component k."""
+        return self.place(th.full((n,), k, device=DEV), th.rand(n, generator=gen, device=DEV, dtype=th.float64),
+                          th.randn(n, 13, generator=gen, device=DEV, dtype=th.float64))
+
+    def place(self, comp: th.Tensor, ukey: th.Tensor, z: th.Tensor) -> th.Tensor:
+        """Points of components comp (N,): a uniform choosing (p, q, r) by pi's inverse CDF, and 13 standard normals z."""
+        k = (th.searchsorted(self.cdf, (ukey + comp).contiguous(), right=True) - comp * KEYS).clamp(0, KEYS - 1)
         p, q, r = k // 100, (k // 10) % 10, k % 10
-        S = self.mu + self.sig * z[:, 10]
-        T = S - self.tt * z[:, 11].abs()
-        x = T[:, None] - self.tl * z[:, :10].abs()
-        i = th.arange(n, device=DEV)
-        x[i, p], x[i, q], x[i, r] = S + self.tm * z[:, 12].abs(), S, T
+        S = self.mu[comp] + self.sig[comp] * z[:, 10]
+        T = S - self.tt[comp] * z[:, 11].abs()
+        x = T[:, None] - self.tl[comp] * z[:, :10].abs()
+        i = th.arange(len(k), device=DEV)
+        x[i, p], x[i, q], x[i, r] = S + self.tm[comp] * z[:, 12].abs(), S, T
         return x
 
-    def _quad(self, g: Gaps):
-        return g.S**2 / (2 * self.sig**2) + g.dm2 / (2 * self.tm**2) + g.dt2 / (2 * self.tt**2) + g.low @ (0.5 / self.tl**2)
+    def _quad(self, g: Gaps) -> th.Tensor:
+        """(N, K): A, the coefficient of -r^2 along the ray."""
+        return (g.S[:, None] ** 2 / (2 * self.sig**2) + g.dm2[:, None] / (2 * self.tm**2) + g.dt2[:, None] / (2 * self.tt**2)
+                + g.low @ (0.5 / self.tl**2).T)
 
     def log_ang(self, g: Gaps) -> th.Tensor:
-        """log angular density w.r.t. surface measure at unit directions."""
+        """(N, K): log angular density w.r.t. surface measure at unit directions."""
         A2 = 2 * self._quad(g)
-        return self.ckey[g.key] - 5 * th.log(A2) + logk9(self.mu * g.S / self.sig**2 / th.sqrt(A2))
+        return self.ckey[g.key] - 5 * th.log(A2) + logk9(g.S[:, None] * (self.mu / self.sig**2) / th.sqrt(A2))
 
     def log_x(self, g: Gaps) -> th.Tensor:
-        """log density at points x (not directions), for EM."""
-        return self.ckey[g.key] + self.mu * g.S / self.sig**2 - self._quad(g)
+        """(N, K): log density at points x (not directions), for EM."""
+        return self.ckey[g.key] + g.S[:, None] * (self.mu / self.sig**2) - self._quad(g)
+
+    def reordered(self, mass: th.Tensor, prior: float) -> "OSP":
+        """Each component's order law from mass (K, 1000) plus prior times that mass of its own law; rows without mass keep theirs."""
+        m = mass.sum(1, keepdim=True)
+        pi = th.where(m > 0, (mass + prior * m * self.pi) * valid_keys(), self.pi)
+        return OSP(pi, self.mu, self.sig, self.tm, self.tt, self.tl)
 
 
 def fit(x: th.Tensor, w: th.Tensor, smooth: float = 0.5) -> OSP:
@@ -118,27 +143,26 @@ def fit(x: th.Tensor, w: th.Tensor, smooth: float = 0.5) -> OSP:
     below = (g.low > 0).double()
     pooled = (w @ g.low).sum() / (w @ below).sum()
     tl = ((w @ g.low + smooth * W * pooled) / (w @ below + smooth * W)).sqrt().clamp(min=FLOOR)
-    return OSP(pi / pi.sum(), mu, *(max(v.item(), FLOOR) for v in (sig, tm, tt)), tl)
+    return OSP(pi, mu, *(max(v.item(), FLOOR) for v in (sig, tm, tt)), tl)
 
 
 def em(x: th.Tensor, k: int, iters: int = 30, seed: int = 0):
-    """Mixture of k components fitted to points x by EM from random responsibilities; returns components and weights."""
+    """Mixture of k components fitted to points x by EM from random responsibilities; returns the components and weights."""
     gen = th.Generator(device=DEV).manual_seed(seed)
     r = th.rand(len(x), k, generator=gen, device=DEV, dtype=th.float64)
     r = r / r.sum(1, keepdim=True)
     g = Gaps(x)
     for _ in range(iters):
-        comps = [fit(x, r[:, j]) for j in range(k)]
-        r = th.softmax(th.stack([th.log(r[:, j].mean()) + c.log_x(g) for j, c in enumerate(comps)], 1), 1)
+        comps = OSP.cat([fit(x, r[:, j]) for j in range(k)])
+        r = th.softmax(th.log(r.mean(0)) + comps.log_x(g), 1)
     return comps, r.mean(0)
 
 
-def mixture_logs(comps: list[OSP], alphas: th.Tensor, beta: float, g: Gaps) -> th.Tensor:
-    """(N, 1 + len(comps)): log of each part's weighted angular density, the nominal first; alphas sum to 1 - beta."""
-    return th.stack([th.full((len(g.S),), math.log(beta / AREA), dtype=th.float64, device=DEV)]
-                    + [th.log(a) + c.log_ang(g) for a, c in zip(alphas, comps)], 1)
+def mixture_logs(comps: OSP, alphas: th.Tensor, beta: float, g: Gaps) -> th.Tensor:
+    """(N, 1 + K): log of each part's weighted angular density, the nominal first; alphas sum to 1 - beta."""
+    return th.cat([th.full((len(g.S), 1), math.log(beta / AREA), dtype=th.float64, device=DEV), th.log(alphas) + comps.log_ang(g)], 1)
 
 
-def mixture_weight(comps: list[OSP], alphas: th.Tensor, beta: float, u: th.Tensor) -> th.Tensor:
+def mixture_weight(comps: OSP, alphas: th.Tensor, beta: float, u: th.Tensor) -> th.Tensor:
     """Likelihood ratio nominal / (beta nominal + sum alphas comps) at directions u."""
     return th.exp(-math.log(AREA) - th.logsumexp(mixture_logs(comps, alphas, beta, Gaps(u)), 1))
