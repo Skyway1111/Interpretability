@@ -1,7 +1,8 @@
 """Which parts of the modes estimator carry its advantage? Ablations scored by the harness on the held-out suite.
 
 Each row is `az.rare.run("modes", "heldout", ...)` on the budget ladder 3e6 to 1e10 with one change from the settled
-design (az/estimators/modes.py: K = 8, 4, 4, 4 components at levels 2, 4, 6, 8, shares 0.6, 0.2, 0.1, 0.1, BETA = 0.2):
+design without the order stage (az/estimators/modes.py with ADAPT = 0: K = 8, 4, 4, 4 components at levels 2, 4, 6, 8,
+shares 0.6, 0.2, 0.1, 0.1, BETA = 0.2):
 the T gap tied to the lower inputs' pooled scale (the proposal without its T-end wedge); one lower-gap scale for all
 positions; independent draws by component, multinomial counts and pseudo-random normals instead of fixed counts and a
 shifted lattice; K = 8 at every level; BETA = 0.1 and 0.3.
@@ -35,7 +36,7 @@ def fit_scalar_lower(x, w, smooth=0.5):
 
 
 def tail_random(w, budget):
-    comps, alphas = modes.mixture(modes.base_of(w))
+    comps, alphas, _ = modes.mixture(modes.base_of(w))
     per = modes.TAIL_OPS + 20 + modes.GAP_OPS + modes.COMP_OPS * len(comps)
     n = max(int(budget // per), 1)
     W = [th.tensor(a, dtype=th.float32, device=modes.DEV) for a in w]
@@ -60,6 +61,7 @@ L = (2.0, 4.0, 6.0, 8.0)
 ROWS = [("settled", {}), ("T gap at the lowers' scale", {"fit": fit_tied_t}), ("one lower-gap scale", {"fit": fit_scalar_lower}),
         ("random draws", {"tail": tail_random}), ("K = 8 at every level", {"K": dict(zip(L, (8, 8, 8, 8)))}),
         ("BETA = 0.1", {"BETA": 0.1}), ("BETA = 0.3", {"BETA": 0.3})]
+modes.ADAPT = 0.0
 K0, BETA0 = dict(modes.K), modes.BETA
 print("advantage at c = " + ", ".join(f"{c:g}" for c in LEVELS))
 for name, ch in ROWS:

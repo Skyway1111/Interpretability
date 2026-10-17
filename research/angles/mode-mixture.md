@@ -1,45 +1,59 @@
 # Importance sampling over the failure modes
 
-> Gap proposals per base and level, with exact angular densities: 1.72× sampling at c = 2, rising to 183× at c = 8.
-> `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Settled on the held-out suite, scored once on the bench suite. The T gap carries most of it; without it the advantage at c = 8 is 8.6.
+> Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c.
+> `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Held-out advantage over five realizations: 1.68 at c = 2, 57 at c = 8. The T gap carries most of it.
 
 **Status:** active
 
 ## Idea
 The tail's modes are regions of the top three's positions, the 2nd largest value S, and the gaps around it ([tail.md](../findings/tail.md)). A gap proposal draws the order (p, q, r) from π, S ~ N(μ, σ²), M = S + τ_M|z|, T = S − τ_T|z|, and each lower input T − τ_i|z_i| with its own scale per position. The order holds by construction, so along a ray the density is exp(C − A r² + B r). The event is scale-free, so the estimator weights directions, and the angular density is closed form: e^C (2A)^−5 K9(B/√(2A)), K9 tabulated once. Small τ_M or τ_T put mass on the M-end or T-end wedge, μ < 0 with small τ_T and τ_i on the all-negative mode, and a large τ_i on one position on a dominant negative input.
 
-The library is structure found on the base, never on a suite copy. For each base, `events()` pools the events at c = 2, 4, 6, 8 of 16 fresh noisy copies (noise seeds 9000 + base index, 3,000 events per copy and level). `library()` fits K = 8, 4, 4, 4 components per level by EM. A copy is matched to its base by its weights. The estimate is importance sampling from 0.2 of the nominal law plus the base's components, with level shares 0.6, 0.2, 0.1, 0.1. The weights follow the balance heuristic, so every point serves every level. Each component gets a fixed count of points from a randomly shifted Kronecker lattice, through inverse normal CDFs. A point costs 1.46 passes: the forward pass, 13 inverse CDFs, the shared gap statistics, and 20 component densities.
+The library is structure found on the base, never on a suite copy. For each base, `events()` pools the events at c = 2, 4, 6, 8 of 16 fresh noisy copies (noise seeds 9000 + base index, 3,000 events per copy and level). `library()` fits K = 8, 4, 4, 4 components per level by EM. A copy is matched to its base by its weights. The estimate is importance sampling from 0.2 of the nominal law plus the base's components, with level shares 0.6, 0.2, 0.1, 0.1. The weights follow the balance heuristic, so every point serves every level. Each component gets a fixed count of points from a randomly shifted Kronecker lattice, through inverse normal CDFs.
+
+Weight noise moves the modes between orders and keeps their shapes ([tail.md](../findings/tail.md)), so the run has two stages. The first 30% of every part's points re-estimate each component's order law from their soft events: Φ((margin − level)/1) times the LR and the component's responsibility, plus the same mass of the library's law. The other 70% are drawn with the new orders. Each stage is unbiased given the stages before it. A point costs 1.49 passes on average: the forward pass, 13 inverse CDFs, the shared gap statistics, 20 component densities, and in the first stage the responsibilities.
 
 ## Scores
-Ops to 10% relative RMSE, and the advantage, sampling's ops over these ([benchmarks.md](../../benchmarks.md)):
+One realization's score is a draw: a few copies' rare high-weight hits set the 192-copy RMSE. The score is therefore the harness's advantage, sampling's ops to 10% relative RMSE over these, as the geometric mean over seed salts 0 to 4 ([modes_score](../../results/experiments/modes_score.txt)). The bench suite is scored once, after the design was fixed on the held-out suite.
 
 | Suite | c = 0 | c = 2 | c = 4 | c = 6 | c = 8 |
 |---|---|---|---|---|---|
-| held-out, where the design was settled | 6.3e6; 0.36 | 3.9e7; 2.03 | 1.4e8; 7.64 | 2.9e8; 31.4 | 5.7e8; 99.5 |
-| bench, scored once | 5.6e6; 0.41 | 4.3e7; 1.72 | 1.8e8; 5.77 | 2.8e8; 30.5 | 2.6e8; 183 |
+| held-out, geometric mean; range | 0.35; 0.30–0.39 | 1.68; 1.27–2.01 | 8.02; 7.58–8.49 | 27.8; 19.1–38.4 | 57.2; 18.5–110 |
+| bench | pending | pending | pending | pending | pending |
 
-Sampling's ops to 10% grow as 1/p, 650-fold from c = 2 to c = 8 on the bench suite. These grow 6-fold, so the advantage grows as the event gets rarer. At 1e10 ops the relative bias is at most 0.001 at every level.
+Sampling's ops to 10% grow as 1/p, 700-fold from c = 2 to c = 8 on the held-out suite. These grow 21-fold, so the advantage grows as the event gets rarer.
+
+## The copy's orders
+The same five salts, paired, on the held-out suite ([modes_orders](../../results/experiments/modes_orders.txt)). Geometric means, with the per-salt range at c = 6:
+
+| Orders | c = 2 | c = 4 | c = 6 | c = 8 |
+|---|---|---|---|---|
+| the library's | 1.69 | 7.52 | 17.0 (7.7–37.3) | 63.4 |
+| learned from the first stage | 1.71 | 8.24 | 28.1 (19.1–38.4) | 59.3 |
+| predicted from the weights, at the levels the budget covers tenfold | 1.61 | 7.38 | 22.7 (15.4–37.2) | 65.9 |
+| both | 1.62 | 7.45 | 26.4 (18.3–32.7) | 57.3 |
+
+Learning beats the library at c = 6 on all five salts and at c = 4 on four. Prediction weights the library's orders by exp(0.5 (f_copy − f_base)) at each component's mean point per order, 720 passes per component. It recovers a third of the log-distance to the oracle per component ([tail.md](../findings/tail.md)), but in the estimator it lifts only c = 6, and on top of learning it adds nothing, so the estimator does not carry it. Neither moves c = 2: there the first stage holds too few events for 720 orders, and the predictor would cost a third of the budget.
 
 ## What carries it
-Each row changes one part of the settled design, scored on the held-out suite by the harness ([modes_design](../../results/experiments/modes_design.txt)):
+Each row changes one part of the design without the order stage, one realization on the held-out suite ([modes_design](../../results/experiments/modes_design.txt)):
 
 | Change | c = 2 | c = 4 | c = 6 | c = 8 |
 |---|---|---|---|---|
-| settled | 2.03 | 7.64 | 31.4 | 99.5 |
+| none | 2.03 | 7.64 | 31.4 | 99.5 |
 | T gap at the lower inputs' pooled scale | 0.51 | 1.41 | 5.51 | 8.62 |
 | one lower-gap scale for all positions | 1.88 | 7.84 | 12.3 | 67.9 |
 | independent draws instead of fixed counts and a lattice | 1.56 | 7.44 | 16.4 | 108 |
 | K = 8 at every level | 1.68 | 9.36 | 22.9 | 110 |
 | nominal share 0.1; 0.3 | 1.64; 1.88 | 7.79; 7.56 | 28.1; 31.9 | 104; 86.3 |
 
-The T gap is the T-end wedge and the all-negative mode, where the lower inputs hug T. Without it the proposal is a two-gap law, and c = 8 drops elevenfold. A lower-gap scale per position is what lets one input dominate below zero. The lattice and fixed counts are worth 1.3× at c = 2 and 1.9× at c = 6; at c = 8 they are within noise. More components cost density evaluations at every point and pay only at the rarest levels.
+The T gap is the T-end wedge and the all-negative mode, where the lower inputs hug T. Without it the proposal is a two-gap law, and c = 8 drops elevenfold. A lower-gap scale per position is what lets one input dominate below zero. The other rows move by less than the spread of realizations.
 
 ## Limits
-- **c = 2 is modest.** There the tail is the near-tie wedges at both ends, whose depth the lower inputs set through the margin at the tie, and noise moves them between orders. The library's orders are wrong for some copies: per sample, 0.6–6.2× against 3.0–7.6× with the copy's own orders ([tail.md](../findings/tail.md)).
-- **The missed modes set a floor.** Events the components miss reach the estimate only through the nominal share, with weight up to 1/0.2. Past the 10% crossing, the relative RMSE falls more slowly than ops^−½ at c = 8, and at c = 6 on the held-out suite. From the 1e10 rows the advantage extrapolates to about 60 at c = 8 on the bench suite, and to about 15 at c = 6 on the held-out suite.
+- **c = 2 is modest.** There the tail is the near-tie wedges at both ends, whose depth the lower inputs set through the margin at the tie. Noise moves them between orders, and the c = 2 budget, about 11,000 points at its 10% crossing, holds too few events to learn 720 orders.
+- **The missed modes set a floor.** Events the components miss reach the estimate only through the nominal share, with weight up to 1/0.2. That is the heavy tail behind the spread of realizations, and past the 10% crossing it slows the decay of the relative RMSE at c = 6 and 8.
 - **Its gain is a property of the base's library.** A noise-created mode that no fresh copy showed is covered only by the nominal share.
 
 ## Next
-1. Each copy's own orders. The first stage's events, re-estimating only π smoothed toward the library, lift c = 2 from 0.6–4.4× to 2.0–6.5× per sample at 1,000 events. At c = 8 they overfit ([tail_orders](../../results/experiments/tail_orders.txt)). A predictor of π from the copy's weights would need no events: one forward pass per order at each component's typical point.
-2. The exact S-line inside s2's top-tie component, 56–208× per line at four to seven passes ([tail-lines](tail-lines.md)).
-3. More fresh copies per base, to lower the floor the missed modes set.
+1. The exact S-line inside s2's top-tie component, 56–208× per line at four to seven passes ([tail-lines](tail-lines.md)).
+2. More fresh copies per base, to cover more of the modes noise creates and lower the floor.
+3. Orders at c = 2 from a structure coarser than 720 cells, which the first stage's few events could learn.

@@ -50,6 +50,7 @@ def valid_keys() -> th.Tensor:
     return (p != q) & (p != r) & (q != r)
 
 
+
 class Gaps:
     """Sorted directions and what every component's density reads from them."""
 
@@ -65,7 +66,8 @@ class Gaps:
 class OSP:
     def __init__(self, pi, mu, sig, tm, tt, tl):
         self.pi = th.as_tensor(pi, dtype=th.float64, device=DEV).reshape(KEYS)
-        self.cdf = self.pi.cumsum(0) / self.pi.sum()
+        self.pi = self.pi / self.pi.sum()
+        self.cdf = self.pi.cumsum(0)
         self.mu, self.sig, self.tm, self.tt = (float(v) for v in (mu, sig, tm, tt))
         self.tl = th.as_tensor(tl, dtype=th.float64, device=DEV).expand(10).clone()  # lower-gap scale per position
         a = th.arange(KEYS, device=DEV)
@@ -131,9 +133,12 @@ def em(x: th.Tensor, k: int, iters: int = 30, seed: int = 0):
     return comps, r.mean(0)
 
 
+def mixture_logs(comps: list[OSP], alphas: th.Tensor, beta: float, g: Gaps) -> th.Tensor:
+    """(N, 1 + len(comps)): log of each part's weighted angular density, the nominal first; alphas sum to 1 - beta."""
+    return th.stack([th.full((len(g.S),), math.log(beta / AREA), dtype=th.float64, device=DEV)]
+                    + [th.log(a) + c.log_ang(g) for a, c in zip(alphas, comps)], 1)
+
+
 def mixture_weight(comps: list[OSP], alphas: th.Tensor, beta: float, u: th.Tensor) -> th.Tensor:
-    """Likelihood ratio nominal / (beta nominal + sum alphas comps) at directions u; alphas sum to 1 - beta."""
-    g = Gaps(u)
-    lq = th.stack([th.full((len(u),), math.log(beta / AREA), dtype=th.float64, device=DEV)]
-                  + [th.log(a) + c.log_ang(g) for a, c in zip(alphas, comps)], 1)
-    return th.exp(-math.log(AREA) - th.logsumexp(lq, 1))
+    """Likelihood ratio nominal / (beta nominal + sum alphas comps) at directions u."""
+    return th.exp(-math.log(AREA) - th.logsumexp(mixture_logs(comps, alphas, beta, Gaps(u)), 1))

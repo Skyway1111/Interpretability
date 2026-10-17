@@ -2,7 +2,7 @@
 
 > The tail sits at ties: where inputs tie, the logits are fixed but the label is not, so one forward pass gives every label's margin.
 > Each base fills its tail from one or two modes, each read from the weights: all inputs below zero but the max with the last one 2nd (example, s3), one dominant input (s0, s1, s4), the top two tied (s2). At c = 2 the tail is the near-tie wedges at both ends.
-> Weight noise keeps each mode's shape and moves it between orders (p, q, r): re-estimating only the orders on a copy turns a 0.6–6.2× proposal into 3.0–7.6× at c = 2.
+> Weight noise keeps each mode's shape and moves it between orders (p, q, r): re-estimating only the orders on a copy turns a 0.6–6.2× proposal into 3.0–7.6× at c = 2. The copy's margin at one point per order predicts about a third of that move.
 
 ## Ties fix the margin
 The model is continuous in its input and the label is not. At a point where inputs tie, every way of breaking the tie keeps the same logits, so the model is wrong for all but one of them, and its margin there, max_{j≠q} l_j − l_q over |x|, is a property of the weights. One forward pass at the tie gives it for every label the tie allows. As c rises the events move toward such points: their median distance to the nearest direction whose inputs take only two values falls from the nominal 0.49 to 0.25–0.36 at c = 8 on example, s3 and s4 ([tail_modes](../../results/experiments/tail_modes.txt)). On s0, s1 and s2 the event regions stay broad at c = 8 (0.41–0.47); their modes are a dominant input or a tie of two, with the other inputs free.
@@ -35,6 +35,19 @@ A mixture of order-statistic gap proposals fitted on fresh noisy copies of a bas
 | c = 4 | 0.59–58.8 | 2.29–228 | 5.39–87.6 |
 
 Re-estimating only π(p, q, r) recovers most of a full refit at c = 2. From 1,000 events, as a first stage of an estimator would hold, it lifts c = 2 from 0.6–4.4× to 2.0–6.5×. At c = 4 the result is mixed, and at c = 8 it can lose (555 to 156 on example), because a few events overfit 720 orders ([tail_orders](../../results/experiments/tail_orders.txt), part 2). The estimator that uses these modes: [mode-mixture](../angles/mode-mixture.md).
+
+## The weights predict part of the move
+The copy's own margin says where its tail went, but one point per order says only part of it. Weighting the library's orders by exp(0.5 (f_copy − f_base)), with f the margin at each component's mean point placed at each of the 720 orders, closes a tenth to three fifths of the log-distance to the oracle, about a third on average at both levels ([order_prediction](../../results/experiments/order_prediction.txt), eight held-out copies):
+
+| Per-sample gain, the copies where the library is weakest | c = 2 | c = 4 |
+|---|---|---|
+| library orders | 0.58–1.08 | 0.59–3.94 |
+| orders from the margin at the mean point | 0.80–1.76 | 0.91–6.55 |
+| orders from the margin at the tie point | 0.77–1.52 | 0.74–3.17 |
+| orders from 4,000 fresh-copy failure points run on the copy | 0.59–1.07 | 0.70–4.19 |
+| oracle orders, from 20,000 of the copy's events | 1.71–4.57 | 1.96–11.5 |
+
+The tie point does no better than the mean point, and the fresh copies' failure points do no better than the library: the copy's events sit at orders where the pool holds few points. The margin at a tie depends on the lower inputs, so the event mass at an order takes many evaluations to see, and one evaluation per order already costs 720 passes per component: for the eight c = 2 components, 40% of the c = 2 budget at its 10% crossing. Inside the estimator the prediction lifts only c = 6. Learning the orders from the estimator's own first stage does better and costs no passes ([mode-mixture](../angles/mode-mixture.md)).
 
 ## Evidence
 | Fact | Number | Raw output |
