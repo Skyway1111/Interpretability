@@ -1,7 +1,7 @@
 # Importance sampling over the failure modes
 
 > Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c.
-> `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Held-out advantage over five realizations: 1.68 at c = 2, 57 at c = 8. The T gap carries most of it.
+> `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Bench advantage over five realizations: 1.64 at c = 2, 92 at c = 8. The T gap carries most of it.
 
 **Status:** active
 
@@ -18,9 +18,9 @@ One realization's score is a draw: a few copies' rare high-weight hits set the 1
 | Suite | c = 0 | c = 2 | c = 4 | c = 6 | c = 8 |
 |---|---|---|---|---|---|
 | held-out, geometric mean; range | 0.35; 0.30–0.39 | 1.68; 1.27–2.01 | 8.02; 7.58–8.49 | 27.8; 19.1–38.4 | 57.2; 18.5–110 |
-| bench | pending | pending | pending | pending | pending |
+| bench, scored once, geometric mean; range | 0.35; 0.32–0.38 | 1.64; 1.31–1.89 | 7.28; 5.99–9.21 | 34.3; 26.1–45.7 | 92.4; 74.5–107 |
 
-Sampling's ops to 10% grow as 1/p, 700-fold from c = 2 to c = 8 on the held-out suite. These grow 21-fold, so the advantage grows as the event gets rarer.
+Sampling's ops to 10% grow as 1/p, about 660-fold from c = 2 to c = 8 on the bench suite. These grow about 12-fold, so the advantage grows as the event gets rarer, in every realization.
 
 ## The copy's orders
 The same five salts, paired, on the held-out suite ([modes_orders](../../results/experiments/modes_orders.txt)). Geometric means, with the per-salt range at c = 6:
