@@ -71,7 +71,7 @@ experiments/llm_scan.py   each behavior: failure rate by level, guided against r
 - No fact is typed into the prose; no chapter imports a library to draw what canvas or SVG can.
 
 ## Not yet specified
-- Chapter 13's figures, until a behavior graduates.
+- Which further GPT-2 behaviors to scan, and how the finder should handle interactions the additive votes miss (`research/findings/llm-failures.md`, the stereotype slice).
 - Folding the explorer's forward pass onto `web/model.js`.
 - Whether the rare-event yardstick moves from sampling to the `ce` control (awaiting a decision).
 - Hosting: GitHub Pages or a release bundle.

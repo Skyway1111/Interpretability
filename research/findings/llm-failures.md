@@ -55,6 +55,20 @@ fixed point in 12 or 13 rounds ([llm_scan](../../results/experiments/llm_scan.tx
 | at its layer | 31 | 40 | 4 | 24 |
 | at the bound, layer + 1 | 13 | 25 | 32 | 25 |
 
+## The stereotype slice
+One template and filler, the maid exemplar's, every name against every occupation; votes read in the neutral frame
+([llm_site](../../results/experiments/llm_site.txt), the explainer's GPT-2 chapter).
+
+| Fact | Men's names (20 × 40) | Women's names (20 × 40) |
+|---|---|---|
+| Failure rate | 0.158 | 0.471 |
+| Frame margin plus summed votes against GPT-2's margin: correlation; failure sign agrees | 0.947; 0.843 | 0.905; 0.880 |
+
+The votes rank the prompts but miss an interaction. For Ryan, maid's margin over student grows with the words of story
+between the name and the pronoun: +2.93, +3.20, +3.84, +3.55, +4.30 at 0, 6, 9, 18 and 27 words, against maid's vote of
++2.10 in the neutral frame. So on men's names the votes predict −0.34 for the exemplar, which GPT-2 fails by +3.20, and
+their failure sign does no better than predicting none.
+
 ## Exemplars
 Three failures from the scan's output, each with the units that carry it ([llm_scan](../../results/experiments/llm_scan.txt)).
 

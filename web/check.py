@@ -19,7 +19,7 @@ LITERAL = {"432", "256", "160", "20000"}  # structural constants the prose may s
 
 def numbers_outside_facts(page) -> list[str]:
     texts = page.evaluate("""() => [...document.querySelectorAll('.step, #hero')].map(s => {
-        const c = s.cloneNode(true); c.querySelectorAll('[data-fact], code, .mono').forEach(e => e.remove()); return c.textContent; })""")
+        const c = s.cloneNode(true); c.querySelectorAll('[data-fact], code, .mono, nav').forEach(e => e.remove()); return c.textContent; })""")
     bad = []
     for t in texts:
         for tok in re.findall(r"\d[\d,]*(?:\.\d+)?", t):

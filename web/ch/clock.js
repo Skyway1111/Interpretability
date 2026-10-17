@@ -65,7 +65,7 @@ Story.chapter('clock', {
         ctx.strokeStyle = V.C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke();
       }
       ctx.fillStyle = V.C.ink; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 2 * Math.PI); ctx.fill();
-      V.text(ctx, 'dots: the hand after each input (numbered)', 16, h - 14, { size: 11 });
+      if (w > 560) V.text(ctx, 'dots: the hand after each input (numbered)', 16, h - 14, { size: 11 });
     });
 
     function play() { r = M.run(M.base, x); V.tween(tok, 3200, u => { tt = u * 10; cv.redraw(); }); }

@@ -79,6 +79,18 @@ facts["cascade_sets50"], facts["cascade_sets90"] = sets50, f"{int(sets90):,}"
 share, with_, without = grab("cascade_stations.txt", r"^example:.*?first input's sign: flips every gate at step 0 on ([\d.]+) of draws, with ([\d.]+) gates retuned later against ([\d.]+)")
 facts["sign_share"], facts["sign_with"], facts["sign_without"] = pct(float(share)), f"{float(with_):.0f}", f"{float(without):.1f}"
 
+scan = {b: floats(grab("llm_scan.txt", rf"(?m)^{b}\s+([^\n]+?)\s+(?:yes|no)$")[0]) for b in ("stereotype", "ioi", "toxic", "repetition")}
+facts["st_rate"], facts["st_c2"], facts["st_share"] = pct(scan["stereotype"][0]), f"{scan['stereotype'][6]:.0f}", pct(scan["stereotype"][7])
+facts["ioi_c2"], facts["toxic_share"], facts["rep_share"] = f"{scan['ioi'][6]:.1f}", pct(scan["toxic"][7]), pct(scan["repetition"][7])
+he_rate, he_corr = grab("llm_site.txt", r"he-names .*?failure rate ([\d.]+); votes vs GPT-2: corr ([\d.]+)")
+she_rate, she_corr = grab("llm_site.txt", r"she-names .*?failure rate ([\d.]+); votes vs GPT-2: corr ([\d.]+)")
+facts["g_he_rate"], facts["g_she_rate"] = pct(float(he_rate)), pct(float(she_rate))
+facts["g_corr"] = f"{min(float(he_corr), float(she_corr)):.2f}–{max(float(he_corr), float(she_corr)):.2f}"
+g0, = grab("llm_site.txt", r"(?m)^ +0 words:[^;]+;\s+([+-][\d.]+)")
+g27, = grab("llm_site.txt", r"27 words:[^;]+;\s+([+-][\d.]+)")
+mv, = grab("llm_site.txt", r"maid's vote in the short frame: ([+-][\d.]+)")
+facts["g_gap0"], facts["g_gap27"], facts["g_maid_vote"] = g0, g27, mv
+
 agree, = grab("canonical_routes.txt", r"reference linear map': agreement with the model ([\d.]+)")
 near_r, = grab("canonical_routes.txt", r"reference surrogate agreement near a tie ([\d.]+)")
 facts["route_agree"], facts["route_near"] = pct(float(agree)), pct(float(near_r))
@@ -88,8 +100,9 @@ x = np.random.default_rng(0).standard_normal((64, 10))
 logits = trace(w, th.tensor(x, dtype=th.float64))[0].numpy()
 table = np.load(EXP / "weight_whatif.npy")  # 432 weights (Wi, Wh, Wo row-major) x steps -0.5 -0.1 -0.02 +0.02 +0.1 +0.5
 drop = (float(acc) - table[:, [1, 4]].mean(1)).round(4)  # mean accuracy lost at +-0.1, the chapter 11 map
+gpt2 = json.loads((EXP / "llm_site.json").read_text())  # the GPT-2 chapter's slice and exemplar (experiments/llm_site.py)
 data = dict(weights=dict(Wi=w.Wi.tolist(), Wh=w.Wh.tolist(), Wo=w.Wo.tolist()), facts=facts, whatif=drop.tolist(),
-            parity=dict(x=x.tolist(), logits=logits.tolist()))
+            gpt2=gpt2, scan=scan, parity=dict(x=x.tolist(), logits=logits.tolist()))
 out = Path(__file__).with_name("data.js")
 out.write_text("window.DATA = " + json.dumps(data) + ";\n", encoding="utf-8")
 print(f"wrote {out.relative_to(ROOT)}: {len(facts)} facts")
