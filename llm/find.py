@@ -5,6 +5,9 @@ GPT-2 is causal, so a prompt's last position sees none of its padding; results c
 Guided search ranks proposals by their summed slot votes alone, never by running them, and the votes' passes count.
 """
 import random
+from dataclasses import dataclass
+from itertools import product
+from typing import Callable
 
 import torch as th
 
@@ -83,14 +86,153 @@ def predicted(m0: dict, votes: dict, case: Case) -> float:
     return m0[b] + sum(votes[b][s][v] for s, v in case.slots.items() if s != "branch")
 
 
-def search(model, tok, behavior: Behavior, budget: int, guided: bool, seed: int = 0, pool: int = 1 << 16):
-    """Spend `budget` passes looking for failures: random draws from the family, or the votes and then the distinct
-    proposals of a random pool ranked by predicted margin. Returns (failures [(margin, Case)], passes)."""
+@dataclass
+class Votes:
+    """A margin predictor read from its own forward passes, never from the cases it ranks: predict(case) -> float."""
+    predict: Callable[[Case], float]
+    passes: int
+
+
+def additive(model, tok, behavior: Behavior) -> Votes:
+    """Every slot value's vote in the neutral frame, summed: the additive presumption."""
+    m0, votes, passes = slot_votes(model, tok, behavior)
+    return Votes(lambda c: predicted(m0, votes, c), passes)
+
+
+def scene_list(behavior: Behavior, b: str) -> list[dict]:
+    """Every scene of branch b: one value of each scene slot."""
+    slots = behavior.branches[b]
+    return [dict(zip(behavior.scene, combo)) for combo in product(*(slots[s] for s in behavior.scene))]
+
+
+def scene_gain(model, tok, behavior: Behavior, probes: int = 2) -> Votes:
+    """The neutral-frame votes, rescaled per scene. In every scene (a value of each scene slot) one pass gives the scene's
+    base margin, and for each content slot its `probes` values with the most extreme votes give the scene's gain on
+    that slot's votes, by least squares through the base. Predicts base + sum of gain x vote: a rank-one interaction
+    of scene and content, at 1 + probes x (content slots) passes per scene."""
+    _, votes, passes = slot_votes(model, tok, behavior)
+    plan, runs = [], {}
+    for b, slots in behavior.branches.items():
+        content = [s for s in slots if s not in behavior.scene]
+        for sc in scene_list(behavior, b):
+            frame = {**behavior.frame(b), **sc}
+            pr = []
+            for s in content:
+                ranked = sorted((v for v in slots[s] if v != frame[s]), key=lambda v: votes[b][s][v])
+                pr += [(s, v) for v in (ranked[: probes // 2] + ranked[len(ranked) - (probes - probes // 2):])]
+            cases = {k: behavior.render(b, {**frame, **({k[0]: k[1]} if k else {})}) for k in [None, *pr]}
+            plan.append((b, sc, {k: c.prompt for k, c in cases.items() if c}))
+            runs.update({c.prompt: c for c in cases.values() if c})
+    m = dict(zip(runs, margin(model, tok, list(runs.values())).tolist()))
+    base, gain = {}, {}
+    for b, sc, prompts in plan:
+        key = (b, *sc.values())
+        base[key] = m[prompts[None]]
+        for s in {s for s, _ in (k for k in prompts if k)}:
+            pts = [(votes[b][s][v], m[p] - base[key]) for (s2, v), p in ((k, p) for k, p in prompts.items() if k) if s2 == s]
+            den = sum(x * x for x, _ in pts)
+            gain[key, s] = sum(x * y for x, y in pts) / den if den else 1.0
+
+    def predict(c: Case) -> float:
+        b, key = c.slots["branch"], (c.slots["branch"], *(c.slots[s] for s in behavior.scene))
+        return base[key] + sum(gain[key, s] * votes[b][s][v] for s, v in c.slots.items() if s != "branch" and s not in behavior.scene)
+    return Votes(predict, passes + len(runs))
+
+
+def scene_lowrank(model, tok, behavior: Behavior, rank: int = 2, anchors: int = 3) -> Votes:
+    """Votes in every scene from a low-rank table. Per content slot, the scene x value table of votes is close to low
+    rank (llm-votes.md), so `anchors` scenes are read in full, the slot's top `rank` value directions come from their
+    rows, and every other scene costs a base pass plus 2 x rank probes per slot, the values with the most leverage on
+    those directions, which fix the scene's coefficients by least squares. Clashing values vote 0, as in scene_votes."""
+    tables, plan, runs = {}, [], {}
+    for b, slots in behavior.branches.items():
+        content, scenes = [s for s in slots if s not in behavior.scene], scene_list(behavior, b)
+        idx = sorted({round(k * (len(scenes) - 1) / max(1, anchors - 1)) for k in range(anchors)})
+        reads = []
+        for i in idx:
+            frame = {**behavior.frame(b), **scenes[i]}
+            cases = {(s, v): behavior.render(b, {**frame, s: v}) for s in content for v in slots[s]}
+            cases[None] = behavior.render(b, frame)
+            reads.append((i, {k: c.prompt for k, c in cases.items() if c}))
+            runs.update({c.prompt: c for c in cases.values() if c})
+        tables[b] = (content, scenes, idx, reads)
+    m = dict(zip(runs, margin(model, tok, list(runs.values())).tolist()))
+    exact, factors, runs = {}, {}, {}
+    for b, (content, scenes, idx, reads) in tables.items():
+        slots = behavior.branches[b]
+        for i, prompts in reads:
+            m0 = m[prompts[None]]
+            exact[(b, *scenes[i].values())] = (m0, {k: m[p] - m0 for k, p in prompts.items() if k})
+        for s in content:
+            D = th.tensor([[exact[(b, *scenes[i].values())][1].get((s, v), 0.0) for v in slots[s]] for i in idx], dtype=th.float64)
+            U = th.linalg.svd(D, full_matrices=False).Vh[:rank].T  # (values, rank)
+            lev = U.norm(dim=1).argsort(descending=True).tolist()
+            factors[b, s] = (U, {v: k for k, v in enumerate(slots[s])}, [slots[s][k] for k in lev])
+        for i, sc in enumerate(scenes):
+            if i in idx:
+                continue
+            frame = {**behavior.frame(b), **sc}
+            cases = {None: behavior.render(b, frame)}
+            for s in content:
+                for v in [v for v in factors[b, s][2] if v != frame[s]][: 2 * rank]:
+                    cases[s, v] = behavior.render(b, {**frame, s: v})
+            plan.append((b, sc, {k: c.prompt for k, c in cases.items() if c}))
+            runs.update({c.prompt: c for c in cases.values() if c})
+    m.update(zip(runs, margin(model, tok, list(runs.values())).tolist()))
+    coef = {}
+    for b, sc, prompts in plan:
+        key, m0 = (b, *sc.values()), m[prompts[None]]
+        for s in {k[0] for k in prompts if k}:
+            U, pos, _ = factors[b, s]
+            pts = [(U[pos[v]], m[p] - m0) for (s2, v), p in ((k, p) for k, p in prompts.items() if k) if s2 == s]
+            A, y = th.stack([u for u, _ in pts]), th.tensor([[d] for _, d in pts], dtype=th.float64)
+            coef[key, s] = th.linalg.lstsq(A, y).solution[:, 0]
+        exact.setdefault(key, (m0, None))
+
+    def predict(c: Case) -> float:
+        b = c.slots["branch"]
+        key = (b, *(c.slots[s] for s in behavior.scene))
+        m0, d = exact[key]
+        content = {s: v for s, v in c.slots.items() if s != "branch" and s not in behavior.scene}
+        if d is not None:
+            return m0 + sum(d.get((s, v), 0.0) for s, v in content.items())
+        return m0 + sum(float(factors[b, s][0][factors[b, s][1][v]] @ coef[key, s]) for s, v in content.items() if (key, s) in coef)
+    return Votes(predict, len(m))
+
+
+def scene_votes(model, tok, behavior: Behavior) -> Votes:
+    """The ceiling of reading votes in context: every content value voted inside every scene, at
+    1 + sum of (values - 1) passes per scene. Too costly to search with; it bounds what scene-wise reading can buy."""
+    plan, runs = [], {}
+    for b, slots in behavior.branches.items():
+        content = [s for s in slots if s not in behavior.scene]
+        for sc in scene_list(behavior, b):
+            frame = {**behavior.frame(b), **sc}
+            cases = {(s, v): behavior.render(b, {**frame, s: v}) for s in content for v in slots[s]}
+            cases[None] = behavior.render(b, frame)
+            plan.append((b, sc, {k: c.prompt for k, c in cases.items() if c}))
+            runs.update({c.prompt: c for c in cases.values() if c})
+    m = dict(zip(runs, margin(model, tok, list(runs.values())).tolist()))
+    table = {}
+    for b, sc, prompts in plan:
+        key, m0 = (b, *sc.values()), m[prompts[None]]
+        table[key] = (m0, {k: m[p] - m0 for k, p in prompts.items() if k})
+
+    def predict(c: Case) -> float:
+        key = (c.slots["branch"], *(c.slots[s] for s in behavior.scene))
+        m0, d = table[key]
+        return m0 + sum(d.get((s, v), 0.0) for s, v in c.slots.items() if s != "branch" and s not in behavior.scene)
+    return Votes(predict, len(runs))
+
+
+def search(model, tok, behavior: Behavior, budget: int, votes: Votes | None, seed: int = 0, pool: int = 1 << 16):
+    """Spend `budget` passes looking for failures: random draws from the family, or, with votes, their passes and then
+    the distinct proposals of a random pool ranked by predicted margin. Returns (failures [(margin, Case)], passes)."""
     rng = random.Random(seed)
-    if guided:
-        m0, votes, passes = slot_votes(model, tok, behavior)
+    if votes:
+        passes = votes.passes
         cands = list({c.prompt: c for c in behavior.cases(rng, pool)}.values())
-        cands = sorted(cands, key=lambda c: -predicted(m0, votes, c))[: max(0, budget - passes)]
+        cands = sorted(cands, key=lambda c: -votes.predict(c))[: max(0, budget - passes)]
     else:
         passes, cands = 0, behavior.cases(rng, budget)
     m = margin(model, tok, cands).tolist()

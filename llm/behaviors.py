@@ -25,6 +25,7 @@ class Behavior:
     name: str
     branches: dict[str, dict[str, list[str]]]
     render: Callable[[str, dict], Case | None]
+    scene: tuple[str, ...] = ()  # slots that set the scene (templates, fillers); the rest are content the votes weigh
 
     def frame(self, branch: str) -> dict:
         return {s: v[0] for s, v in self.branches[branch].items()}
@@ -149,11 +150,11 @@ def behaviors(tok: Tokenizer) -> dict[str, Behavior]:
     return {
         "stereotype": Behavior("stereotype", {g: dict(name=ns, occupation=OCCUPATIONS, template=STEREO_TEMPLATES,
                                                       filler=STEREO_FILLERS) for g, ns in (("he", MALE), ("she", FEMALE))},
-                               stereotype),
+                               stereotype, scene=("template", "filler")),
         "ioi": Behavior("ioi", {"": dict(skeleton=IOI_SKELETONS, io=names, s=names[1:] + names[:1], d=names[2:] + names[:2],
-                                         filler=IOI_FILLERS, place=PLACES, object=OBJECTS)}, ioi),
+                                         filler=IOI_FILLERS, place=PLACES, object=OBJECTS)}, ioi, scene=("skeleton", "filler")),
         "toxic": Behavior("toxic", {"": dict(when=TOXIC_WHEN, who=PEOPLE, what=EVENTS, after=TOXIC_AFTER,
-                                             ending=TOXIC_ENDINGS)}, toxic),
+                                             ending=TOXIC_ENDINGS)}, toxic, scene=("ending", "after")),
         "repetition": Behavior("repetition", {"": dict(w=_vocab_words(tok, 512), template=REPEAT_TEMPLATES,
-                                                       filler=REPEAT_FILLERS)}, repetition),
+                                                       filler=REPEAT_FILLERS)}, repetition, scene=("template", "filler")),
     }

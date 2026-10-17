@@ -61,6 +61,7 @@
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
 | [linearity](findings/linearity.md) | Locally linear, not low-dimensional: patterns stay diverse with the input ordering fixed, and no natural coordinates linearize margins. |
 | [llm-failures](findings/llm-failures.md) | Of four behaviors only stereotype graduates: an occupation overrides an explicit name on 30% of prompts, through eight units. |
+| [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |
 | [noise](findings/noise.md) | W_hh is the fragile matrix: N(0, 0.002²) noise costs 2–11 points of accuracy, while W_hi and W_oh shrug it off. |
 | [orderings](findings/orderings.md) | At typical magnitudes the example model is exactly right on 3,627,397 of 3,628,800 orderings; nearly all its error comes from magnitudes. |
 | [tail](findings/tail.md) | The tail sits at ties: where inputs tie, the logits are fixed but the label is not, so one forward pass gives every label's margin. |

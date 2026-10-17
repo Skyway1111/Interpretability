@@ -90,6 +90,11 @@ g0, = grab("llm_site.txt", r"(?m)^ +0 words:[^;]+;\s+([+-][\d.]+)")
 g27, = grab("llm_site.txt", r"27 words:[^;]+;\s+([+-][\d.]+)")
 mv, = grab("llm_site.txt", r"maid's vote in the short frame: ([+-][\d.]+)")
 facts["g_gap0"], facts["g_gap27"], facts["g_maid_vote"] = g0, g27, mv
+for key, row in (("add", "additive"), ("lr", "lowrank, 1")):
+    c2, rec = grab("llm_votes.txt", rf"{row}\s+\d+ passes;[^\n]*\(([\d.]+)x\)\n\s+he-names:[^\n]*recall ([\d.]+)")
+    facts[f"v_{key}_c2"], facts[f"v_{key}_recall"] = f"{float(c2):.0f}", pct(float(rec))
+lr = [float(v) for v in re.findall(r"votes read in context \(scene_lowrank, rank 1\): corr ([\d.]+)", (EXP / "llm_site.txt").read_text())]
+facts["g_lr_corr"] = f"{min(lr):.2f}–{max(lr):.2f}"
 
 agree, = grab("canonical_routes.txt", r"reference linear map': agreement with the model ([\d.]+)")
 near_r, = grab("canonical_routes.txt", r"reference surrogate agreement near a tie ([\d.]+)")

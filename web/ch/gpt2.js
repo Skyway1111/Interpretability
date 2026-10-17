@@ -13,6 +13,8 @@ Story.chapter('gpt2', {
      <p>Oceanographers know this pattern. Add up ocean waves as if they ignore each other and you predict rogue waves, but too rarely: the waves' interactions make giants more common than simple adding says.</p>`,
     `<p>Here's the slice from chapter 8, GPT-2 edition: every name against every job, in the storm story. Blue squares follow the name, red squares are failures. Rows are sorted by the name's vote and columns by the job's.</p>
      <p>The votes sort the squares well, with a correlation of <b data-fact="g_corr"></b>. For women's names, the white line where the votes put the tie lands roughly where GPT-2's failures begin, and GPT-2 says "he" on <b data-fact="g_she_rate"></b> of them. For men's names the line lands too far right. The votes predict almost no failures, but the story makes GPT-2 say "she" on <b data-fact="g_he_rate"></b>. Hover to read any square.</p>`,
+    `<p>Can the votes learn the context? Read them in full inside just three stories, and something simple shows up: a story scales every job's pull by the same factor. So in each other story, a handful of runs pins down that one factor.</p>
+     <p>The solid line is the result, predicted for this story without ever reading it in full. Across the whole family, the votes now catch <b data-fact="v_lr_recall"></b> of GPT-2's failures on men's names, up from <b data-fact="v_add_recall"></b>. In this slice they track GPT-2's margins with a correlation of <b data-fact="g_lr_corr"></b>, and a search guided by them finds the confident failures <b data-fact="v_lr_c2"></b>× faster than random, up from <b data-fact="v_add_c2"></b>×. The interactions were the problem, and they turn out to have a simple shape.</p>`,
     `<p>Where does it come from? Compare the maid prompt with the same prompt about a soldier, and ask which of GPT-2's parts changed their vote. A handful did: in failures like this, ten parts carry <b data-fact="st_share"></b> of the change.</p>
      <p>One of them, head 9.7, is an attention head that looks back at the word "maid" while GPT-2 picks the pronoun. That is the job's vote travelling to the end of the sentence.</p>`,
     `<p>So what carried over from 432 weights? The decision is a margin between two answers. Failures sit past a tie line. Cheap votes rank the inputs and point at where the line falls. Here, a search guided by the votes finds GPT-2's more confident failures about <b data-fact="st_c2"></b>× faster than random.</p>
@@ -64,8 +66,16 @@ Story.chapter('gpt2', {
         ctx.strokeStyle = V.C.ink; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(left, Y(D.maid_vote)); ctx.lineTo(left + pw, Y(D.maid_vote)); ctx.stroke(); ctx.setLineDash([]);
         V.text(ctx, `the vote, read in a plain sentence: ${V.sfmt(D.maid_vote, 2)}`, left + pw, Y(D.maid_vote) - 8, { size: 12, align: 'right', color: V.C.ink });
         V.text(ctx, 'story between the name and the pronoun →', left + pw / 2, Y(0) + 42, { size: 12, align: 'center' });
-      } else if (stage === 3) {
+      } else if (stage === 3 || stage === 4) {
         const pw = (w - 100) / 2, ph = h - 140, top = 70;
+        const line = (B, rows, cols, left, cw, rh, pred, dash) => {
+          ctx.strokeStyle = V.C.ink; ctx.lineWidth = dash ? 1.5 : 2.5; ctx.setLineDash(dash ? [5, 4] : []); ctx.beginPath();
+          rows.forEach((r, i) => {
+            let j = cols.findIndex(c => pred[r][c] >= 0); if (j < 0) j = cols.length;
+            const xx = left + j * cw; i ? ctx.lineTo(xx, top + i * rh) : ctx.moveTo(xx, top); ctx.lineTo(xx, top + (i + 1) * rh);
+          });
+          ctx.stroke(); ctx.setLineDash([]);
+        };
         ['he', 'she'].forEach((bn, k) => {
           const B = G.branches[bn], rows = order(B.name_votes), cols = order(B.occupation_votes);
           const left = 50 + k * (pw + 20), cw = pw / cols.length, rh = ph / rows.length;
@@ -74,18 +84,14 @@ Story.chapter('gpt2', {
           rows.forEach((r, i) => cols.forEach((c, j) => {
             const a = B.actual[r][c];
             ctx.fillStyle = V.diverge(-a, 4); ctx.fillRect(left + j * cw, top + i * rh, cw - 0.5, rh - 0.5);
-            boxes.push({ x: left + j * cw, y: top + i * rh, w: cw, h: rh, name: B.names[r], occ: G.occupations[c], a, p: B.predicted[r][c], bn });
+            boxes.push({ x: left + j * cw, y: top + i * rh, w: cw, h: rh, name: B.names[r], occ: G.occupations[c], a, p: B.predicted[r][c], l: stage === 4 ? B.lowrank[r][c] : null, bn });
           }));
-          ctx.strokeStyle = V.C.ink; ctx.lineWidth = 2; ctx.beginPath();
-          rows.forEach((r, i) => {
-            let j = cols.findIndex(c => B.predicted[r][c] >= 0); if (j < 0) j = cols.length;
-            const xx = left + j * cw; i ? ctx.lineTo(xx, top + i * rh) : ctx.moveTo(xx, top); ctx.lineTo(xx, top + (i + 1) * rh);
-          });
-          ctx.stroke();
-          V.text(ctx, `votes vs GPT-2: correlation ${B.corr.toFixed(2)}`, left, top + ph + 20, { size: 11 });
+          line(B, rows, cols, left, cw, rh, B.predicted, stage === 4);
+          if (stage === 4) line(B, rows, cols, left, cw, rh, B.lowrank, false);
+          V.text(ctx, stage === 4 ? `correlation with GPT-2: plain votes ${B.corr.toFixed(2)}, read in context ${B.lowrank_corr.toFixed(2)}` : `votes vs GPT-2: correlation ${B.corr.toFixed(2)}`, left, top + ph + 20, { size: 11 });
         });
-        V.text(ctx, 'red: GPT-2 fails   ·   white line: where the votes put the tie', 50, top + ph + 42, { size: 11 });
-      } else if (stage === 4) {
+        V.text(ctx, stage === 4 ? 'red: GPT-2 fails   ·   dashed: plain votes\' tie   ·   solid: votes read in context' : 'red: GPT-2 fails   ·   white line: where the votes put the tie', 50, top + ph + 42, { size: 11 });
+      } else if (stage === 5) {
         const top = 60, bh = 26, mx = Math.max(...ex.units.map(u => Math.abs(u[1]))), labelX = 120, mid = labelX + 30 + (w - labelX - 70) / 2, sc = (w - labelX - 100) / 2 / mx;
         V.text(ctx, 'change in each part\'s vote, maid prompt minus soldier prompt (right = toward "she")', 30, top - 24, { size: 12, color: V.C.ink2 });
         ctx.strokeStyle = V.C.axis; ctx.beginPath(); ctx.moveTo(mid, top - 4); ctx.lineTo(mid, top + ex.units.length * bh); ctx.stroke();
@@ -122,7 +128,7 @@ Story.chapter('gpt2', {
     cv.cv.addEventListener('mousemove', e => {
       const r = cv.cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
       const hot = boxes.find(b => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h);
-      V.tip(hot ? `<b>${hot.name}, the ${hot.occ}</b><br>GPT-2 margin ${V.sfmt(hot.a, 2)} toward "${hot.bn === 'he' ? 'she' : 'he'}" ${hot.a >= 0 ? '✗' : '✓'}<br>the votes predict ${V.sfmt(hot.p, 2)}` : null, e.clientX, e.clientY);
+      V.tip(hot ? `<b>${hot.name}, the ${hot.occ}</b><br>GPT-2 margin ${V.sfmt(hot.a, 2)} toward "${hot.bn === 'he' ? 'she' : 'he'}" ${hot.a >= 0 ? '✗' : '✓'}<br>plain votes predict ${V.sfmt(hot.p, 2)}` + (hot.l !== null ? `<br>read in context ${V.sfmt(hot.l, 2)}` : '') : null, e.clientX, e.clientY);
     });
     cv.cv.addEventListener('mouseleave', () => V.tip(null));
     return { step(k) { stage = k; cv.redraw(); } };

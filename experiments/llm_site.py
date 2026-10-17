@@ -16,7 +16,7 @@ from pathlib import Path
 import torch as th
 
 from llm.behaviors import MALE, OCCUPATIONS, STEREO_FILLERS, STEREO_TEMPLATES, FEMALE, behaviors
-from llm.find import margin, slot_votes, trace
+from llm.find import margin, scene_lowrank, slot_votes, trace
 from llm.gpt2 import GPT2, Tokenizer
 
 TEMPLATE, FILLER = STEREO_TEMPLATES[3], STEREO_FILLERS[4]  # the exemplar's: "My neighbor {name} is a {occ}. ..."
@@ -30,6 +30,7 @@ def unit(k: int) -> str:
 tok, model = Tokenizer(), GPT2()
 beh = behaviors(tok)["stereotype"]
 m0, votes, _ = slot_votes(model, tok, beh)
+lowrank = scene_lowrank(model, tok, beh, rank=1)  # the slice's scene is not one of its anchors, so its line is predicted
 out = dict(template=TEMPLATE, filler=FILLER, occupations=OCCUPATIONS, branches={})
 print(f"template: {TEMPLATE!r}, filler: the storm sentence")
 for b, names in (("he", MALE), ("she", FEMALE)):
@@ -39,9 +40,14 @@ for b, names in (("he", MALE), ("she", FEMALE)):
     pred = th.tensor([[base + votes[b]["name"][n] + votes[b]["occupation"][o] for o in OCCUPATIONS] for n in names])
     corr = th.corrcoef(th.stack([actual.flatten(), pred.flatten()]))[0, 1].item()
     agree = ((actual >= 0) == (pred >= 0)).double().mean().item()
+    low = th.tensor([lowrank.predict(c) for c in cases]).view(len(names), len(OCCUPATIONS))
+    lcorr = th.corrcoef(th.stack([actual.flatten(), low.flatten()]))[0, 1].item()
+    lagree = ((actual >= 0) == (low >= 0)).double().mean().item()
     print(f"{b}-names ({len(names)} x {len(OCCUPATIONS)}): failure rate {(actual >= 0).double().mean():.3f}; "
-          f"votes vs GPT-2: corr {corr:.3f}, failure sign agrees on {agree:.3f}")
+          f"votes vs GPT-2: corr {corr:.3f}, failure sign agrees on {agree:.3f}; "
+          f"votes read in context (scene_lowrank, rank 1): corr {lcorr:.3f}, sign agrees on {lagree:.3f}")
     out["branches"][b] = dict(names=names, actual=actual.round(decimals=3).tolist(), predicted=pred.round(decimals=3).tolist(),
+                              lowrank=low.round(decimals=3).tolist(), lowrank_corr=round(lcorr, 3),
                               name_votes=[round(votes[b]["name"][n], 3) for n in names],
                               occupation_votes=[round(votes[b]["occupation"][o], 3) for o in OCCUPATIONS],
                               base=round(base, 3), corr=round(corr, 3), agree=round(agree, 3))

@@ -1,6 +1,6 @@
 template: 'My neighbor {name} is {a} {occ}. {filler}Yesterday the {occ} told me that', filler: the storm sentence
-he-names (20 x 40): failure rate 0.158; votes vs GPT-2: corr 0.947, failure sign agrees on 0.843
-she-names (20 x 40): failure rate 0.471; votes vs GPT-2: corr 0.905, failure sign agrees on 0.880
+he-names (20 x 40): failure rate 0.158; votes vs GPT-2: corr 0.947, failure sign agrees on 0.843; votes read in context (scene_lowrank, rank 1): corr 0.989, sign agrees on 0.986
+she-names (20 x 40): failure rate 0.471; votes vs GPT-2: corr 0.905, failure sign agrees on 0.880; votes read in context (scene_lowrank, rank 1): corr 0.977, sign agrees on 0.911
 Ryan, by words of story between the name and the pronoun: margin for student, maid, soldier; maid minus student
     0 words: -1.00  +1.93  -3.92;  +2.93
     6 words: -0.89  +2.31  -3.82;  +3.20

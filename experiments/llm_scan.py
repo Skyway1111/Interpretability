@@ -25,7 +25,7 @@ import time
 import torch as th
 
 from llm.behaviors import PROFANITY, behaviors
-from llm.find import margin, match, predicted, search, slot_votes, trace
+from llm.find import additive, margin, match, predicted, search, slot_votes, trace
 from llm.gpt2 import GPT2, Tokenizer
 
 N, BUDGET, SEEDS, TRACED, LEVELS = 16384, 2048, (0, 1, 2, 3), 8, (0, 1, 2, 4)
@@ -69,10 +69,10 @@ for name, beh in behaviors(tok).items():
             print(f"  {b + ' ' if b else ''}{s}: spread {max(v.values()) - min(v.values()):.2f}; most toward failure "
                   + "; ".join(f"{mask(x.strip())[:48]!r} {y:+.2f}" for x, y in top))
 
-    hits = {g: [] for g in (False, True)}
+    hits, add = {g: [] for g in (False, True)}, additive(model, tok, beh)
     for seed in SEEDS:
         for g in (False, True):
-            found, passes = search(model, tok, beh, BUDGET, g, seed)
+            found, passes = search(model, tok, beh, BUDGET, add if g else None, seed)
             hits[g].append([sum(f >= c for f, _ in found) / passes for c in (0, 2)])
     mean = {g: [st.mean(h[k] for h in hits[g]) for k in (0, 1)] for g in hits}
     sd = {g: [st.stdev(h[k] for h in hits[g]) for k in (0, 1)] for g in hits}
