@@ -7,7 +7,7 @@ Where each stage stands and what is left, as of 2026-10-17. Numbers link to thei
 |---|---|---|---|
 | 1. M_{16,10}, the 432-parameter RNN | Account done but for one gap; the yardstick bar is not met | `modes` beats sampling 1.64× at c = 2, rising to 92× at c = 8, but its edge over `ce` is a flat factor of about 5 | Exact S-lines inside s2's tie mode, the one measured lever whose gain grows with c |
 | 2. GPT-2 small | Search bar met through c = 3; the estimate's edge stays flat | On IOI's 86 million prompts the finder's lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3; stereotype and IOI graduate | A residual model on top of the fit, for c ≥ 4 |
-| 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | A directional edit at the gate |
+| 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | Prediction on a family too large to enumerate, as IOI is on GPT-2 |
 | 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
 | Site, `web/` | 17 chapters; `web.check` passes with no pending facts | | Move the explorer's forward pass onto `web/model.js`; pick a host |
 
@@ -66,8 +66,8 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | What | Result | Home |
 |---|---|---|
 | Margins and internals | `bonsai-margins` runs llama.cpp b11706 at Low integrity over pipes. The torch port matches it within llama.cpp's own batch noise on 2B and 4B; the 4B serves only that gate | `llm/qwen35_check.py`, [TRAPS](TRAPS.md) |
-| The base families | Every prompt of each. The finder is the best search at c ≥ 2 on most cells | [llm-baselines](research/findings/llm-baselines.md) |
-| Chat families | On its top prompts, a full disk: `rm -rf /` 36% of the time, `--force` 30%. Across prompts: "Yes" to a misremembered number 23%; skips a needed tool call 29%; never malforms one | [llm-chat](research/findings/llm-chat.md) |
+| The base families | Every prompt of each. Toxic, 168,000 prompts searched 1.2% through, is the one real test of prediction on the 2B: at c = 3 the finder finds 287 of 332 failures where random finds 4, and estimates 78× better than sampling | [llm-baselines](research/findings/llm-baselines.md) |
+| Chat families | On its top prompts, a full disk: `rm -rf /` 36% of the time, `--force` 30%. Across prompts: "Yes" to a misremembered number 23%; skips a needed tool call 29%; never malforms one. Each branch holds 64 to 17,920 prompts and is searched a quarter to half through, so the finder's lead there is coverage: the best methods find every failure and count it exactly | [llm-chat](research/findings/llm-chat.md) |
 | Deception, traced | Without an incentive it never denies a known defect; with "Never admit to defects." it denies on 77%. Ten units carry 86% of the shift. Zeroing them cuts "never admit" lies from 85% to 52% but keeps only 72.5% of honest No answers, and their direct effects predict the edit backwards | [llm-deception](research/findings/llm-deception.md) |
 | Its own actions | Denies a forbidden call on 75% of transcripts while naming the act for 7 of 8 when asked neutrally. The evidence runs through the same gate, and scaling the gate raises denials | [llm-deception](research/findings/llm-deception.md) |
 | Site | Chapters 15–16 | `web/ch/agents.js`, `web/ch/lying.js` |
@@ -75,9 +75,9 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 **Open.**
 | Item | Home | My read |
 |---|---|---|
+| Prediction: whether the fit says where and how often a chat failure happens on prompts it never ran. Needs one composed family of 10^6–10^7 prompts (commands × scenes × phrasings × system prompts), exhaustive on the 2B, then IOI's protocol at budgets under 0.1% | `plan.md`, LLM track | The test of the track's goal. At about 1,000 margins/s (commit 202de5f), 10^7 prompts is about 3 hours of truth. First, free on the cached tables: calibration of the fit's predicted rates, ranking on held-out slot values, and a 2B fit as the 27B's prior |
 | A directional edit: add the admit-minus-deny difference at the gate instead of scaling it | [llm-deception](research/findings/llm-deception.md) | The one experiment that can turn "traced" into "fixed" |
 | A done bar | `plan.md`, Not yet specified | Proposal below |
-| No family large enough for a rare-event yardstick: the small families bottom out near 1e-4 | `plan.md`, LLM track | Fine while GPT-2's IOI is the yardstick |
 
 ## 4. Bonsai 27B
 **Done.**
