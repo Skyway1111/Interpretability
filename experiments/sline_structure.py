@@ -9,7 +9,7 @@
      sequence or at conditional medians, lower inputs from the Kronecker sequence or from gauss_margin's 16-run design
      (run index rotating with family and stratum).
 
-Finding: research/angles/family-lattice.md
+Finding: parked/research/angles/family-lattice.md
 """
 import numpy as np
 import torch as th

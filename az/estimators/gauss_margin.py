@@ -3,7 +3,7 @@
 Input space factors as: the family (p, q, r), uniform over 720; the third-largest value T and the two top gaps, with the exact
 order-statistic density 720 phi(T + g1 + g2) phi(T + g2) phi(T) Phi(T)^7; and the seven lower inputs, i.i.d. N(0, 1) truncated
 above at T, one per free position. The first two are integrated by quadrature on a (T, g1, g2) grid with exact bin masses.
-Over the lower inputs the margin l_q - max other is taken as Gaussian (research/angles/margin-gaussian.md), with mean and sd
+Over the lower inputs the margin l_q - max other is taken as Gaussian (parked/research/angles/margin-gaussian.md), with mean and sd
 from a 16-run design that places the largest lower input at quantiles of its law, since the margin turns sharply when it nears
 T, and the other six about their mean below it (lower_inputs). Within a cell mu varies about linearly over (T, g1, g2), which
 adds a' C a to the margin's variance (a: mu's gradient between neighbouring nodes, C: the cell's covariance).

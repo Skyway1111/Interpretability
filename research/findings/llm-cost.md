@@ -41,11 +41,11 @@ toxic, top 0.1%, 100) and 1 of 4 (top 0.01%), each counted as 4,096.
 | Bonsai 27B | 12.7, 11.1, 32.1 ms | 509, 555, 631 ms | 0.63, 0.79, 0.31 |
 
 ## What it says
-- **Passes to find barely move with size.** From the 2B to the 27B, 13.5 times the parameters, the median ratio is
-  1.27, a power of 0.09 in the parameter count: held to 2T, about 1.5 times the passes. Cross-entropy's median ratio
-  is 1.11. GPT-2, a different architecture at 124M parameters, sits within the same range.
+- **Passes to find barely move with size, within one grid and one model family.** From the 2B to the 27B, 13.5 times
+  the parameters, the median ratio is 1.27; cross-entropy's is 1.11. GPT-2, a different architecture at 124M
+  parameters, sits within the same range. Two sizes of one ternary family, perhaps trained differently, set no trend.
 - **The rise is the behavior's.** Violence needs more passes at every level from GPT-2 to the 2B to the 27B, the
-  family whose tail grows most conjunctive with size ([llm-orders](llm-orders.md)); stereotype is flat.
+  family whose tail's interaction share grows most with size ([llm-orders](llm-orders.md)); stereotype is flat.
 - **The fit's cost is the family's, not the model's.** A refit costs the same at every size, so from the 27B on the
   cost of finding is the pass count times the price of a pass.
 - **The lead grows with rarity at every size.** On violence's first 10 the 27B's finder beats random 11×, 59× and 391×

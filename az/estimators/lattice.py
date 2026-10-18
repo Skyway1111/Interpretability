@@ -1,7 +1,7 @@
 """Family-stratified lattice: enumerate the 720 families, stratify the top three by their exact order-statistic laws, and
 cover the rest with a Kronecker lattice; average the model's correctness over the nodes.
 
-Input space factors exactly (research/angles/margin-gaussian.md): the family (p, q, r), uniform over 720; T, the 3rd largest
+Input space factors exactly (parked/research/angles/margin-gaussian.md): the family (p, q, r), uniform over 720; T, the 3rd largest
 value; M given T, the larger of two N(0, 1) values above T; S given (T, M), N(0, 1) restricted to (T, M); and seven lower
 inputs i.i.d. N(0, 1) truncated above at T. Per family, k_T x k_M strata of equal mass in (T, M | T); one node per stratum,
 its position in the stratum, S and the lower inputs from Roberts' Kronecker sequence over the (family, stratum) index,

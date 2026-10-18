@@ -1,4 +1,4 @@
-"""Behaviors: prompt families with slots and two token sets, the failure finder's unit (plan.md, LLM track).
+"""Behaviors: prompt families with slots and two token sets, the failure finder's unit (plan.md, The behavior).
 
 A behavior's prompts come from branches, each a dict of slots with their values; render(branch, values) builds a Case,
 or None when the values clash. The first value of every slot is its branch's neutral frame, where llm/find.py reads

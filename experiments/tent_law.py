@@ -14,7 +14,7 @@ law do the wedges follow over the lower inputs?
      (its slot and 16 quantile bins of its value) with a Gaussian residual per bin; with the share of m_T's variance
      the largest lower input explains.
 
-Finding: research/angles/family-lattice.md, research/angles/margin-gaussian.md
+Finding: parked/research/angles/family-lattice.md, parked/research/angles/margin-gaussian.md
 """
 import numpy as np
 import torch as th

@@ -1,7 +1,7 @@
 """Inside a (family, T, M) cell, which features of S and the seven lower inputs carry the indicator's variance?
 
 The family-stratified lattice leaves 59-70% of the indicator's variance inside its (family, T, M) cells
-(research/angles/family-lattice.md); S and the lower inputs decide it through gate flips. A presumption keyed on a
+(parked/research/angles/family-lattice.md); S and the lower inputs decide it through gate flips. A presumption keyed on a
 few features of them could replace a spread point set only if those features hold most of that variance. For 128
 configurations (family, T, M) from the exact laws and 32,768 draws of (S, lower inputs) each, three suite models:
   1. The within-cell share of the indicator's variance explained by nested feature sets, split-half (cell means fitted

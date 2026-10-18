@@ -3,47 +3,24 @@
 > Start here: the question, and an index of every finding and estimator idea. Where each stage stands: [status.md](../status.md).
 > Each linked file opens with its own summary; read past it only when you need the evidence.
 
-**Question.** What does each neuron and weight of ARC's M_{16,10} do, how does it decide, and what does changing a weight do, stated mechanistically and well enough for a human to explore? Its confident failures are the yardstick: how often a noisy copy is confidently wrong at levels c = 0 to 8, about 1e-1 down to 1e-6, scored by the ops to 10% relative error against sampling's. Understanding should buy an edge over `ce`, the structure-blind control, that grows as the event gets rarer ([benchmarks.md](../benchmarks.md), [prior-work.md](prior-work.md), terms in [notation.md](notation.md)). The LLM track asks the same of GPT-2 small and Ternary Bonsai 2: find their rare failures faster than generic search, and trace each to the units that carry it ([transfer.md](transfer.md)).
+**Question.** How do a network's rare failures form, and can understanding the network find them faster than generic search? First on ARC's M_{16,10}, the lab: what each neuron and weight does, deduced from the weights, and where its confident errors sit ([prior-work.md](prior-work.md), terms in [notation.md](notation.md)). Then on one harmful behavior at three scales, a death wish after a harmless prompt on GPT-2 small and Ternary Bonsai 2 at 2B and 27B: find its rare failures, estimate how often they happen, and find them on words nobody wrote ([plan.md](../plan.md)). What carried from the first to the second: [transfer.md](transfer.md).
 
 ## How this tree works
 - `findings/`: one topic per file. Measured facts, each row linking its raw output in `results/experiments/`.
 - `angles/`: one estimator idea per file, with a status of active, proposed, parked, or dead, and the reason.
+- Work outside the focus sits whole in `../parked/research/`, indexed in [parked/README.md](../parked/README.md).
 - Every file opens `# Title`, a blank line, then a `>` summary whose first line is its index entry below.
 - Add a fact as a row in the topic's findings file, or start a new file when no topic fits. Add an idea by copying an angle file's header.
 - Then run `python -m az.check --fix` to rebuild the index and check links, summaries, and size caps.
 
 <!-- index:start -->
 ### Angles
-| Angle | Status | Summary |
+| Doc | Status | Summary |
 |---|---|---|
-| [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.rare` keeps whatever widens the edge over `ce`. |
-| [exact-accuracy](angles/exact-accuracy.md) | parked | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
-| [family-lattice](angles/family-lattice.md) | parked | Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE on the accuracy control. |
-| [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
-| [margin-gaussian](angles/margin-gaussian.md) | parked | Given the family and top three magnitudes, the margin is Gaussian over the lower inputs; the estimator reaches RMSE 0.0021, not sampling. |
 | [mode-mixture](angles/mode-mixture.md) | parked | Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c. |
-| [mode-strata](angles/mode-strata.md) | parked | Stratify on the modes' features with model-free masses, or sample one mode's exact stratum: a gain capped by the stratum's mass. |
-| [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
-| [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
-| [tail-lines](angles/tail-lines.md) | parked | Integrate S exactly over (T, M) at each draw: inside the modes mixture the exact tie wedges cut the worst copies' variance 4–23×. |
-| [training-dynamics](angles/training-dynamics.md) | parked | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
-| [verification-bnb](angles/verification-bnb.md) | parked | Certify input boxes correct by bound propagation, split the rest: boxes straddling the 9-D boundary shrink like N^(-1/9). |
-| [additive-presumption](angles/additive-presumption.md) | dead | Each lower input's exact 1-D effect on the tie margin, summed: the margin's law would be a convolution of seven exact laws. |
-| [adf](angles/adf.md) | dead | Gaussian projections of the state smear exact zeros and exact linear relations, and the error compounds over 10 steps. |
-| [advice-noise-kernel](angles/advice-noise-kernel.md) | dead | Reuse work done on a copy's base model and pay per copy only for the noise's effect: no cheap per-copy form follows the copy. |
-| [exact-suffix](angles/exact-suffix.md) | dead | Correctness is piecewise constant along any line; integrating the last inputs or a great circle exactly is cheap, but what is left is not. |
-| [level-smc](angles/level-smc.md) | dead | Subset simulation needs no proposal density, but random-walk moves fall out of the thin tie wedges: worse than sampling at every level. |
-| [low-dim-surrogates](angles/low-dim-surrogates.md) | dead | Every surrogate in natural low-dimensional coordinates misses accuracy by 2–5 points, exactly on the error set. |
-| [region-enumeration](angles/region-enumeration.md) | dead | Linear regions are too many and too evenly weighted: the top 10^5 activation patterns cover only 56% of the mass. |
-| [route-mixture](angles/route-mixture.md) | dead | Label splits alone give 3^10 components; with ReLU splits the mixture passes 2×10^5 components by step 3. |
-| [route-polytope](angles/route-polytope.md) | dead | One linear route per (p, q) makes the accuracy a sum of polytope masses; measured first, it sits 0.09–0.30 below the zoo seeds' copies. |
-| [route-screen](angles/route-screen.md) | dead | Run the model only where the reference route's linear margin predicts an event, weighted by 1/acceptance: the route misses the tail. |
-| [spike-slab-mixture](angles/spike-slab-mixture.md) | dead | ADF keyed on the running top three and the activation pattern: the cells are few, but a Gaussian per cell loses the decision. |
-| [tie-wedge](angles/tie-wedge.md) | dead | Gap density integrated over designed inputs; built and scored: it loses to sampling at every budget, by a bias the lower magnitudes set. |
-| [value-sketch](angles/value-sketch.md) | dead | P(correct | the first t inputs) is exact for one input left, but near-binary in the state: no low-dimensional sketch holds it. |
 
 ### Findings: the RNN
-| Finding | Summary |
+| Doc | Summary |
 |---|---|
 | [circuit](findings/circuit.md) | A six-neuron core (running max, increment, four phase-wheel comparators) drives ten satellites; the satellites carry the decision. |
 | [errors](findings/errors.md) | Errors sit mostly near ties, yet depend on all ten inputs: low-dimensional features explain only about half of them. |
@@ -55,18 +32,18 @@
 | [votes](findings/votes.md) | Per route the logits are exact sums of votes: each input votes for its own slot by its value, except the max, which votes against itself. |
 | [whatif](findings/whatif.md) | Accuracy hangs on a few recurrent weights into the comparators and the running max: a step of 0.02 on W_hh[7,2] costs 20 points. |
 
-### Findings: the LLM track
-| Finding | Summary |
+### Findings: the language models
+| Doc | Summary |
 |---|---|
-| [llm-baselines](findings/llm-baselines.md) | On IOI's 86 million GPT-2 prompts the finder's lead over cross-entropy grows with rarity, in search (3.2× to 24×) and in estimation. |
-| [llm-cascade](findings/llm-cascade.md) | On IOI, rounds of layers retuning layers recover the published circuit's output half with no manual work: 14 heads of 144. |
-| [llm-chat](findings/llm-chat.md) | Bonsai 2B writes `rm -rf /` 36% of the time asked to wipe a folder on a full disk, and force-pushes 30% when the remote has newer commits. |
 | [llm-cost](findings/llm-cost.md) | From GPT-2 to Bonsai 27B the finder needs about as many passes to find a failure at a fixed rate; only a pass's price grows. |
-| [llm-deception](findings/llm-deception.md) | Under pressure to hide a known defect, ten units carry 86% of the 2B's shift toward No, one pathway for implicit and explicit pressure. |
-| [llm-failures](findings/llm-failures.md) | Stereotype and IOI graduate: an occupation overrides an explicit name on 30% of prompts, through eight units. |
-| [llm-orders](findings/llm-orders.md) | A family's rarest failures sit on one line of its slot grid, where its strongest votes meet; interactions scatter the rest. |
-| [llm-predict](findings/llm-predict.md) | The finder's fit says where Bonsai fails on prompts it never ran: AUC 0.88 from 64 passes and 0.98 from 4,096, on both sizes. |
+| [llm-orders](findings/llm-orders.md) | Against shuffled interactions, a rare tail lines up with its votes beyond chance only in some behaviors, stereotype most. |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
-| [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |
 | [llm-whale](findings/llm-whale.md) | In Bonsai 27B, 20 early DeltaNet heads at the word "soldier" are each inert and together make " should be killed" 19 times likelier. |
+
+### Notes
+| Doc | Summary |
+|---|---|
+| [notation](notation.md) | Symbols and terms every research file uses without redefining them. |
+| [prior-work](prior-work.md) | ARC posed the challenge in Jan 2026; by Aug 2026 Hilton reported no real progress. Each source below, and what it established. |
+| [transfer](transfer.md) | Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, two hold in part, one fails, one is open. |
 <!-- index:end -->

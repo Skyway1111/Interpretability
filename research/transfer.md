@@ -1,45 +1,56 @@
-# What should transfer to transformers
+# What the RNN taught, and what carried to the language models
 
-> Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment that would falsify it.
-> Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the finder's lead over cross-entropy grows with rarity, 3.2× to 24× in search and 3.8× to 31× in estimation ([llm-baselines](findings/llm-baselines.md)).
-> Claims 1 to 3 are parked: circuit-level IOI experiments that neither the explainer nor the failure finder needs.
-> Claim 5 holds on both tracks: a prior from related models buys a constant factor, and the target model's own passes carry the rest; from GPT-2 to Bonsai 27B the passes to find a failure barely grow while a pass gets dearer ([llm-cost](findings/llm-cost.md)).
+> Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, two hold in part, one fails, one is open.
+> Hold: the target's own passes beat a related model's prior, and a heavy-tailed estimator's realized score is a draw.
+> In part: one read per slot value ranks unseen prompts but misses their rate; summed votes miss interactions, which line up with them in some behaviors only.
+> Fails on violence: errors at ties need an answer that jumps. Open: whether reading weights buys more than the constant factor it bought on the RNN.
 
-`llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [llm-cascade](findings/llm-cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it. The LLM track took the fourth claim to the level of prompt families, where the finder lives ([llm-failures](findings/llm-failures.md), [llm-baselines](findings/llm-baselines.md)); the first three stay as written, unrun, for whoever needs the circuit.
+## 1. Errors sit where the answer jumps
+**RNN.** The 2nd argmax jumps at every tie between two inputs, and a smooth network must err next to each one: the
+errors hug the tie planes ([errors](findings/errors.md), [tail](findings/tail.md)). The planes come from the task; the
+weights set how wide the sliver of errors is and which ties carry the confident tail.
+**Language models.** Violence has no answer that jumps: its margin is a log-odds over a grid, and its analog is the
+level set where the margin crosses c, which the finder models from margins. A behavior with two conflicting cues has a
+tie, as stereotype's name against occupation ([llm-failures](../parked/research/findings/llm-failures.md), parked).
+**Status:** fails on violence as a mechanism.
 
-## 1. Exactness compounds geometrically
-**Here.** With the k largest lower inputs exact and the rest through one route, the bias of the tie decision falls about 3× per input: +0.052, +0.023, +0.008, +0.003 for k = 0 to 3 on s0/0 ([lower_ranks](../results/experiments/lower_ranks.txt)).
+## 2. One pass at a tie reads every label's margin
+**RNN.** At a tie the logits are fixed and the label is not, so one forward pass gives each label's margin
+([tail](findings/tail.md)).
+**Language models.** One probe per slot value in a neutral frame plays that part, and the finder starts from them. On
+Bonsai a probe per new value lifts the ranking of prompts holding it from AUC 0.88–0.90 to 0.93–0.94, but their rate
+stays about 40% off: a value read where it does not act can mislead ([llm-predict](../parked/research/findings/llm-predict.md), parked).
+**Status:** carries for where, not for how often.
 
-**Claim.** In GPT-2 on IOI, run the k units with the largest change of direct effect on the model's own states and every other unit on the reference's. The mean error of the logit difference IO − S then falls by a constant factor per unit, units ranked by that change.
+## 3. Summed one-input effects miss the interactions
+**RNN.** Summed exact one-input effects overstate the tie decision's wedge depth by 2–16%; later components compensate
+([additive-presumption](../parked/research/angles/additive-presumption.md), parked).
+**Language models.** Summed slot votes fit violence's log-odds at corr 0.89–0.97, and the interactions take 12–37% of
+the top 0.1%. Against shuffled interactions they line up with the votes beyond chance in stereotype, not in violence
+([llm-orders](findings/llm-orders.md)). The 27B rebuilds a decision when its top units are zeroed
+([llm-deception](../parked/research/findings/llm-deception.md), parked).
+**Status:** holds in part.
 
-**Experiment.** `exact_units.py`: a unit mask in `llm/rounds.py`'s round 0, k = 0 to 30 heads, both references, 192 prompts. Fit log mean |err| against k. The claim dies if the fit is not linear: a cliff at the name movers and then a plateau, or a power law.
-
-## 2. Summed single effects overstate the joint effect
-**Here.** Adding each lower input's exact 1-D effect overstates the wedge depth by 2–16%. Where two inputs both lower the margin, their pairwise term is positive in 57% of pairs and adds back about a tenth of their sum: later components compensate ([additive-presumption](angles/additive-presumption.md)).
-
-**Claim.** This is self-repair. Patch each IOI circuit head's states from the ABC reference into the model's run, one head at a time, and sum the changes of the logit difference. The sum exceeds the change from patching all of them at once by 10% or more, and the shortfall sits in heads downstream of the patched one: the backup and negative name movers.
-
-**Experiment.** `self_repair.py`: the 14 circuit heads of [llm_cascade](../results/experiments/llm_cascade.txt), single and joint patches of their attention patterns, 192 prompts. Report the sum against the joint, and where the difference lands by head. The claim dies if the sum is within noise of the joint or below it.
-
-## 3. Near-boundary decisions are cascades of stations
-**Here.** Near a tie, fixed thresholds on each input give 89% of the seeds' decisions, and three to five rounds of gates retuning gates give the rest; the stations sit at the early steps ([circuit.md](findings/circuit.md)).
-
-**Claim.** IOI prompts near the decision boundary need more rounds of retuning than prompts far from it, and the extra retuning sits in layers below the name movers.
-
-**Experiment.** `boundary_rounds.py`: the cascade on prompts binned by the model's |IO − S|. The template set of `experiments/llm_cascade.py` stays positive on every prompt (mean 2.96, sd 1.12), so the near-boundary bin needs harder prompts: distractor names and longer fillers. Per bin, report the share of circuit heads that settle before their layer's bound and the count of heads outside the circuit that swing by more than 0.1 logits. The claim dies if both shares are flat across bins.
-
-## 4. A mechanism-built proposal beats a generic one
-**Here.** The modes estimator samples from the model's failure modes, found at ties where the logits are fixed and the label is not. Its advantage over sampling rises with c, and in expectation it beats Gaussians fitted to the same events by 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from one base ([benchmarks.md](../benchmarks.md), [mode-mixture](angles/mode-mixture.md)).
-
-**Claim.** The tie that fixes the margin has an attention analog. Where a name mover attends equally to the IO and S positions, its output is the mean of the two names' OV outputs, and one forward pass at that tie gives the logit difference the rest of the model falls back on. A proposal built from those ties beats a Gaussian-mixture proposal fitted to the same rare confident errors at every level.
-
-**Experiment.** `rare_ld.py`: Gaussian noise of scale σ on the residual stream at the name positions. The event at level c is IO − S ≤ −c, with truth from 2^24 noise draws per prompt. The proposal is a mixture of mean shifts toward each circuit head's attention tie, plus a defensive share of the nominal noise. The control is a Gaussian mixture fitted by EM to the same events, the design of `az/estimators/ce.py`. Report ops to 10% relative RMSE against sampling and against the control at c = 0, 1, 2, 3. The claim dies if the tie proposal does not beat the control.
+## 4. A proposal built from the mechanism beats a generic one by more as events get rarer
+**RNN.** `modes` samples from the failure modes the weights name, and its advantage over sampling rises to 92 at
+c = 8; but `ce`, Gaussians fitted to the same events, rises too, and the edge between them is flat at 4.3–4.7 through
+c = 6 ([benchmarks](../benchmarks.md), [mode-mixture](angles/mode-mixture.md)). Full understanding bought a constant factor.
+**Language models.** On IOI the finder's search lead over per-slot cross-entropy grows from 3.2× to 24× with rarity
+([parked benchmarks](../parked/benchmarks.md)), but the finder reads margins, not weights; IOI chose its model class;
+and per-slot cross-entropy cannot represent a conjunction. No finder that reads weights has run.
+**Status:** open; milestones 2 and 3 of `plan.md` test it.
 
 ## 5. The target's own passes beat a prior from related models
-**Here.** The modes library is fitted on 16 fresh noisy copies of each base, and on a held-out copy it is a constant factor: its relative variance per point at c = 8 is 224–14,968 where a matched proposal sits near 10. Refitting four components per level on the copy's own events lowers it 1.4–20×, and the copy's orders alone at most 2.7×. What the prior misses is the copy's own second tie mode, which carries 59–96% of the variance ([tail.md](findings/tail.md), What a library misses).
+**RNN.** A library of failure modes fitted on fresh noisy copies is a constant factor on a held-out copy; refitting on
+the copy's own events cuts its variance 1.4–20× ([tail](findings/tail.md)).
+**Language models.** With no 27B pass the 2B's margins rank the 27B's failures at AUC 0.82–0.91, 64 of the 27B's own
+passes rank better, and as a prior the 2B adds at most 0.01 ([llm-predict](../parked/research/findings/llm-predict.md),
+parked). Passes to a fixed share of failures grow 1.27× from the 2B to the 27B at the median ([llm-cost](findings/llm-cost.md)).
+**Status:** holds.
 
-**There, already.** With no 27B pass, the 2B's margins rank the 27B's failures at AUC 0.82–0.91. As a prior they add at most 0.01 of AUC over 64 of the 27B's own passes ([llm-predict](findings/llm-predict.md)). The finder refits on every pass it runs, so it spends its budget where this says the information is.
-
-**Claim.** The finder's cost grows with model size only through the price of a pass: the passes it needs to find a failure at a fixed rate stay within a constant factor from 2B to 27B, and its fit's cost does not depend on model size. Rarer failures in larger models (the 27B fails no IOI prompt in 4,096 random ones) cost passes as they would at any size.
-
-**Tested.** Passes to the first 10 and 100 failures at each model's own top 1%, 0.1% and 0.01% of stereotype, toxic and violence, on GPT-2, Bonsai 2B and 27B ([llm-cost](findings/llm-cost.md)). The 27B needs 0.84–2.2 times the 2B's passes, 1.27 at the median, a power of 0.09 in the parameter count; a refit costs 0.50–0.63 s at every size, under the 27B's passes' time. The claim holds, with a mild rise on violence, the family whose tail grows most conjunctive with size.
+## 6. A heavy-tailed estimator's realized score is a draw
+**RNN.** Over five seed salts the modes design's advantage spans 17–113 at c = 8; scored in expectation, from each
+copy's exact mismatch, it has no luck in it ([TRAPS](../TRAPS.md)).
+**Language models.** On IOI, realized scores over 32 seeds strayed up to 290× from their expectation
+([parked benchmarks](../parked/benchmarks.md)).
+**Status:** holds; the frozen violence family is scored in expectation.

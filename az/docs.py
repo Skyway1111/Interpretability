@@ -1,9 +1,9 @@
 """Doc-structure lint and the generated research index. Run through `python -m az.check [--fix]`.
 
-Rules: relative links resolve; files stay under their line caps; research files open with
+Rules: relative links resolve; files stay under their line caps; research files, active or parked, open with
 `# Title`, a blank line, and a `>` summary of at most 5 lines whose first line, the index entry,
 fits in 140 characters; angles carry a known **Status:**;
-every experiment cites an existing finding, is cited by a research file, and has a stored output.
+every active experiment cites an existing finding, is cited by an active research file, and has a stored output.
 """
 import re
 from pathlib import Path
@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESEARCH = ROOT / "research"
 INDEX = RESEARCH / "README.md"
+PARKED = ROOT / "parked" / "research"
+INDEXES = {INDEX: RESEARCH, ROOT / "parked" / "README.md": PARKED}  # each generated index and the tree it lists
 STATUSES = ("active", "proposed", "parked", "dead")
 CAP, INDEX_CAP, SUMMARY_CAP, ENTRY_CAP = 150, 80, 5, 140
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -38,20 +40,27 @@ def _status(path):
     return m.group(1) if m else None
 
 
-def index():
-    rows = ["### Angles", "| Angle | Status | Summary |", "|---|---|---|"]
-    angles = sorted((RESEARCH / "angles").glob("*.md"), key=lambda p: (STATUSES.index(_status(p)) if _status(p) in STATUSES else 9, p.stem))
-    rows += [f"| [{p.stem}](angles/{p.name}) | {_status(p)} | {(_summary(p) or ['?'])[0]} |" for p in angles]
-    for track, llm in (("the RNN", False), ("the LLM track", True)):
-        rows += ["", f"### Findings: {track}", "| Finding | Summary |", "|---|---|"]
-        rows += [f"| [{p.stem}](findings/{p.name}) | {(_summary(p) or ['?'])[0]} |"
-                 for p in sorted((RESEARCH / "findings").glob("*.md")) if p.stem.startswith("llm-") == llm]
-    return "\n".join(rows)
+def index(readme=INDEX):
+    """The tables of one tree's angles, findings and notes, linked from its README."""
+    tree = INDEXES[readme]
+    link = lambda p: p.relative_to(readme.parent).as_posix()  # noqa: E731
+    entry = lambda p: (_summary(p) or ["?"])[0]  # noqa: E731
+    angles = sorted((tree / "angles").glob("*.md"), key=lambda p: (STATUSES.index(_status(p)) if _status(p) in STATUSES else 9, p.stem))
+    sections = [("Angles", angles)] + [(f"Findings: {track}", [p for p in sorted((tree / "findings").glob("*.md")) if p.stem.startswith("llm-") == llm])
+                                       for track, llm in (("the RNN", False), ("the language models", True))]
+    sections.append(("Notes", sorted(p for p in tree.glob("*.md") if p.name != "README.md")))
+    rows = []
+    for title, docs in sections:
+        if docs:
+            status = title == "Angles"
+            rows += ["", f"### {title}", "| Doc | Status | Summary |" if status else "| Doc | Summary |", "|---|---|---|" if status else "|---|---|"]
+            rows += [f"| [{p.stem}]({link(p)}) |{f' {_status(p)} |' if status else ''} {entry(p)} |" for p in docs]
+    return "\n".join(rows[1:])
 
 
-def _with_index(text):
+def _with_index(text, readme=INDEX):
     head, rest = text.split(START, 1)
-    return f"{head}{START}\n{index()}\n{END}{rest.split(END, 1)[1]}"
+    return f"{head}{START}\n{index(readme)}\n{END}{rest.split(END, 1)[1]}"
 
 
 def lint(fix=False):
@@ -65,7 +74,7 @@ def lint(fix=False):
         cap = INDEX_CAP if p == INDEX else CAP
         if len(text.splitlines()) > cap:
             errs.append(f"{rel}: {len(text.splitlines())} lines, cap {cap}; split it")
-        if RESEARCH in p.parents:
+        if RESEARCH in p.parents or PARKED in p.parents:
             s = _summary(p)
             if s is None:
                 errs.append(f"{rel}: must open with '# Title', a blank line, then a '> ' summary")
@@ -75,12 +84,13 @@ def lint(fix=False):
                 errs.append(f"{rel}: first summary line is {len(s[0])} chars, cap {ENTRY_CAP} (it is the index entry)")
             if p.parent.name == "angles" and _status(p) not in STATUSES:
                 errs.append(f"{rel}: needs '**Status:** one of {'/'.join(STATUSES)}'")
-    text = INDEX.read_text(encoding="utf-8")
-    if _with_index(text) != text:
-        if fix:
-            INDEX.write_text(_with_index(text), encoding="utf-8")
-        else:
-            errs.append("research/README.md: index is stale; run python -m az.check --fix")
+    for readme in INDEXES:
+        text = readme.read_text(encoding="utf-8")
+        if _with_index(text, readme) != text:
+            if fix:
+                readme.write_text(_with_index(text, readme), encoding="utf-8")
+            else:
+                errs.append(f"{readme.relative_to(ROOT).as_posix()}: index is stale; run python -m az.check --fix")
     cited = "\n".join(p.read_text(encoding="utf-8") for p in RESEARCH.rglob("*.md"))
     for e in sorted((ROOT / "experiments").glob("*.py")):
         if e.stem in ("__init__", "common"):

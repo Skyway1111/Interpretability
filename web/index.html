@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rogue waves: where a tiny neural network fails, why, and what carries over to GPT-2</title>
+<title>Rogue waves: where a tiny neural network fails, and why</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,14 +12,14 @@
   <div class="wrap">
     <h1>Rogue waves</h1>
     <p class="lede">A rogue wave is a giant that seems to come from nowhere on an ordinary sea. It is made of ordinary waves that happen to line up. Neural networks have them too: rare, confident failures built out of ordinary parts.</p>
-    <p class="lede">This page takes apart the smallest network that has them, 432 numbers that find the second-largest of ten, until you can see what every part does, where its rogue waves come from, and what we still cannot explain. Then it goes looking for the same shapes in GPT-2, and in a chat model that can act.</p>
+    <p class="lede">This page takes apart the smallest network that has them, 432 numbers that find the second-largest of ten, until you can see what every part does, where its rogue waves come from, and what we still cannot explain.</p>
     <p class="live">Everything about the small network is computed live in your browser from its 432 numbers.</p>
     <nav id="toc" aria-label="Contents"></nav>
   </div>
 </header>
 <main id="story"></main>
 <section id="coda"><div class="wrap">
-  <p><b>What carried over.</b> A decision is a margin between two answers. Failures sit just past a tie, where the margin crosses zero. The parts that make the decision add their votes, and where the votes stop simply adding, the giants come more often than adding predicts. That was true of 432 numbers, of GPT-2, and of a chat model with tools.</p>
+  <p><b>What you have seen.</b> A decision is a margin between two answers. Failures sit just past a tie, where the margin crosses zero. The parts that make the decision add their votes, and where the votes stop simply adding, the giants come more often than adding predicts.</p>
   <p>To poke at the small network yourself, <a href="explorer/index.html">the explorer</a> lets you click any cell or weight, edit any input, and watch the cascade behind any answer.</p>
 </div></section>
 <footer><div class="wrap">Built from <code>research/findings/</code>; every quoted number comes from a committed experiment you can rerun. Every figure of the small network is computed from its weights as you watch.</div></footer>
@@ -50,13 +50,6 @@
 <script src="ch/tail.js"></script>
 <script src="ch/break.js"></script>
 <script src="ch/limits.js"></script>
-
-<script>Story.part('bigger-seas', { kicker: 'Part four', title: 'Bigger seas', html: `
-  <p>GPT-2 has over a hundred million weights, and a chat model with tools has billions. Nobody reads those cells one by one. But the shapes carry: a decision is a <b>margin</b>, failures sit just past a tie line, and cheap votes point at where the line falls. This part follows those shapes as far as they go, and marks where they stop.</p>` });</script>
-<script src="ch/gpt2.js"></script>
-<script src="ch/rarer.js"></script>
-<script src="ch/agents.js"></script>
-<script src="ch/lying.js"></script>
 <script>Story.start();</script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 > ARC posed the challenge in Jan 2026; by Aug 2026 Hilton reported no real progress. Each source below, and what it established.
 > Known so far: running-max neurons and comparators (ARC), an empirical linear fit for four comparators, and a phase-wheel readout (comments). On M_{4,3}, ARC's own estimators reached 3–5% RMSE against sampling's 0.8% at equal ops, so matching sampling on M_{16,10} would be new.
+> For language models: gradient importance sampling beats activation extrapolation (Wu & Hilton), and rare-behavior risk extrapolates with query count (Jones et al.).
 
 The origin: Hilton's question, [hilton-question.png](hilton-question.png). Local copies in `_ext/` (gitignored; re-fetch from the URLs below).
 
@@ -17,3 +18,5 @@ The origin: Hilton's question, [hilton-question.png](hilton-question.png). Local
 | [Hilton, IPAM talk](https://www.youtube.com/watch?v=N0hhsESjKEs) (transcript `_ext/talk.txt`) | Mechanistic ≠ human understanding; running inputs through the model is fine if what you conclude is deductive |
 | [Cammarata, Neural Networks Are Already Clean](https://already-clean.goodfire.com/essay.md) | Neurons as control flow and routes; explanations that can lose; agents doing normal science at scale |
 | [Hilton, Cammarata et al., Understanding RL Vision](https://distill.pub/2020/understanding-rl-vision/) | Model editing as quantitative validation of an interpretation |
+| [Wu & Hilton, Estimating the Probabilities of Rare Outputs in Language Models](https://arxiv.org/abs/2410.13211) (Oct 2024) | Low-probability estimation on small transformers under independent-token input distributions: importance sampling (ITGIS, gradient-reweighted tokens per position; MHIS, a Metropolis–Hastings chain with gradient proposals) beats activation extrapolation (QLD, GLD), and all beat sampling. ITGIS is the white-box proposal for words off the grid |
+| [Jones et al., Forecasting Rare Language Model Behaviors](https://arxiv.org/abs/2502.16797) (Feb 2025) | Per-query elicitation probabilities; the largest grows predictably with the number of queries, so risks forecast across three orders of magnitude of query volume. The deployment-scale form of "how often" |

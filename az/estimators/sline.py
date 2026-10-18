@@ -1,7 +1,7 @@
 """Exact S-lines over a family-stratified lattice: preintegrate the 2nd max's value, cover the rest by a Kronecker sequence.
 
 Along the line where only the 2nd largest value S moves between T and M, the model is piecewise linear in S and its error
-set is the two ends, the two near-tie wedges (research/angles/family-lattice.md). So P(correct | everything but S) is
+set is the two ends, the two near-tie wedges (parked/research/angles/family-lattice.md). So P(correct | everything but S) is
 computed exactly: the state before position q is fixed; from q on, each piece's state is affine in S, so each step's
 breakpoints are roots of 16 affine functions; at the end each piece's correct set is an interval, weighed by S's law
 N(0, 1) restricted to (T, M). Families are enumerated. (T, M | T) are stratified by equal conditional mass, K_T x K_M per

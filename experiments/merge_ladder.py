@@ -1,13 +1,13 @@
 """Certified merging in a route mixture: how many components does a given accuracy error cost?
 
-Routes with different linear maps cannot merge exactly (research/angles/route-mixture.md). The cheapest merge with a
+Routes with different linear maps cannot merge exactly (parked/research/angles/route-mixture.md). The cheapest merge with a
 measurable error: within each (family, record history) cell, force every gate whose deviation from the cell's majority
 is rarer than tau to the majority, and keep the rest as the input's own bits. The components are the distinct
 (cell, reduced pattern) keys that remain, and the error is the merged model's accuracy against the true one, on the
 same 2^22 inputs. Any certificate would bound this error from above, so the ladder bounds the component count a
 certified mixture needs from below. Three suite models.
 
-Finding: research/angles/route-mixture.md
+Finding: parked/research/angles/route-mixture.md
 """
 import torch as th
 

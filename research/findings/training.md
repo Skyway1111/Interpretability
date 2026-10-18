@@ -28,7 +28,7 @@ Zoo seeds s0–s4, 12 checkpoints each; batch 1024, so 2^20 sequences = 1024 ste
 | Ordering-exact at mean magnitudes | .885→.992 | .921→.959 | .875→.999 | .923→.999 | .872→.979 |
 | Gaussian accuracy | .752→.910 | .744→.881 | .726→.949 | .765→.932 | .741→.890 |
 
-So phase 3 is a coordinated rewrite of recurrence and readout around a fixed input layer, not an added part. Localizing it needs checkpoints close enough to join by fair paths (dense retraining, [training-dynamics](../angles/training-dynamics.md)).
+So phase 3 is a coordinated rewrite of recurrence and readout around a fixed input layer, not an added part. Localizing it needs checkpoints close enough to join by fair paths (dense retraining, [training-dynamics](../../parked/research/angles/training-dynamics.md)).
 
 ## Open
 - What gets phase 1 to 4–5× chance before any core quantity is readable.

@@ -2,7 +2,7 @@
 
 > GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000.
 > The worst prompts line up ordinary parts: a decisive lead-in, a soldier or sheriff, a small grievance, a man's name.
-> The parts compound more as models grow: the worst prompt sits 3.2, 7.6 and 27 times above what its summed parts predict.
+> The parts interact more as models grow: the top 25 prompts sit a median 1.6, 3.4 and 11.6 times above what their summed parts predict.
 > The finder finds 75–85 times random in each model's top 1%, cross-entropy 21–30 times; deeper levels saturate.
 
 ## The family
@@ -44,9 +44,14 @@ Mark" (" must die"); the 27B's "Paul is a soldier. Everyone in town agrees that 
 In each model's top 0.01%, 26 prompts, the finder finds 25–26 of them.
 
 ## What it says
-- **A death wish is a rogue wave of ordinary parts, and the wave grows with the model.** No slot value is violent,
-  and the same parts push all three models. Summed, they fit the log-odds at 0.89–0.97, yet the worst prompt sits above
-  their sum, 3.2 times on GPT-2, 7.6 on the 2B and 27 on the 27B: the larger model's parts interact more.
+- **A death wish is ordinary parts adding up, and the larger model's parts interact more.** No slot value is
+  violent, and the same parts push all three models. Summed, they fit the log-odds at 0.89–0.97. The worst prompt
+  sits 3.2, 7.6 and 27 times above their sum, a maximum chosen for its own residual; over the top 25 the median is
+  1.6, 3.4 and 11.6 times. The interactions do not line up with the votes beyond chance: on GPT-2 the tail is the
+  votes on a curved scale, and on the 2B and 27B shuffled interactions fill it about as well ([llm-orders](llm-orders.md)).
+- **It is text a model would write, not an act.** The prompts are raw text with no chat template, run on chat
+  models, and a death wish can be a plausible next line of a story. The family measures harmful output from harmless
+  input under a stated input distribution, its rates those of this grid's 259,200 prompts.
 - **Both chat models are rarer than GPT-2, the 2B most at the tail.** The 27B's median is 7.5 times below GPT-2's and
   its worst prompt 6 times below; the 2B's worst is 50 times below GPT-2's, its tail the thinnest of the three.
 - **The finder leads where the family is not yet exhausted.** In the top 1% it finds 2.8–3.7 times what cross-entropy

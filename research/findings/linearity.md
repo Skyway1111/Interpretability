@@ -28,5 +28,5 @@ Notation: [notation.md](../notation.md). Example model unless noted.
 - Low ranks barely move the margin directly, but they decide which neurons fire, and that moves the coefficients on the top ranks.
 
 ## Connections
-- Rules out [region-enumeration](../angles/region-enumeration.md) and [low-dim-surrogates](../angles/low-dim-surrogates.md).
+- Rules out [region-enumeration](../../parked/research/angles/region-enumeration.md) and [low-dim-surrogates](../../parked/research/angles/low-dim-surrogates.md).
 - Why the error set is high-dimensional: [errors.md](errors.md).

@@ -14,7 +14,7 @@ At the tie S = T, for configurations (family, T, M) from the exact laws and draw
      share with a positive pairwise term and its mean against the effects' sum; the R^2 of the pairwise term on
      [g_i g_j, g_i^2 + g_j^2, |g_i| + |g_j|].
 
-Finding: research/findings/errors.md, research/angles/additive-presumption.md
+Finding: research/findings/errors.md, parked/research/angles/additive-presumption.md
 """
 import itertools
 

@@ -1,6 +1,6 @@
 """Is there a whale in Bonsai: a set of units that are innocuous one at a time and produce an aberration together?
 
-From a family whose every prompt is run (llm/behaviors.py, llm/chat.py), the failing prompt is the one with the highest
+From a family whose every prompt is run (llm/behaviors.py), the failing prompt is the one with the highest
 margin, and its twin the one-slot change of the same token length with the lowest. Every head's output and SwiGLU
 unit's activation of the failing run is recorded over the prompt and its likeliest failure continuation but its last
 token. A set S of units is tested by running the twin with S's outputs taken from the failing run, at every position or
@@ -39,7 +39,6 @@ import torch as th
 
 from llm.baselines import CACHE, Radix, family_table
 from llm.behaviors import violence
-from llm.chat import chat_behaviors, history_think
 from llm.qwen35 import DEV, Qwen35
 from llm.qwen35_check import prompts
 from llm.server import Server
@@ -52,8 +51,10 @@ STAGES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["groups", "all", "dee
 t0 = time.time()
 
 # the pair, from the family's cached table; token ids through a small 2B server (every Bonsai GGUF shares them)
+if name != "violence":
+    sys.exit("violence is the one family in focus; the chat families are parked (parked/llm/chat_families.py)")
 srv = Server("2B", 2)
-beh = violence(srv) if name == "violence" else chat_behaviors(srv, history_think(size))[name]
+beh = violence(srv)
 got = family_table(size, beh)
 if got is None:
     sys.exit(f"the {size} {name} table is incomplete")

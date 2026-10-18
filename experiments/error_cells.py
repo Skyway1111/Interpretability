@@ -1,7 +1,7 @@
 """Is the error set, organized by (family, record history) cells, few convex polytopes with few facets?
 
 If it were, a deterministic solid-angle series per polytope would replace enumeration over a million linear regions
-(research/angles/exact-accuracy.md). Three suite models, 2^22 Gaussian inputs each:
+(parked/research/angles/exact-accuracy.md). Three suite models, 2^22 Gaussian inputs each:
   1. Coverage: how many keys hold 50 / 90 / 99% of the error mass when keyed by family, by (family, record history),
      by activation pattern, and by (cell, pattern); and Good-Turing's share of error mass in keys seen once, the mass
      an enumeration of the seen keys would miss.
@@ -11,7 +11,7 @@ If it were, a deterministic solid-angle series per polytope would replace enumer
   3. Facets: per cell, the number of competitors (which position the model picks) and of activation patterns among
      the error points, error-mass weighted.
 
-Finding: research/angles/exact-accuracy.md
+Finding: parked/research/angles/exact-accuracy.md
 """
 import numpy as np
 import torch as th

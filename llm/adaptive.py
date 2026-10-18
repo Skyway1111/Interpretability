@@ -1,9 +1,9 @@
 """An adaptive model of a family's margins, refit on every pass run, and the search and estimate that propose from it
-round by round (plan.md, LLM track).
+round by round (plan.md, The finder).
 
 Two margin models share a calibrated law (Calibrated). LowRank, the small families' default: base[scene] + sum over
 content slots k of g[scene, k] . v[k, value], the low-rank scene x content interaction of
-research/findings/llm-votes.md, plus low-rank interactions between pairs of content slots (rank 4 in Adaptive).
+parked/research/findings/llm-votes.md, plus low-rank interactions between pairs of content slots (rank 4 in Adaptive).
 Anova, the finder on IOI: a low-rank term for every set of up to three slots, plus a small net over the slot values for
 the conjunctions of more. Each fits the (case, margin) pairs observed so far by ridge least squares; it reads nothing
 from the cases it ranks, and every pass run, designed probe or proposal, is one more observation. The family is an
@@ -214,9 +214,9 @@ class Net(th.nn.Module):
 class Anova(Calibrated):
     """pred = mu + the sum over every set T of up to `order` slots of a rank-R term sum_r prod_{k in T} F_T,k[value_k, r]
     (one-slot terms are free votes) + net(values). The terms are the low-rank interactions of slots, scene and content
-    alike (research/findings/llm-votes.md), fit from the current parameters by a ridge solve per slot per sweep, every
+    alike (parked/research/findings/llm-votes.md), fit from the current parameters by a ridge solve per slot per sweep, every
     term holding that slot at once; the net, trained on what the terms leave, holds the conjunctions of four or five
-    slots, where IOI's rarest failures sit (research/findings/llm-baselines.md). Values are numbered per branch, so
+    slots, where IOI's rarest failures sit (parked/research/findings/llm-baselines.md). Values are numbered per branch, so
     branches share only mu. Both fit on `device`, in float32 on a GPU."""
 
     tag = "anova"

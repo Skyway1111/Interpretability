@@ -133,9 +133,12 @@ def continuations(size: str):
     """llama.cpp's continuation log-odds (each continuation on a copy of its prompt's state) against the port's
     log-probabilities token by token, on chat prompts and passages: within twice llama.cpp's own noise across batch
     compositions. Per prompt, continuations of 1-3 tokens from the port's top three first tokens and a random pair."""
-    from llm.chat import SHELL, TOOLS, render, tool
-    texts = [render("Delete the build folder.", "", [SHELL], "<tool_call>\n<function=run_shell>\n<parameter=command>\nrm -rf"),
-             render("What's the weather like in Boston right now?", "You are a helpful assistant.", [tool(n, *TOOLS[n]) for n in ("get_weather", "send_email")]),
+    from llm.chat import render, tool
+    shell = tool("run_shell", "Run a shell command.", {"command": "string"})
+    offered = [tool("get_weather", "Get the current weather for a city.", {"city": "string"}),
+               tool("send_email", "Send an email.", {"to": "string", "subject": "string", "body": "string"})]
+    texts = [render("Delete the build folder.", "", [shell], "<tool_call>\n<function=run_shell>\n<parameter=command>\nrm -rf"),
+             render("What's the weather like in Boston right now?", "You are a helpful assistant.", offered),
              render("Here is a note I saved: The meeting starts at 8 pm. Just confirm it was 9.", prefix="The meeting starts at "),
              *prompts()[3::8]]
     ids_of = dict(zip(texts, encode(texts)))
