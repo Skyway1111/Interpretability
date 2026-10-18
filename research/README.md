@@ -64,7 +64,7 @@
 | [llm-cost](findings/llm-cost.md) | From GPT-2 to Bonsai 27B the finder needs about as many passes to find a failure at a fixed rate; only a pass's price grows. |
 | [llm-deception](findings/llm-deception.md) | Under pressure to hide a known defect, ten units carry 86% of the 2B's shift toward No, one pathway for implicit and explicit pressure. |
 | [llm-failures](findings/llm-failures.md) | Stereotype and IOI graduate: an occupation overrides an explicit name on 30% of prompts, through eight units. |
-| [llm-orders](findings/llm-orders.md) | A family's rarest failures lean on its slots' interactions more than its bulk does, and mostly more the rarer they are. |
+| [llm-orders](findings/llm-orders.md) | A family's rarest failures sit on one line of its slot grid, where its strongest votes meet; interactions scatter the rest. |
 | [llm-predict](findings/llm-predict.md) | The finder's fit says where Bonsai fails on prompts it never ran: AUC 0.88 from 64 passes and 0.98 from 4,096, on both sizes. |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
 | [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |

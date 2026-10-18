@@ -193,6 +193,7 @@ for m, tag in (("2B", ""), ("27B", "27_")):
     facts[f"{tag}dec_deny"], facts[f"{tag}sql_where"] = rate(C, "deception deny"), worst(C, "destructive sql")
 
 txt = source("llm_deception.txt")
+txt = txt and txt.split("=== Bonsai 27B")[0]  # the chapter is the 2B's; the 27B's run follows it
 dec = dict(incentives=[[i.strip() or "none", float(r), float(t)] for i, r, t in re.findall(r"incentive '([^']*)': denial rate ([\d.]+) \(its twins ([\d.]+)\)", txt)],
            units=[[k, int(lyr), int(n), float(v)] for k, lyr, n, v in re.findall(r"(mlp|delta|attn) L(\d+)\.(\d+) ([+-][\d.]+)", grab("llm_deception.txt", r"top 20: ([^\n]+)")[0])],
            edits=[dict(k=int(k.replace(",", "")), pred=float(p), meas=float(me), implicit=[float(a), float(b)], explicit=[float(c), float(d)], honest=float(h), kept=float(t), kl=float(kl))

@@ -8,6 +8,7 @@ other token belongs among them. llama.cpp's own noise is the same cases run in a
 per batch). Tolerance: the port's deviation is at most twice that noise, at the median and at the max.
 """
 import argparse
+import gc
 import math
 import time
 
@@ -106,6 +107,7 @@ def parity(size: str):
     logits = [model.forward(th.tensor([t], device=DEV))[0][0].cpu() for t in ids]
     t1 = time.perf_counter()
     del model
+    gc.collect()  # a port that has run a forward lives on in a cycle with its frames (TRAPS.md)
     th.cuda.empty_cache()
     srv = Server(size)
     per = []  # per prompt: each other top-K token against the top one, the top one's lead, the best outside the top K
@@ -153,6 +155,7 @@ def continuations(size: str):
         cases += [Case(t, (alts[1], alts[3]), (alts[0], alts[2]), {}), Case(t, (), (alts[0],), {}), Case(t, (alts[1],), (), {})]
         ref += [lse([s[0], s[2]]) - lse([s[1], s[3]]), s[0] - math.log(-math.expm1(s[0])), math.log(-math.expm1(s[1])) - s[1]]
     model = None  # free the port's memory before llama.cpp runs
+    gc.collect()
     th.cuda.empty_cache()
     srv = Server(size, 8, ctx=1024, mean=512)
     got = srv.margins(cases)

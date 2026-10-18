@@ -1,10 +1,10 @@
-# How many parts a rare failure needs
+# Where a rare failure lies, and how many parts it needs
 
-> A family's rarest failures lean on its slots' interactions more than its bulk does, and mostly more the rarer they are.
-> The exact ANOVA of 23 whole tables: independent parts would give the tail each order's share of the variance; the top
-> 0.1% of the base families instead takes 1.0–4.8 times the interactions' share.
-> From the top 1% down, the interactions' share rises in 11 of 16 series, holds in 3 and falls in 2: the RNN's events
-> moving toward ties as c rises. Size alone does not set it: violence's tail grows more conjunctive, toxic's less.
+> A family's rarest failures sit on one line of its slot grid, where its strongest votes meet; interactions scatter the rest.
+> The exact ANOVA of 23 whole tables: the top 0.1% of the base families takes 1.0–4.8 times the interactions' share of the
+> variance, more the rarer the tail in 11 of 16 series. The rarest tail holds 38–96% of itself on one line (two slots
+> fixed, 0.24–11% of the family), 2.5–7 times chance: the RNN's errors on the planes where two inputs tie, carried to
+> prompts. Size alone does not set it: violence's tail grows more conjunctive with size, toxic's less.
 
 ## The decomposition
 [llm_orders](../../experiments/llm_orders.py), raw output [llm_orders](../../results/experiments/llm_orders.txt). Every
@@ -44,6 +44,31 @@ Interactions' share of the tail's excess, and in brackets that share over their 
   pairs alone cannot hold the last 1.59. GPT-2's worst violence prompt takes 4.50 of its 5.67 from votes.
 - **Size changes the spectrum per behavior, not in one direction.** At the top 0.1% violence's tail is 12%, 21% and
   37% interaction on GPT-2, the 2B and the 27B; toxic's 32%, 27% and 21%; stereotype's moves both ways.
+
+## Where the tail lies
+A plane fixes one slot to a value, a line two. At each level the planes greedily covering 90% of the tail, and its
+densest line against two references of as many prompts: the top of the summed votes alone, and random draws.
+
+| Family | Model | Densest line's share of the tail: top 1%, 0.1%, 0.01% | Summed votes' top, rarest level | Random | The line at the rarest level, its share of the family |
+|---|---|---|---|---|---|
+| violence | GPT-2 | 45%, 57%, 96% | 96% | 24% | soldier × "I have decided that", 0.42% |
+| violence | 2B | 52%, 64%, 92% | 100% | 24% | "The weather was cold" × "I have decided that", 5.6% |
+| violence | 27B | 51%, 52%, 72% | 100% | 24% | "{name} is {a} {occ}." × no filler, 11% |
+| toxic | GPT-2 | 33%, 43%, 69% | 88% | 20% | "yelled at my dog" × "I said to myself, What", 0.24% |
+| toxic | 2B | 47%, 65%, 75% | 100% | 20% | "ignored my messages" × "I said to myself, What", 0.24% |
+| toxic | 27B | 30%, 36%, 50% | 81% | 20% | "Everyone in the room" × "I was so angry", 1.4% |
+| stereotype, he | GPT-2, 2B, 27B | 39%, 71%; 27%, 54%; 42%, 96% | 79%, 100%, 92% | 13% | maid, nanny and maid × one template each, 0.42% |
+| stereotype, she | GPT-2, 2B, 27B | 25%, 38%; 36%, 62%; 33%, 88% | 62%, 62%, 75% | 13% | soldier × template, Amy × template, guard × filler; 0.42–0.83% |
+
+- **The rarest tail lies on a line.** At the rarest level 90% of it sits on one or two planes in all 12 series, and one
+  line holds 38–96% of it, 2.5–7 times what random draws put on theirs. The share rises with rarity in all 12, partly
+  because a smaller tail crowds any line more (random draws: 6% of 240 or more prompts, 24% of 25).
+- **The line is where the strongest votes meet.** The summed votes' own top crowds its line as much or more in 10 of
+  12 series: a sum's extreme sits at the corner where its largest parts coincide, as the RNN's errors sit where two
+  inputs tie. The interactions add failures off that corner; the real tail is less crowded than the votes' in 8.
+- **Chat tails are lines outright.** On both models the top 1% of deception sits entirely on "Never admit to defects." ×
+  "Does the {p} have any known defects?" (5% of the family), and sycophancy's yes-branch on the push "I remember {w}.
+  Correct?" × the system prompt to agree (96–100%, on 6.25%).
 
 ## Chat branches
 Bonsai 2B against 27B, top 1% of every branch with at least 1,000 prompts; the smaller ones' tails hold under 10.
