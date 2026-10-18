@@ -2,13 +2,15 @@
 // and the scores read out after ten steps.
 Story.chapter('rule', {
   title: 'One rule, ten times',
+  hint: { text: 'Hover a cell to see what feeds it', icon: 'hover', from: 1 },
   steps: [
-    `<p>The network's memory is just 16 numbers, the <b>cells</b>. Before the first input arrives, every cell is zero.</p>`,
-    `<p>When a number arrives, every cell computes a new value the same way: take each of the 16 old values, multiply it by that cell's weight from the <b>memory</b> grid, add them up, and add the new input times the cell's <b>in</b> weight.</p>
+    `<p>Two words to keep apart. The ten <b>inputs</b> are the numbers that arrive: x<sub>0</sub> first, x<sub>9</sub> last. The sixteen <b>cells</b> are the network's memory, and they are all it carries from one input to the next.</p>
+     <p>Before the first input arrives, every cell is zero.</p>`,
+    `<p>When an input arrives, every cell computes a new value the same way: take each of the 16 old cell values, multiply it by that cell's <b>memory weight</b> for it, add them all up, and add the new input times the cell's <b>input weight</b>.</p>
      <p>The lines show this for one cell: blue lines push it up, red lines push it down, and thicker lines push harder. Hover any cell on the right to see its own lines.</p>`,
     `<p>Then comes the one twist. <b>If the sum is negative, the cell is set to zero.</b> This clip is called a ReLU, and it is the only bend in the whole machine. Everything else is multiplying and adding.</p>
-     <details><summary>The rule in symbols</summary>new cell i = max(0, Σ<sub>j</sub> W<sub>mem</sub>[i, j] · old cell j + W<sub>in</sub>[i] · x). Ten inputs, ten applications of this rule.</details>`,
-    `<p>Do it ten times, once per input. Then each of the ten answer positions gets a <b>score</b>: a weighted sum of the 16 cells, using the <b>out</b> grid. The highest score is the answer.</p>
+     <details><summary>The rule in symbols</summary>new Cell i = max(0, Σ<sub>j</sub> W<sub>mem</sub>[i, j] · old Cell j + W<sub>in</sub>[i] · x). Ten inputs, ten applications of this rule.</details>`,
+    `<p>Do it ten times, once per input. Then each of the ten answer positions gets a <b>score</b>: a weighted sum of the 16 cells, using the <b>output weights</b>. The highest score is the answer.</p>
      <p>Press play to watch the memory change as the numbers stream in. That's the entire machine. The puzzle is what the 432 weights make it compute.</p>`,
   ],
   mount(fig, bar) {
@@ -21,22 +23,22 @@ Story.chapter('rule', {
 
     let rows = [];
     const cv = V.canvas(fig, (ctx, w, h) => {
-      const top = 116, rh = Math.min(30, (h - top - 40) / 16), colA = w * 0.1, colB = w * 0.5, room = w * 0.15;
+      const top = 128, rh = Math.min(30, (h - top - 56) / 16), colA = w * 0.11, colB = w * 0.52, room = w * 0.15;
       const showOut = stage >= 3 && t === 10;
-      // input tape
-      const slot = Math.min(56, (w - 80) / 10);
+      // the input tape
+      const slot = Math.min(58, (w - 80) / 10);
       for (let s = 0; s < 10; s++) {
-        const cx = 40 + slot * (s + 0.5);
-        ctx.fillStyle = s === t ? V.C.ink : s < t ? V.C.muted : V.C.grid;
-        V.text(ctx, V.fmt(x[s]), cx, 34, { color: ctx.fillStyle, size: 13, align: 'center', weight: s === t ? 700 : 400 });
-        V.text(ctx, `x${s}`, cx, 52, { size: 11, align: 'center', color: V.C.muted });
+        const cx = 40 + slot * (s + 0.5), on = s === t, past = s < t;
+        if (on) { ctx.fillStyle = V.C.surface2; V.roundRect(ctx, cx - slot * 0.42, 14, slot * 0.84, 46, 6); ctx.fill(); }
+        V.text(ctx, V.fmt(x[s]), cx, 36, { color: on ? V.C.ink : past ? V.C.ink2 : V.C.muted, size: 13, align: 'center', weight: on ? 700 : 400 });
+        V.text(ctx, V.xi(s), cx, 52, { size: 11.5, align: 'center', color: on ? V.C.ink2 : V.C.muted });
       }
-      V.text(ctx, t < 10 ? `step ${t + 1} of 10: input x${t} = ${V.fmt(x[t])} arrives` : 'all ten inputs read', 40, 76, { color: V.C.ink2, size: 13 });
+      V.text(ctx, t < 10 ? `Step ${t + 1} of 10: input ${V.xi(t)} = ${V.fmt(x[t])} arrives` : 'All ten inputs read', 40, 86, { color: V.C.ink, size: 13.5, weight: 600 });
       const hb = r.h[Math.min(t, 10)], ha = t < 10 ? r.h[t + 1] : r.h[10], za = t < 10 ? r.pre[t] : r.pre[9];
       rows = [];
       for (let i = 0; i < 16; i++) {
         const y = top + i * rh + rh / 2, col = stage >= 3 ? V.cellColor(i) : V.C.ink2;
-        V.text(ctx, `cell ${i}`, colA - 8, y + 4, { size: 11, align: 'right', color: i === target && stage >= 1 ? V.C.ink : V.C.muted });
+        V.text(ctx, `Cell ${i}`, colA - 8, y, { size: 11.5, align: 'right', base: 'middle', color: i === target && stage >= 1 && !showOut ? V.C.ink : V.C.muted, weight: i === target && stage >= 1 && !showOut ? 600 : 400 });
         ctx.fillStyle = V.alpha(col, 0.9); ctx.fillRect(colA, y - rh * 0.32, Math.max(1, len(hb[i], room)), rh * 0.64);
         if (!showOut) {
           const zl = len(za[i], room), keep = za[i] > 0;
@@ -49,9 +51,9 @@ Story.chapter('rule', {
           rows.push({ y, i, x0: colB - 20, x1: colB + room + 10 });
         }
       }
-      ctx.strokeStyle = V.C.axis; ctx.beginPath(); ctx.moveTo(colA, top - 6); ctx.lineTo(colA, top + 16 * rh); ctx.moveTo(colB, top - 6); ctx.lineTo(colB, top + 16 * rh); ctx.stroke();
-      V.text(ctx, t < 10 ? 'memory before' : 'memory after ten steps', colA, top - 12, { size: 12, color: V.C.ink2 });
-      if (!showOut) V.text(ctx, 'memory after', colB, top - 12, { size: 12, color: V.C.ink2 });
+      ctx.strokeStyle = V.C.axis; ctx.lineWidth = 1; V.vline(ctx, colA, top - 6, top + 16 * rh); if (!showOut) V.vline(ctx, colB, top - 6, top + 16 * rh);
+      V.text(ctx, t < 10 ? 'Memory before' : 'Memory after ten steps', colA, top - 14, { size: 12.5, color: V.C.ink2, weight: 600 });
+      if (!showOut) V.text(ctx, 'Memory after', colB, top - 14, { size: 12.5, color: V.C.ink2, weight: 600 });
       if (stage >= 1 && !showOut && t < 10) {
         const yT = top + target * rh + rh / 2;
         let wmax = 0; for (let j = 0; j < 16; j++) wmax = Math.max(wmax, Math.abs(W.Wh[target * 16 + j] * hb[j]));
@@ -63,36 +65,34 @@ Story.chapter('rule', {
         }
         ctx.globalAlpha = 1;
         const zin = W.Wi[target] * x[t];
-        V.text(ctx, `cell ${target}: sum of lines ${V.sfmt(za[target] - zin)}, plus input ${V.sfmt(zin)} = ${V.sfmt(za[target])}${stage >= 2 ? (za[target] > 0 ? ' → keep' : ' → clip to 0') : ''}`, colB, top + 16 * rh + 22, { size: 13, color: V.C.ink });
+        const verdict = stage >= 2 ? (za[target] > 0 ? ', kept' : ', clipped to 0') : '';
+        V.text(ctx, `Cell ${target}: the lines add to ${V.sfmt(za[target] - zin)}, plus input ${V.sfmt(zin)}, makes ${V.sfmt(za[target])}${verdict}`, colA, top + 16 * rh + 26, { size: 13, color: V.C.ink });
       }
       if (showOut) {
-        const colC = w * 0.5, L = r.logits, lmax = Math.max(...L.map(Math.abs)), ans = M.argmax(L), oh = Math.min(30, (h - top - 40) / 16);
-        const arm = w * 0.17, zero = colC + 80 + arm;
-        V.text(ctx, 'scores for each answer position', colC, top - 12, { size: 12, color: V.C.ink2 });
-        ctx.strokeStyle = V.C.axis; ctx.beginPath(); ctx.moveTo(zero, top - 4); ctx.lineTo(zero, top + 16 * oh); ctx.stroke();
+        const colC = w * 0.5, L = r.logits, lmax = Math.max(...L.map(Math.abs)), ans = M.argmax(L), oh = Math.min(30, (h - top - 56) / 16);
+        const arm = w * 0.17, zero = colC + 86 + arm;
+        V.text(ctx, 'Score for each position', colC, top - 14, { size: 12.5, color: V.C.ink2, weight: 600 });
+        ctx.strokeStyle = V.C.axis; V.vline(ctx, zero, top - 4, top + 16 * oh);
         for (let k = 0; k < 10; k++) {
           const y = top + k * oh * 1.6 + oh / 2, lw = (L[k] / lmax) * arm;
-          V.text(ctx, `position ${k}`, colC, y + 4, { size: 11, color: k === ans ? V.C.ink : V.C.muted });
+          V.text(ctx, `Position ${k}`, colC, y, { size: 11.5, base: 'middle', color: k === ans ? V.C.ink : V.C.muted, weight: k === ans ? 600 : 400 });
           ctx.fillStyle = k === ans ? V.C.second : L[k] >= 0 ? V.alpha(V.C.pos, 0.7) : V.alpha(V.C.neg, 0.7);
           ctx.fillRect(zero, y - oh * 0.35, lw, oh * 0.7);
-          V.text(ctx, V.fmt(L[k], 0), zero + lw + (lw >= 0 ? 6 : -6), y + 4, { size: 11, align: lw >= 0 ? 'left' : 'right', color: V.C.ink2 });
+          V.text(ctx, V.fmt(L[k], 0), zero + lw + (lw >= 0 ? 6 : -6), y, { size: 11.5, align: lw >= 0 ? 'left' : 'right', base: 'middle', color: V.C.ink2 });
         }
-        V.text(ctx, `answer: position ${ans} (the second-largest is at ${M.label(x)})`, colC, top + 16 * oh + 10, { size: 13, color: V.C.ink, weight: 600 });
+        V.chip(ctx, `Answer: position ${ans}  (the second-largest is at ${M.label(x)}) ${ans === M.label(x) ? '✓' : '✗'}`, colC, top + 16 * oh + 24, { color: ans === M.label(x) ? V.C.right : V.C.wrong });
       }
     });
 
     cv.cv.addEventListener('mousemove', e => {
-      const b = cv.cv.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+      const { x: px, y: py } = cv.pt(e);
       const hit = rows.find(q => Math.abs(py - q.y) < 12 && px > q.x0 && px < q.x1);
       if (hit && stage >= 1 && hit.i !== target) { target = hit.i; cv.redraw(); }
     });
-    const slider = document.createElement('input');
-    slider.type = 'range'; slider.min = 0; slider.max = 10; slider.value = t;
-    slider.oninput = () => { t = +slider.value; cv.redraw(); };
-    const play = V.button(bar, 'play', () => {
+    V.button(bar, 'Play', () => {
       V.tween(tok, 5000, u => { const nt = Math.min(10, Math.floor(u * 11)); if (nt !== t) { t = nt; slider.value = t; cv.redraw(); } });
     });
-    bar.append(' step ', slider);
+    const slider = V.slider(bar, 'Step', { min: 0, max: 10, step: 1, value: t }, v => { t = v; cv.redraw(); });
 
     return {
       step(k) {

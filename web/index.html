@@ -8,35 +8,55 @@
 </head>
 <body>
 <header id="hero">
-  <h1>Rogue waves</h1>
-  <p>A rogue wave is a giant that seems to come from nowhere on an ordinary sea. It is made of ordinary waves that happen to line up. Neural networks have them too: rare, confident failures built out of ordinary parts.</p>
-  <p>This page takes apart a tiny network, 432 numbers that find the second-largest of ten, until you can see where its rogue waves come from and what we still cannot explain. Then it goes looking for the same shapes in GPT-2, and in a chat model that can act: when it deletes too much, and when it lies about what it did. Everything about the tiny network is computed live in your browser from its 432 numbers.</p>
-  <nav id="toc"></nav>
-  <div class="scroll">Scroll to begin ↓</div>
+  <div id="sea"></div>
+  <div class="wrap">
+    <h1>Rogue waves</h1>
+    <p class="lede">A rogue wave is a giant that seems to come from nowhere on an ordinary sea. It is made of ordinary waves that happen to line up. Neural networks have them too: rare, confident failures built out of ordinary parts.</p>
+    <p class="lede">This page takes apart the smallest network that has them, 432 numbers that find the second-largest of ten, until you can see what every part does, where its rogue waves come from, and what we still cannot explain. Then it goes looking for the same shapes in GPT-2, and in a chat model that can act.</p>
+    <p class="live">Everything about the small network is computed live in your browser from its 432 numbers.</p>
+    <nav id="toc" aria-label="Contents"></nav>
+  </div>
 </header>
 <main id="story"></main>
-<footer>Built from <code>research/findings/</code>; every quoted number comes from a committed experiment. The sandbox: <a href="explorer/index.html">the explorer</a>.</footer>
+<section id="coda"><div class="wrap">
+  <p><b>What carried over.</b> A decision is a margin between two answers. Failures sit just past a tie, where the margin crosses zero. The parts that make the decision add their votes, and where the votes stop simply adding, the giants come more often than adding predicts. That was true of 432 numbers, of GPT-2, and of a chat model with tools.</p>
+  <p>To poke at the small network yourself, <a href="explorer/index.html">the explorer</a> lets you click any cell or weight, edit any input, and watch the cascade behind any answer.</p>
+</div></section>
+<footer><div class="wrap">Built from <code>research/findings/</code>; every quoted number comes from a committed experiment you can rerun. Every figure of the small network is computed from its weights as you watch.</div></footer>
 
 <script src="data.js"></script>
 <script src="model.js"></script>
 <script src="viz.js"></script>
 <script src="story.js"></script>
+<script src="hero.js"></script>
+
+<script>Story.part('machine', { kicker: 'Part one', title: 'The machine', html: `
+  <p>A network is a sea. Before you can see a wave in it, you need to know what the water is made of: the numbers it holds, the game it was trained to play, and the one rule it repeats. Three chapters, and nothing harder than multiplying and adding.</p>` });</script>
 <script src="ch/numbers.js"></script>
 <script src="ch/game.js"></script>
 <script src="ch/rule.js"></script>
+
+<script>Story.part('currents', { kicker: 'Part two', title: 'The currents', html: `
+  <p>The weights are the currents. They push the sixteen cells around in fixed ways, and once you know what each cell is tracking, the network stops being 432 numbers and becomes a handful of instruments: a record keeper, four comparators, a clock, and ten votes that add up like waves. By the end of this part the whole machine fits on one card.</p>` });</script>
 <script src="ch/record.js"></script>
 <script src="ch/clock.js"></script>
 <script src="ch/votes.js"></script>
+<script src="ch/card.js"></script>
+
+<script>Story.part('breakers', { kicker: 'Part three', title: 'Where the waves line up', html: `
+  <p>Now the rogue waves. The network fails where two inputs nearly tie, and it fails <b>confidently</b> in one corner that training almost never visited. Both come straight from the parts you have just met. Then we break the machine on purpose, and say honestly what is still not explained.</p>` });</script>
 <script src="ch/ties.js"></script>
 <script src="ch/dims.js"></script>
 <script src="ch/tail.js"></script>
 <script src="ch/break.js"></script>
 <script src="ch/limits.js"></script>
+
+<script>Story.part('bigger-seas', { kicker: 'Part four', title: 'Bigger seas', html: `
+  <p>GPT-2 has over a hundred million weights, and a chat model with tools has billions. Nobody reads those cells one by one. But the shapes carry: a decision is a <b>margin</b>, failures sit just past a tie line, and cheap votes point at where the line falls. This part follows those shapes as far as they go, and marks where they stop.</p>` });</script>
 <script src="ch/gpt2.js"></script>
 <script src="ch/rarer.js"></script>
 <script src="ch/agents.js"></script>
 <script src="ch/lying.js"></script>
-<script src="ch/card.js"></script>
 <script>Story.start();</script>
 </body>
 </html>
