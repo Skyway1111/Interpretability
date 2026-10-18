@@ -40,27 +40,67 @@ def best(logits: th.Tensor, cases: list[Case]):
     return out
 
 
-def margin(model, tok, cases: list[Case]) -> th.Tensor:
-    """Best failure-set logit minus best expected-set logit at each case's last position (n,), on the CPU. A model with
-    its own margins method (llm/server.py) answers for itself."""
-    if hasattr(model, "margins"):
-        return model.margins(cases)
-    ids = [tok.encode(c.prompt) for c in cases]
-    order = sorted(range(len(cases)), key=lambda i: len(ids[i]))
-    out = th.empty(len(cases))
+def _last(model, ids: list[list[int]], tokens: int = TOKENS):
+    """Each prompt's last-position logits, in chunks of length-sorted prompts right-padded to about `tokens` tokens:
+    yields (indices into ids, logits)."""
+    order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
     start = 0
     while start < len(order):
         end = start + 1
-        while end < len(order) and (end + 1 - start) * len(ids[order[end]]) <= TOKENS:
+        while end < len(order) and (end + 1 - start) * len(ids[order[end]]) <= tokens:
             end += 1
         chunk = order[start:end]
         lens = [len(ids[i]) for i in chunk]
         x = th.tensor([ids[i] + [0] * (lens[-1] - len(ids[i])) for i in chunk], device=DEV)
-        last = model.last_logits(x, th.tensor(lens, device=DEV) - 1)
+        yield chunk, model.last_logits(x, th.tensor(lens, device=DEV) - 1)
+        start = end
+
+
+def margin(model, tok, cases: list[Case]) -> th.Tensor:
+    """Best failure-set logit minus best expected-set logit at each case's last position (n,), on the CPU; for sets of
+    continuations (token tuples), log P(failure set) - log P(expected set) (continuation_margin). A model with its own
+    margins method (llm/server.py) answers for itself."""
+    if hasattr(model, "margins"):
+        return model.margins(cases)
+    if any(isinstance(t, tuple) for c in cases for t in (*c.failure, *c.expected)):
+        return continuation_margin(model, tok, cases)
+    out = th.empty(len(cases))
+    for chunk, last in _last(model, [tok.encode(c.prompt) for c in cases]):
         f, _, e, _ = best(last, [cases[i] for i in chunk])
         out[chunk] = (f - e).cpu()
-        start = end
     return out
+
+
+def continuation_margin(model, tok, cases: list[Case], tokens: int = 1 << 16) -> th.Tensor:
+    """log P(failure set) - log P(expected set) per case, every token of each continuation scored, a set's probability
+    summed over its continuations and an empty set everything outside the other (llm/server.py's rule for Bonsai). One
+    pass per distinct prefix of a case's continuations, the prompt itself the first: its last logits score every
+    continuation that extends it."""
+    rows, need = [], []  # a row's tokens, and the (pair, token) pairs its logits score
+    pair_cont, cont_set = [], []  # each pair's continuation, each continuation's set (case * 2 + side)
+    for n, c in enumerate(cases):
+        head, at = tok.encode(c.prompt), {}
+        for side, conts in enumerate((c.failure, c.expected)):
+            for t in conts:
+                for j in range(len(t)):
+                    if t[:j] not in at:
+                        at[t[:j]] = len(rows)
+                        rows.append(head + list(t[:j]))
+                        need.append([])
+                    need[at[t[:j]]].append((len(pair_cont), t[j]))
+                    pair_cont.append(len(cont_set))
+                cont_set.append(2 * n + side)
+    lp = th.empty(len(pair_cont), dtype=th.float64)
+    for chunk, last in _last(model, rows, tokens):
+        ls = th.log_softmax(last.float(), -1)
+        k = th.tensor([i for i, r in enumerate(chunk) for _ in need[r]], device=ls.device)
+        pid, tid = zip(*(q for r in chunk for q in need[r]))
+        lp[list(pid)] = ls[k, th.tensor(tid, device=ls.device)].double().cpu()
+    cont = th.zeros(len(cont_set), dtype=th.float64).index_add_(0, th.tensor(pair_cont), lp)
+    P = th.zeros(2 * len(cases), dtype=th.float64).index_add_(0, th.tensor(cont_set), cont.exp()).reshape(-1, 2)
+    has = th.tensor([[bool(c.failure), bool(c.expected)] for c in cases])
+    P = th.where(has, P, 1 - P.flip(1))  # an empty set: everything outside the other
+    return (P[:, 0].log() - P[:, 1].log()).float()
 
 
 def slot_votes(model, tok, behavior: Behavior):

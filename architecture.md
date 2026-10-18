@@ -17,9 +17,11 @@ llm/                    the LLM track, GPT-2 small and Ternary Bonsai 2: plain t
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
-  behaviors.py          the four prompt families, built for any tokenizer
-  find.py               margins, slot votes, the static vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
-  adaptive.py           the finder: a low-rank margin model refit on every pass run, predicting a whole family by broadcasting; search and estimate
+  behaviors.py          the four prompt families, built for any tokenizer; violence(tok), a family of continuation sets
+  find.py               margins (token sets, or continuation sets scored a prefix per pass), slot votes, the static vote predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
+  adaptive.py           the finder: a margin model refit on every pass run, predicting a whole family by broadcasting; search and estimate.
+                        LowRank for the small families; Anova on IOI, low-rank terms over sets of up to three slots plus a net,
+                        its sweeps and training steps replayed as CUDA graphs (replay)
   baselines.py          a family as an index space (Radix), its cached table (family_table, keyed by case fingerprint); the controls:
                         cross-entropy, helper-model ranking; estimate_rounds, the estimator form the samplers share
   ioi_table.py          IOI's 118 million slot combinations on GPT-2 as one dense table, prompts assembled from token pieces

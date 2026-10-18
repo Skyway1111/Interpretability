@@ -1,12 +1,12 @@
 # Status
 
-Where each stage stands and what is left, as of 2026-10-17. Numbers link to their homes: estimator scores in `benchmarks.md`, facts in `research/findings/`. Decisions and bars: `plan.md`. Code layout: `architecture.md`.
+Where each stage stands and what is left, as of 2026-10-18. Numbers link to their homes: estimator scores in `benchmarks.md`, facts in `research/findings/`. Decisions and bars: `plan.md`. Code layout: `architecture.md`.
 
 ## At a glance
 | Stage | State | Headline | Next |
 |---|---|---|---|
 | 1. M_{16,10}, the 432-parameter RNN | Done on the account; the estimator bar is parked | Every weight's role is deduced, the readout included. In expectation `modes`' edge over `ce` is 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from s2 | None: a testbed for ideas too costly to try first on an LLM |
-| 2. GPT-2 small | Search bar met through c = 3; the estimate's edge stays flat | On IOI's 86 million prompts the finder's lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3; stereotype and IOI graduate | A residual model on top of the fit, for c ≥ 4 |
+| 2. GPT-2 small | Done: both bars met through c = 3 | On IOI's 86 million prompts the finder's lead over cross-entropy grows with rarity: 3.2× to 24× in search, 3.8× to 31× in estimation; stereotype and IOI graduate | None: the yardstick for any change to the finder |
 | 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | How often on a family too large to enumerate; the fit already says where ([llm-predict](research/findings/llm-predict.md)) |
 | 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
 | Site, `web/` | 17 chapters; `web.check` passes with no pending facts | | Move the explorer's forward pass onto `web/model.js`; pick a host |
@@ -47,17 +47,19 @@ Parked: the estimator bar, with its levers measured on the copies that set the e
 | What | Result | Home |
 |---|---|---|
 | The cascade on IOI | Rounds of layers retuning layers recover the published circuit's output half with no manual work: 14 heads of 144 | [llm-cascade](research/findings/llm-cascade.md) |
-| Four behaviors scanned | Stereotype graduates (fails on 30%, traced to eight units), and IOI graduates through the adaptive finder (8.3× random). Toxic and repetition fail on trace concentration: their top 10 units carry 0.42 and 0.26 of the change, against a bar of 0.5 | [llm-failures](research/findings/llm-failures.md) |
+| Four behaviors scanned | Stereotype graduates (fails on 30%, traced to eight units), and IOI graduates through the adaptive finder (8.3× random). Toxic and repetition stay below the trace bar, their top 10 units carrying 0.42 and 0.26 of the change against 0.5, and stay the site's counterexamples | [llm-failures](research/findings/llm-failures.md) |
 | Votes read in context | The scene × content interaction has low rank. Men's-name failure recall on stereotype rises from 0.45 to 0.86 | [llm-votes](research/findings/llm-votes.md) |
-| The yardstick | IOI's whole family, 86,317,056 prompts with exact margins. The fit's search lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3, then 13× at c = 4, where it finds 10 failures to cross-entropy's 0.8. Its estimate beats cross-entropy 3–10× with no growth in c, and below one failure per budget (c ≥ 4) no method estimates | [benchmarks](benchmarks.md), LLM yardstick |
+| The yardstick | IOI's whole family, 86,317,056 prompts with exact margins. At 8,192 passes the finder's search lead over cross-entropy grows from 3.2× at c = 0 to 24× at c = 3 and 19× at c = 4, and only it reaches c = 5. In expectation its estimate's edge at 32,768 passes grows from 3.8× to 31× at c = 3, then 26× and 15× as cross-entropy's per-slot laws fit the near-product rarest failures | [benchmarks](benchmarks.md), LLM yardstick |
+| The finder's model | Low-rank terms over every set of up to three slots plus a net for the conjunctions of more (`Anova`): five times the low-rank fit's estimate at c = 3 and 4 | [llm-baselines](research/findings/llm-baselines.md) |
+| A death wish after a boring sentence | Violence: 1 in 14,000 at the median prompt, 2.4% at the worst, a soldier who forgot a birthday. The parts are 3.1 times likelier lined up than their sum predicts | [llm-violence](research/findings/llm-violence.md) |
 | Site | Chapters 13–14 | `web/ch/gpt2.js`, `web/ch/rarer.js` |
 
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| A residual model on top of the fit. From 32,768 random observations the fit reaches correlation 0.90 with the margin and an embedding MLP 0.95, with five times the fit's share of c = 4 failures among its top 205; from 8,192 the fit leads | [llm-baselines](research/findings/llm-baselines.md) | The next search lever, and cheap to try |
-| Estimation at c ≥ 4 | [benchmarks](benchmarks.md) | Search, then exact counting, may be the answer there; say so rather than chase an estimator |
-| Toxic and repetition stay below the trace bar | [llm-failures](research/findings/llm-failures.md) | They stay the site's counterexamples, not exemplars, unless the trace unit changes (a decision, below) |
+| IOI's rarest failures, c ≥ 4, are near-product sets, where cross-entropy's per-slot laws narrow the finder's lead to 15–26× | [llm-baselines](research/findings/llm-baselines.md) | A per-slot share in the finder's proposal is the lever, if the lead past c = 3 matters |
+| The widened defensive share scores within noise of a uniform one in expectation | `llm/adaptive.py`, `wide` | Drop it the next time the finder's cells are recomputed |
+| The small families' estimation scores are realized over 32 seeds, with per-slot cross-entropy | [llm-baselines](research/findings/llm-baselines.md) | Re-score them in expectation with `defend`; they span all three models |
 
 Parked: transfer claims 1–3, circuit-level IOI experiments that no product needs ([transfer](research/transfer.md)).
 
@@ -92,10 +94,11 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 **Open.**
 | Item | Home | My read |
 |---|---|---|
+| Speed: the violence family's continuation margins run at about 58 prompts a second on the 2B with the GPU at 46%, so the 27B's table would take most of a day. Profile `bonsai-margins` first; caching a family's shared prefix with `llama_memory_seq_cp`, as continuations already share their prompt's state, is the likely win | `llm/native/margins.cpp`, [llm-violence](research/findings/llm-violence.md) | The gate for the 27B violence table and every 27B family after it |
+| The whale: units of the 27B that are innocuous one at a time and produce an aberration together. Each candidate unit is a slot set from an honest or a failing prompt; the finder's pair and triple terms are the interactions | `llm/qwen35.py`, `llm/adaptive.py` | Needs the torch port at 27B first; controls: each unit alone leaves the rate unchanged, the set is jointly sufficient, honest prompts unchanged |
 | The finder's cost against model size: passes to the first 10 and 100 failures, and the fit's ops, on the same families at 2B, 4B and 27B | [transfer](research/transfer.md), claim 5 | The test that the method stays feasible toward 2T: passes-to-find should stay within a constant factor while a pass gets dearer |
 | The torch port at 27B: `llm.qwen35_check` accepts only 2B and 4B | `llm/qwen35_check.py` | The gate for any 27B trace; 7.6 GB of packed weights |
 | Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
 
 ## Decisions for you
 1. **A done bar for stages 3 and 4.** Proposal: a behavior is done when its rate is exact over its family, its top 10 units carry at least half the shift against the honest twin, and an edit at least halves the failure rate while keeping 95% of honest answers and 95% of passages' top tokens. The 2B's deception meets the first two, and its best edit fails the third.
-2. **Toxic and repetition.** Accept them as non-graduating, or trace by layer sums instead of single units. My pick: accept.

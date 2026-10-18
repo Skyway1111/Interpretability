@@ -18,7 +18,7 @@ Sampling's measured advantage is 1 up to noise at every level, which confirms th
 ce (`az/estimators/ce.py`) is modes with full-covariance Gaussians, the cross-entropy method's family, in place of gap proposals; its design was chosen on the held-out suite. Its advantage grows with c too, so growth alone does not show that the structure pays. Paired by realization, modes beats it by 3.7 at c = 2 and about 5 from c = 4 to 8 ([ce_score](results/experiments/ce_score.txt)). A realization's c = 8 score rests on a few copies' single heavy draws, so the expectation is scored too, from each copy's exact mismatch with each estimator's mixtures ([expected_score](results/experiments/expected_score.txt)): modes' expected edge on the bench suite is 4.25, 4.70, 4.45 and 6.97 at c = 2, 4, 6, 8, flat through c = 6 and higher at c = 8 only because ce fails on s2, which holds 70% of its expected error there. So no estimator meets the bar yet ([mode-mixture](research/angles/mode-mixture.md)).
 
 ## LLM yardstick: IOI on GPT-2 small
-Every one of the IOI family's 86,317,056 distinct prompts has a known margin ([llm/ioi_table.py](llm/ioi_table.py), float16 within 0.04 of float32), so search and estimation are scored against exact truth at budgets under 0.04% of the family. A failure at level c is a margin ≥ c (`plan.md`, LLM track). Search counts distinct failures found, mean of 4 seeds; estimation is sampling's mean squared error over the method's, over 32 seeds. The methods: [llm-baselines](research/findings/llm-baselines.md). Reproduce: `python -m experiments.llm_ioi`; raw output [llm_ioi](results/experiments/llm_ioi.txt).
+Every one of the IOI family's 86,317,056 distinct prompts has a known margin ([llm/ioi_table.py](llm/ioi_table.py), float16 within 0.04 of float32), so search and estimation are scored against exact truth at budgets under 0.04% of the family. A failure at level c is a margin ≥ c (`plan.md`, LLM track). Search counts distinct failures found, mean of 4 seeds. Estimation is scored in expectation: `estimate_rounds` given the truth returns each seed's exact MSE given its proposals, and the advantage is sampling's MSE over their mean, 8 seeds a cell and 32 for cross-entropy. Adaptive is the finder with `Anova`, low-rank terms for every set of up to three slots plus a net; the low-rank fit is the finder with `LowRank`, as it stood before. The methods: [llm-baselines](research/findings/llm-baselines.md). Reproduce: `python -m experiments.llm_ioi`; raw output [llm_ioi](results/experiments/llm_ioi.txt).
 
 | c | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
@@ -26,22 +26,19 @@ Every one of the IOI family's 86,317,056 distinct prompts has a known margin ([l
 | rate | 5.3% | 0.83% | 6.5e-4 | 3.8e-5 | 2.4e-6 | 1.2e-7 |
 | **search at 8,192 passes:** random | 430 | 68 | 5.4 | 0.31 | 0.02 | 0 |
 | cross-entropy | 2,189 | 1,136 | 295 | 32 | 0.8 | 0 |
-| adaptive | **6,431** | **5,586** | **4,403** | **683** | **10.2** | 0 |
+| adaptive | **7,004** | **6,632** | **5,806** | **763** | **14.2** | **0.2** |
+| low-rank fit | 6,431 | 5,586 | 4,403 | 683 | 10.2 | 0 |
 | adaptive before IOI (8 refits, rank-1 pairs) | 2,112 | 1,070 | 365 | 23 | 1.0 | 0 |
-| adaptive over cross-entropy | 2.9× | 4.9× | 15× | 21× | 13× | |
+| adaptive over cross-entropy | 3.2× | 5.8× | 20× | 24× | 19× | no other finds one |
+| **estimation, advantage in expectation:** cross-entropy at 2,048 / 8,192 / 32,768 | 0.08 / 0.60 / 0.98 | 0.07 / 0.33 / 1.0 | 0.08 / 0.48 / 2.0 | 0.08 / 0.44 / 1.7 | 0.07 / 0.46 / 2.0 | 0.08 / 0.85 / 4.9 |
+| adaptive at 2,048 / 8,192 / 32,768 | 1.0 / 1.6 / 3.7 | 1.3 / 2.4 / 8.0 | 0.9 / 2.4 / 12.8 | 0.9 / 4.7 / **52.8** | 1.3 / 4.0 / **50.6** | 1.4 / 4.1 / **71.7** |
+| low-rank fit at 2,048 / 8,192 / 32,768 | 0.8 / 1.5 / 2.3 | 0.7 / 2.1 / 4.3 | 0.5 / 2.2 / 6.3 | 0.3 / 2.5 / 9.6 | 0.4 / 2.6 / 8.2 | 1.1 / 3.1 / 22 |
+| adaptive over cross-entropy at 8,192 / 32,768 | 2.7 / 3.8 | 7.2 / 7.8 | 5.1 / 6.5 | 10.9 / **31** | 8.7 / 26 | 4.8 / 15 |
 
-At 2,048 passes the fit leads up to c = 2 (533 against 268 at c = 2), ties cross-entropy at c = 3 (134.5 each), and
-trails it at c = 4 (2.8 against 12.5); cross-entropy's search is erratic there, finding fewer at 8,192 passes than at 2,048.
-
-| Estimation, advantage over sampling | c = 0 | c = 1 | c = 2 | c = 3 | c = 4, 5 |
-|---|---|---|---|---|---|
-| cross-entropy at 2,048 / 8,192 / 32,768 | 0.0 / 0.3 / 0.8 | none / 0.4 / 1.0 | none / 0.4 / 2.1 | none / 6.2 / none | none |
-| adaptive at 2,048 / 8,192 / 32,768 | 0.9 / 1.8 / 2.3 | 0.6 / 3.5 / 6.1 | 2.9 / 4.2 / 5.5 | none / 16.6 / 4.0 | none |
-| adaptive, uniform defensive share, 8,192 | 1.3 | 2.2 | 1.4 | 5.1 | none |
-| adaptive before IOI, 8,192 | 1.4 | 3.9 | 2.7 | none | c = 4: 84 |
-
-"none" marks an estimate near 0. At c = 4 and 8,192 passes the fit's estimate blows up on one seed (relative RMSE 13.6),
-the uniform share's reaches 1.5, and the fit before IOI's 0.78 is the only one under 1.
+At 2,048 passes the search finds 1,603, 1,439, 1,197, 214, 1.5 and 0 failures against cross-entropy's 712, 510, 268, 135, 12.5 and 0: it leads except at c = 4. At c = 5 and 8,192 passes one search seed of four finds one of the 10.
+In expectation every estimate at 2,048 passes is within 1.4× of sampling or below it. The edge grows with c once the budget lets the fit see the tail: at 32,768 passes from 3.8× at c = 0 to 31× at c = 3, then 26× and 15× as cross-entropy, whose per-slot laws match the near-product rarest failures, climbs to 4.9× at c = 5.
+Ablations at 8,192 passes, in expectation: cross-entropy with its per-slot shares alone scores 0.017–0.27, below sampling at every level; the low-rank fit with a uniform defensive share in place of the widened law scores 1.5–3.8, within noise of the widened law's 1.5–3.1.
+Realized scores over the same seeds stray by up to 290×: per-slot cross-entropy at c = 3 and 8,192 passes realizes 6.2× and expects 0.022× (TRAPS.md).
 
 ## RNN accuracy control: σ = 0.002 suite (192 models, mean accuracy 0.8590, sd 0.0653)
 `mse/samp` < 1 means the estimator beats sampling at equal ops.

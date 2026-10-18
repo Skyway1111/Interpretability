@@ -1,7 +1,7 @@
 # What should transfer to transformers
 
 > Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment that would falsify it.
-> Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the fit's search lead over cross-entropy grows from 3× to 21× as failures get rarer; its estimate's lead stays flat ([llm-baselines](findings/llm-baselines.md)).
+> Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the finder's lead over cross-entropy grows with rarity, 3.2× to 24× in search and 3.8× to 31× in estimation ([llm-baselines](findings/llm-baselines.md)).
 > Claims 1 to 3 are parked: circuit-level IOI experiments that neither the explainer nor the failure finder needs.
 > Claim 5 holds on both tracks: a prior from related models buys a constant factor, and the target model's own passes carry the rest. Its open test is the cost curve against model size.
 

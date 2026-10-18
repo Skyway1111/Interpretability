@@ -124,19 +124,21 @@ def one_in(p: float) -> str:
 
 txt = source("llm_ioi.txt")
 ioi = []
-for blk in re.split(r"\n(?=c = )", txt)[1:]:
+levels, *searches = re.split(r"\n(?=search at \d+ passes)", txt)
+for blk in re.split(r"\n(?=c = )", levels)[1:]:
     c, rate, k = re.match(r"c = ([\d.]+): failure rate ([\d.e-]+) \(([\d,]+) prompts\)", blk).groups()
     row = dict(c=float(c), rate=float(rate), k=int(k.replace(",", "")))
-    for b in (2048, 8192, 32768):
-        if m := re.search(rf"^\s+{b} passes, relative RMSE[^\n]*", blk, re.M):
-            row[f"est{b}"] = {n: float(a) if a else None for n, a in re.findall(
-                r"(cross-entropy|adaptive, uniform defensive share|adaptive before IOI|adaptive) [\d.]+ \((?:([\d.]+)x|estimate near 0)\)", m.group(0))}
-    for s in (2048, 8192):
-        if m := re.search(rf"search at {s} passes[^\n]*", blk):
-            row[f"search{s}"] = {n: float(v) for n, v in re.findall(r"(random|cross-entropy|adaptive before IOI|adaptive) ([\d.]+)", m.group(0))}
+    for b in (2048, 8192, 32768):  # each method's advantage over sampling in expectation
+        if m := re.search(rf"^\s+{b} passes, advantage over sampling in expectation: ([^\n]*?); edge", blk, re.M):
+            row[f"est{b}"] = {n: float(a) for n, a in (x.rsplit(" ", 1) for x in m.group(1).split("; "))}
     if m := re.search(r"slot values the failures use: ([^\n]+)", blk):
         row["slots"] = m.group(1)
     ioi.append(row)
+for blk in searches:
+    S = re.match(r"search at (\d+) passes", blk).group(1)
+    for c, line in re.findall(r"^\s+c = ([\d.]+): ([^\n]+)", blk, re.M):
+        found = re.findall(r"(random|cross-entropy|low-rank fit|adaptive before IOI|adaptive) ([\d.]+)", line.split("; adaptive over")[0])
+        next(r for r in ioi if r["c"] == float(c))[f"search{S}"] = {n: float(v) for n, v in found}
 L = {r["c"]: r for r in ioi}
 total, = grab("llm_ioi.txt", r"\(float16 margins\): ([\d,]+) prompts")
 facts["ioi_n"] = f"{int(total.replace(',', '')) / 1e6:.0f} million"
@@ -145,7 +147,13 @@ s3 = L[3]["search8192"]
 facts["ioi_fit3"], facts["ioi_ce3"], facts["ioi_old3"] = f"{s3['adaptive']:,.0f}", f"{s3['cross-entropy']:.0f}", f"{s3['adaptive before IOI']:.0f}"
 lead = [r["search8192"]["adaptive"] / r["search8192"]["cross-entropy"] for r in ioi if r["search8192"]["cross-entropy"] > 0]
 facts["ioi_lead0"], facts["ioi_lead3"] = f"{lead[0]:.0f}", f"{lead[3]:.0f}"
-facts["ioi_est2"], facts["ioi_est3"] = f"{L[2]['est8192']['adaptive']:.1f}", f"{L[3]['est8192']['adaptive']:.1f}"
+est = lambda B, m: [r[f"est{B}"][m] for r in ioi]  # noqa: E731  # advantage over sampling in expectation, by level
+span = lambda xs: f"{min(xs):.1f}–{max(xs):.1f}"  # noqa: E731
+facts["ioi_est0"], facts["ioi_est3"], facts["ioi_est5"] = (f"{v:.1f}" if (v := L[c]["est32768"]["adaptive"]) < 10 else f"{v:.0f}" for c in (0, 3, 5))
+facts["ioi_ce32"], facts["ioi_est8"] = span(est(32768, "cross-entropy")), span(est(8192, "adaptive"))
+facts["ioi_edge5"] = f"{L[5]['est32768']['adaptive'] / L[5]['est32768']['cross-entropy']:.0f}"
+budgets = sorted(int(k[3:]) for k in L[5] if k.startswith("est"))
+facts["ioi_big"], facts["ioi_mid"] = f"{budgets[-1]:,}", f"{budgets[-2]:,}"
 facts["ioi_slots5"] = L[5].get("slots", "pending").split(", place")[0].replace("skeleton", "skeletons").replace(" io ", " indirect objects ").replace(", s ", ", subjects ").replace(", d ", ", distractors ").replace("filler", "fillers")
 
 

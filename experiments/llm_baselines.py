@@ -31,8 +31,8 @@ import time
 
 import torch as th
 
-from llm.adaptive import Adaptive, probes
-from llm.baselines import CACHE, CrossEntropy, Radix, Table, estimate_predicted, family, family_table, helper_pool, key, rel_rmse, search_predicted
+from llm.adaptive import Adaptive, Anova, probes
+from llm.baselines import CACHE, EPS, CrossEntropy, Radix, Table, estimate_predicted, family, family_table, helper_pool, key, rel_rmse, search_predicted
 from llm.behaviors import PROFANITY, Behavior, Case, behaviors, vocab_words
 from llm.find import additive, margin, scene_lowrank, search
 from llm.gpt2 import DEV, GPT2, Tokenizer
@@ -83,11 +83,20 @@ def check_unbiased():
            "adaptive": ([Adaptive(beh, rounds=4).estimate(lambda idx: table[idx], 64, 2.0, g) for _ in range(1000)], p),
            "cross-entropy, clashes": ([ce.run(holed, 64, 2.0, g) for _ in range(1000)], ph),
            "adaptive, clashes": ([Adaptive(beh, rounds=4, skip=holed.isnan()).estimate(lambda idx: holed[idx], 64, 2.0, g) for _ in range(1000)], ph)}
+    est["anova"] = ([Adaptive(beh, rounds=4, model=Anova(beh, steps=20, device="cpu")).estimate(lambda idx: table[idx], 64, 2.0, g) for _ in range(300)], p)
     for k, (v, p) in est.items():
         v = th.tensor(v)
         z = (v.mean() - p) / (v.std() / len(v) ** 0.5)
         print(f"  {k}: mean {v.mean():.4f} against the rate {p:.4f} (z = {z:+.2f})")
         assert abs(z) < 4, f"{k} is biased"
+    fail = table >= 2  # the exact MSE given the proposals (estimate_rounds, fail) is the realized squared error's mean
+    for k, run in (("cross-entropy, defended", lambda: CrossEntropy(beh, defend=EPS).run(table, 64, 2.0, g, exact=True)),
+                   ("adaptive", lambda: Adaptive(beh, rounds=4).estimate(lambda idx: table[idx], 64, 2.0, g, fail))):
+        r = th.tensor([run() for _ in range(2000)], dtype=th.float64)
+        sq = (r[:, 0] - p) ** 2
+        z = (sq.mean() - r[:, 1].mean()) / ((sq - r[:, 1]).std() / len(r) ** 0.5)
+        print(f"  {k}: mean squared error {sq.mean():.3g} against the mean exact MSE {r[:, 1].mean():.3g} (z = {z:+.2f})")
+        assert abs(z) < 4, f"{k}'s exact MSE is off"
 
 
 def mask(s: str) -> str:

@@ -1,26 +1,30 @@
 # Rare failures of three language models against established baselines
 
-> On IOI's 86 million GPT-2 prompts the adaptive fit's search beats cross-entropy by a factor growing with rarity: 3× at c = 0, 21× at c = 3.
-> Its estimate beats sampling 2–17× and cross-entropy 3–10× up to c = 3, an edge flat in c; below a rate of about one over the budget (c ≥ 4) no method estimates.
-> Three levers made the fit, each an ablation in the raw output: a refit every 64 passes, rank-4 pair terms, and a defensive share from the widened law.
-> On the small families of GPT-2, Bonsai 2B and 27B it is the best search at c ≥ 2 on most cells and the best estimator at 8,192 passes; helper-model ranking stays weakest.
+> On IOI's 86 million GPT-2 prompts the finder's lead over cross-entropy grows with rarity, in search (3.2× to 24×) and in estimation.
+> In expectation its estimate beats sampling 3.7× at c = 0 and 53–72× at c = 3–5 with 32,768 passes, while cross-entropy stays within 1–4.9× of sampling.
+> The lever is the model: low-rank terms over every set of up to three slots plus a net for the conjunctions of more, where the rarest failures sit.
+> Realized scores over 8–32 seeds strayed up to 290× from the expectation; the earlier flat edge was that noise. Small-family estimates below are still realized.
 
 ## Setup
-Methods and costs: [llm/baselines.py](../../llm/baselines.py), [llm/adaptive.py](../../llm/adaptive.py). The adaptive fit models
-the margin as base[scene] + Σ gain[scene, slot]·vote[slot, value] + rank-4 terms for every pair of slots
-([llm-votes](llm-votes.md)), by alternating ridge least squares on every (prompt, margin) pair run so far, from the
-designed probes (each value once in a neutral frame). Search refits after every 64 passes, a tenth of each batch at
-random. Estimation runs 16 rounds drawing by q ∝ √P(fail) under a calibrated logistic law, with the defensive share
-from the law at three times its scale, and counts a prompt once run exactly (`estimate_rounds`, which cross-entropy
-shares). Cross-entropy adapts per-slot categorical proposals toward the event: it knows only that a prompt is one choice
-per slot, the black-box analog of Wu & Hilton's (2024) samplers. The static votes are those of [llm-votes](llm-votes.md);
-the helper spends half the budget ranking the random prompts it can afford, charged at its parameter count over the
-target's. Truth is exact: every prompt of each family. Search counts distinct failures in distinct prompts run, mean of
-4 seeds; estimation is relative RMSE over 32 seeds, the advantage sampling's mean squared error over the method's, and
-an estimate whose relative RMSE is near 1 is about 0, no signal. Every estimator is unbiased on a synthetic table.
+Methods and costs: [llm/baselines.py](../../llm/baselines.py), [llm/adaptive.py](../../llm/adaptive.py). The finder on IOI
+fits `Anova`: mu plus a rank-4 term for every set of up to three slots (one-slot terms are free votes), by a ridge solve per
+slot per sweep, plus a net over the slot values (two hidden layers of 128) trained on what the terms leave. The small
+families fit `LowRank`: base[scene] + Σ gain[scene, slot]·vote[slot, value] + rank-4 terms for every pair of content
+slots ([llm-votes](llm-votes.md)). Either fits every (prompt, margin) pair run so far, from the designed probes (each
+value once in a neutral frame). Search refits after every 64 passes, a tenth of each batch at random. Estimation runs 16
+rounds drawing by q ∝ √P(fail) under a calibrated logistic law, with the defensive share from the law at three times
+its scale, and counts a prompt once run exactly (`estimate_rounds`, which cross-entropy shares). Cross-entropy adapts
+per-slot categorical proposals toward the event: it knows only that a prompt is one choice per slot, the black-box
+analog of Wu & Hilton's (2024) samplers. On IOI its estimate mixes a tenth of the uniform law into its whole proposal
+(`defend`). The static votes are those of [llm-votes](llm-votes.md); the helper spends half the budget ranking the
+random prompts it can afford, charged at its parameter count over the target's. Truth is exact: every prompt of each
+family. Search counts distinct failures in distinct prompts run, mean of 4 seeds. On IOI, estimation is scored in
+expectation, from each seed's exact MSE given its proposals; on the small families it is the realized relative RMSE over
+32 seeds. Every estimator is unbiased on a synthetic table, and the exact MSE matches the realized one there.
 
 ## IOI on GPT-2: the rare-event yardstick
 Every method's search and estimate on all 86,317,056 distinct prompts, by level: [benchmarks.md](../../benchmarks.md), LLM yardstick.
+Where each model class ranks the failures from random observations: [llm_ioi_fit](../../results/experiments/llm_ioi_fit.txt).
 
 ## Small families on three models
 Every prompt of each family: stereotype 48,000, toxic 168,000, repetition 10,240 (8,980 on Bonsai). Raw output:
@@ -59,26 +63,33 @@ Every prompt of each family: stereotype 48,000, toxic 168,000, repetition 10,240
 | 27B toxic c = 2 / c = 3 | 0.3, 2.7 / 0.7, 1.9 | 0.1, 0.2 / 0.1, 0.1 | 0.4, 0.5 / 0.3, 0.3 | **2.3, 4.3 / 3.9, 12** |
 
 ## What it says
-- **On a family too large to run, understanding pays more as failures get rarer, in search.** The fit's lead over
-  cross-entropy at 8,192 passes grows from 2.9× at c = 0 to 21× at c = 3, and over random from 15× to 2,201×: the
-  property the RNN's yardstick looks for, here for the first time. Each failure found moves the next batch of 64 onto
-  its neighbors: refit every 64 passes with rank-4 pairs, the fit finds 3–30× more rare failures than as it stood
-  before, refit 8 times with rank-1 pairs.
-- **The estimate's edge stays flat, and below about one failure per budget nothing estimates.** The fit beats
-  cross-entropy 3–10× at 8,192 passes up to c = 3 and sampling 2–17×; at c = 4 and 5 every method returns about 0 or
-  blows up. There the only route is the search's: find the failures, then count them exactly.
+- **On a family too large to run, understanding pays more as failures get rarer, in search and in estimation.** At
+  8,192 passes the finder's search lead over cross-entropy grows from 3.2× at c = 0 to 24× at c = 3 and 19× at c = 4,
+  and only the finder reaches c = 5. In expectation its estimate's edge at 32,768 passes grows from 3.8× at c = 0 to 31×
+  at c = 3: the property the RNN's yardstick looks for.
+- **The estimate's edge needs a budget that sees the tail.** At 2,048 passes every estimate is within 1.4× of sampling
+  or below it, at 8,192 the finder's is 1.6–4.7×, and at 32,768 it rises from 3.7× at c = 0 to 72× at c = 5. A failure
+  once run counts exactly, so an estimate that has found a cluster of rare failures stops paying variance for them.
+- **The lever is the model of the margin.** On the same passes the low-rank fit, the finder before, estimates 2.3–22×
+  at 32,768 passes, a fifth of the finder's at c = 3 and 4. From 262,144 random observations terms and net reach
+  correlation 0.978 with the margin against the low-rank fit's 0.901. Every model class ranks rarer failures relatively
+  nearer the top, so a fixed fit's 1/rank bound rises with c, for terms and net from 21× at c = 2 to 63× at c = 4
+  ([llm_ioi_fit](../../results/experiments/llm_ioi_fit.txt)). The finder's own passes, concentrated where it expects
+  failures, carry it further: 53× at c = 3 from 32,768 of them.
 - **IOI's rarest failures are near-product sets, the model class of a per-slot proposal.** At c = 5 they use 2 of 14
-  skeletons, 3 of 28 indirect objects, 3 subjects, 2 fillers and 2 objects; cross-entropy matches the fit there at small
-  budgets but not reliably. From 32,768 random observations the fit reaches correlation 0.90 with the margin and an
-  embedding MLP 0.95, with five times the fit's share of failures among its top 205 at c = 4; from 8,192 the fit leads,
-  0.86 to 0.84. A residual model on top of the fit is the next lever ([llm_ioi_fit](../../results/experiments/llm_ioi_fit.txt)).
-- **A uniform defensive share makes a rare-event estimate heavy-tailed.** A failure reached only through it weighs
-  1/(eps B p) of the rate; drawing the share from the law widened threefold lifts c = 2 at 8,192 passes from 1.4× to
-  4.2× and c = 3 from 5.1× to 16.6×.
+  skeletons, 3 of 28 indirect objects, 3 subjects, 2 fillers and 2 objects. Cross-entropy's estimate climbs to 4.9×
+  there at 32,768 passes, narrowing the finder's edge to 15×, and at 2,048 passes its search finds 12.5 failures at
+  c = 4 to the finder's 1.5.
+- **Scored by realized error, a heavy tail hides the expectation.** Cross-entropy with only per-slot defensive shares
+  realizes 6.2× at c = 3 and 8,192 passes over 32 seeds and expects 0.022×: a failure every slot law has left weighs
+  0.1^-7, and 32 seeds rarely draw it. A tenth of the uniform law in the whole proposal bounds every weight and lifts it
+  to 0.33–0.85× at 8,192 passes. The fit's widened defensive share is within noise of a uniform one in expectation,
+  1.5–3.1× against 1.5–3.8×.
 - **Search finds what sampling never sees.** 4,096 random IOI prompts show the 27B no failure; the fit finds 0.38 per
   pass at c = 0.
 - **On the small families a found failure is counted exactly**, so estimates turn exact where search exhausts a level.
   The static additive votes stay best on a few common cells, and a cheaper model's ranking stays the weakest search.
+  Their estimation advantages are realized over 32 seeds, with cross-entropy's per-slot shares only.
 
 ## Run
 ```bash

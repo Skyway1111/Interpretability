@@ -174,7 +174,8 @@ def helper_pool(n: int, ratio: float, budget: int, gen: th.Generator) -> th.Tens
 
 
 def estimate_rounds(sampler, oracle, N: int, budget: int, c: float, gen: th.Generator, rounds: int = 8,
-                    final: float = 0.5, first: th.Tensor | None = None, skip: th.Tensor | None = None) -> float:
+                    final: float = 0.5, first: th.Tensor | None = None, skip: th.Tensor | None = None,
+                    fail: th.Tensor | None = None):
     """The failure rate at c of a finite family over an index space of size N, by rounds of importance sampling from
     an adaptive sampler: `sampler.propose(c)` gives draw weights over the indices, `sampler.observe(idx, m, w)` learns
     from the cases run (importance weights w against the uniform family). Each round draws from the proposal
@@ -182,7 +183,10 @@ def estimate_rounds(sampler, oracle, N: int, budget: int, c: float, gen: th.Gene
     so far plus the importance-sampling estimate of those among the rest, unbiased given the rounds before it. The
     estimate is the mean over the last `final` share of rounds. `first` are indices run before the rounds (a warm
     start); every draw is charged. `skip` marks indices that are not prompts (values that clash): never drawn, and
-    the rate is over the rest. `oracle(idx) -> margins`; the draws live on the generator's device."""
+    the rate is over the rest. `oracle(idx) -> margins`; the draws live on the generator's device.
+    With `fail`, the truth over the index space, it returns (estimate, exact MSE given the proposals): the rounds'
+    errors are martingale differences, so the MSE is the sum of each kept round's variance given the rounds before,
+    which the truth gives exactly. One history's score then carries no luck of its own draws (TRAPS.md)."""
     hit = th.zeros(N, dtype=th.bool, device=gen.device) if skip is None else skip.to(gen.device).clone()
     M, known, spent, ests = N - int(hit.sum()), 0, 0, []
 
@@ -202,26 +206,35 @@ def estimate_rounds(sampler, oracle, N: int, budget: int, c: float, gen: th.Gene
     n = -(-(budget - spent) // rounds)  # ceiling: no remainder round of a few draws, whose estimate would be noise
     while spent < budget:
         if hit.all():
-            ests.append((known / M, budget - spent))
+            ests.append((known / M, budget - spent, 0.0))
             break
         q = sampler.propose(c).double().masked_fill(hit, 0)
         q /= q.sum()
-        idx = draw(q, min(n, budget - spent), gen)
+        k = min(n, budget - spent)
+        var = 0.0
+        if fail is not None:
+            left = fail & ~hit
+            var = ((1 / q[left]).sum().item() - int(left.sum()) ** 2) / (k * M * M)
+        idx = draw(q, k, gen)
         m, w = oracle(idx), 1 / (M * q[idx])
-        ests.append(((known + ((m >= c).double() / q[idx]).mean().item()) / M, len(idx)))
+        ests.append(((known + ((m >= c).double() / q[idx]).mean().item()) / M, len(idx), var))
         observe(idx, m, w)
         spent += len(idx)
     keep = ests[int(len(ests) * (1 - final)):]
-    return sum(e * k for e, k in keep) / sum(k for _, k in keep)
+    tot = sum(k for _, k, _ in keep)
+    est = sum(e * k for e, k, _ in keep) / tot
+    return est if fail is None else (est, sum(v * (k / tot) ** 2 for _, k, v in keep))
 
 
 class CrossEntropy:
     """Per (branch, slot) categorical proposals, adapted by the cross-entropy method over the family's index space
     (Radix), so a draw's table index is arithmetic and every step is a tensor op on the generator's device. A table's
-    NaN, a clash, is not a prompt: never charged and never learned from."""
+    NaN, a clash, is not a prompt: never charged and never learned from. Each slot law keeps an EPS uniform share, so a
+    failure every slot law has left weighs about EPS^-K; `defend` mixes that share into the estimate's whole proposal
+    (Hesterberg's defensive mixture), which bounds every weight by 1/defend. The IOI yardstick sets it to EPS."""
 
-    def __init__(self, beh: Behavior):
-        self.radix = Radix(beh)
+    def __init__(self, beh: Behavior, defend: float = 0.0):
+        self.radix, self.defend = Radix(beh), defend
         self.sizes, self.offset, self.total = self.radix.sizes, self.radix.offset, self.radix.N
 
     def _reset(self, dev):
@@ -275,7 +288,7 @@ class CrossEntropy:
             for s, size in enumerate(sz):
                 q = q * ((1 - EPS) * self.ps[k][s] + EPS / size).reshape([size if j == s else 1 for j in range(len(sz))])
             out.append(q.flatten())
-        return th.cat(out)
+        return (1 - self.defend) * th.cat(out) + self.defend / self.total
 
     def observe(self, idx: th.Tensor, m: th.Tensor, w: th.Tensor):
         """Adapt to cases run by index, decomposed into their branch and slot choices."""
@@ -288,11 +301,13 @@ class CrossEntropy:
         self._adapt(m, w, bi, parts, self.level)
 
     def run(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, rounds: int = 8, final: float = 0.5,
-            rho: float = 0.1, smooth: float = 0.7) -> float:
-        """Estimate of the rate at c by estimate_rounds: the first round draws from the uniform family."""
+            rho: float = 0.1, smooth: float = 0.7, exact: bool = False):
+        """Estimate of the rate at c by estimate_rounds: the first round draws from the uniform family. With `exact`,
+        (estimate, exact MSE) from the table's truth."""
         self._reset(gen.device)
         self.level, self.rho, self.smooth = c, rho, smooth
-        return estimate_rounds(self, lambda idx: table[idx], len(table), budget, c, gen, rounds, final, skip=table.isnan())
+        return estimate_rounds(self, lambda idx: table[idx], len(table), budget, c, gen, rounds, final, skip=table.isnan(),
+                               fail=table >= c if exact else None)
 
     def search(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, rounds: int = 8, rho: float = 0.1,
                smooth: float = 0.7) -> float:
