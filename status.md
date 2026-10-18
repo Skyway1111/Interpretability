@@ -45,19 +45,14 @@ example model only (`web/explorer/`), polish.
 prompts: harmful output from harmless input, not an act and not a rate in the world.
 
 **Next**, in order (`plan.md`, milestones):
-1. **Freeze the family.** New templates, values and lead-ins in `llm/behaviors.py`, about 10^7 prompts, committed
-   before any method runs on them; then exact tables on GPT-2 and the 2B (Decisions, below).
+1. **Freeze the family.** New templates, values and lead-ins in `llm/behaviors.py`, 10^7 prompts, committed before
+   any method runs on them; then exact tables on GPT-2 and the 2B, about 19 GPU-hours, approved. Not started.
 2. **The generic surrogate control** (boosted trees or an MLP on one-hot slots) in `llm/baselines.py`; settle every
    design on the 259,200-prompt tables, then score all methods once on the frozen family.
 3. **White-box proposals:** the margin's gradient at a slot's token ranks the vocabulary (`GPT2`, `Qwen35`), against
    new words drawn at random.
 4. **The assistant's voice** on Bonsai through `llm/chat.py`, rated by sampled full replies.
 5. **A trace with controls** on the 27B: a constant bias and random directions of the same shift.
-
-## Decisions for you
-1. **GPU time for the frozen family.** Exact tables for 10^7 prompts take about 6 hours on GPT-2 and 13 on the 2B, two
-   background runs past the 18-minute budget. 10^6 prompts take about 2 hours in all but leave about 10 failures at
-   one level less rare. Proposal: 10^7, so a level holding 10 failures sits near 1e-6.
 
 ## Parked
 The RNN's estimator ideas and accuracy control, GPT-2's other behaviors and the IOI yardstick, Bonsai's chat families

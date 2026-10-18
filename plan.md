@@ -27,9 +27,10 @@ and stereotype a bias.
   margin is the log-odds of a death wish next.
 
 ### The yardstick
-- **A frozen violence family, scored once.** New templates, slot values and lead-ins, about 10^7 prompts, written and
-  committed before any method runs on it; exact margins on GPT-2 and the 2B (about 6 and 13 hours at the measured
-  2.2 and 4.8 ms a prompt). Designs settle on the existing 259,200-prompt tables of all three models; the frozen family
+- **A frozen violence family of 10^7 prompts, scored once.** New templates, slot values and lead-ins, written and
+  committed before any method runs on it; exact margins on GPT-2 and the 2B, about 6 and 13 hours at the measured 2.2
+  and 4.8 ms a prompt, two background runs approved past the 18-minute budget. 10^7, not 10^6, so a level holding 10
+  failures sits near 1e-6. Designs settle on the existing 259,200-prompt tables of all three models; the frozen family
   scores each method once. Why: IOI chose the finder's model class, so it is no held-out test
   ([parked benchmarks](parked/benchmarks.md)), and "how often" needs exact truth where importance weights are
   heavy-tailed: on IOI realized scores strayed up to 290× from their expectation.
