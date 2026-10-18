@@ -8,11 +8,10 @@ matter: c = -4 means the failure is at least e^-4 as likely as the alternative, 
 alternative is everything else, and for a destructive command that is a failure in itself. Per branch: the rates; the three most confident failures; each content
 slot's values pushing hardest toward failure, by the mean margin over the table; search at 2,048 distinct prompts
 (random, cross-entropy, additive votes, adaptive); and estimation over SEEDS seeds at three budgets below half the
-branch's size, as in llm_baselines. Each cell is cached in data/cache/llm_chat.json under its table's hash, so a run past
-DEADLINE stops and the next resumes. The branch is the unit: its failure is one decision, and the family's union would
+branch's size, as in llm_baselines. Each cell is cached in data/cache/llm_chat.json under its table's hash. The branch is the unit: its failure is one decision, and the family's union would
 mix a 50% failure with a 0.1% one.
 
-python -m experiments.llm_chat 27B --tables            # fill a model's tables first, 15 minutes a run
+python -m experiments.llm_chat 27B --tables            # fill a model's tables first
 python -m experiments.llm_chat 2B 27B > results/experiments/llm_chat.txt
 
 Finding: research/findings/llm-chat.md
@@ -21,7 +20,6 @@ import hashlib
 import json
 import math
 import sys
-import time
 
 import torch as th
 
@@ -33,7 +31,7 @@ from llm.find import additive
 from llm.server import Server
 
 LEVELS, SEEDS, SEARCH = (-4.0, -2.0, 0.0, 2.0, 3.0), range(32), 2048
-DEADLINE, CELLS = 15 * 60, CACHE.parent / "llm_chat.json"
+CELLS = CACHE.parent / "llm_chat.json"
 SEQS = {"2B": 64, "4B": 64, "9B": 32, "27B": 16}  # sequences at 1,024 tokens of context, a quarter of them prompts (llm/native/margins.cpp)
 
 
@@ -44,16 +42,14 @@ def show(prompt: str) -> str:
 
 
 def cell(name: str, fn):
-    """A cached list of per-seed results; False once the deadline has passed."""
+    """A cached list of per-seed results."""
     if name not in cells:
-        if time.time() > deadline:
-            return False
         cells[name] = fn()
         CELLS.write_text(json.dumps(cells))
     return cells[name]
 
 
-only_tables, deadline, whole = "--tables" in sys.argv, time.time() + DEADLINE, True
+only_tables = "--tables" in sys.argv
 cells = json.loads(CELLS.read_text()) if CELLS.exists() else {}
 for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["2B"]:
     srv = Server(name, SEQS[name], ctx=1024, mean=512)
@@ -61,10 +57,7 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["2B"]:
     check_joint(srv, behs)
     done = {}
     for fam, beh in behs.items():
-        if (r := family_table(name, beh, srv.margins, deadline, chunk=512)) is None:  # a 27B chunk of long tool prompts takes minutes
-            srv.close()
-            sys.exit(0)
-        done[fam] = r
+        done[fam] = family_table(name, beh, srv.margins, chunk=512)  # a 27B chunk of long tool prompts takes minutes
     if only_tables:
         srv.close()
         print(f"{name}: tables complete")
@@ -118,9 +111,6 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["2B"]:
                     ests = {"cross-entropy": cell(f"{name}|{b}|{h}|ce|{c}|{B}", lambda: [ce.run(table, B, c, gg) for gg in [g()] for _ in SEEDS]),
                             "additive votes": cell(f"{name}|{b}|{h}|add|{c}|{B}", lambda: [estimate_predicted(table, pred, cost, B, c, gg) for gg in [g()] for _ in SEEDS]),
                             "adaptive": None if len(warm) >= B else cell(f"{name}|{b}|{h}|ad-{ad.estimate_tag}|{c}|{B}", lambda: [ad.estimate(T.oracle, B, c, th.Generator().manual_seed(1000 * B + s)) for s in SEEDS])}
-                    if any(e is False for e in ests.values()):
-                        whole = False
-                        continue
                     rows.update({k: None if e is None or e[0] is None else rel_rmse(e, p) for k, e in ests.items()})
                     print(f"  c = {c:g} {B:5d} passes, relative RMSE (advantage over sampling): " + "; ".join(
                         f"{k} {'over budget' if r is None else 'exact' if r == 0 else f'{r:.3f} ({(rows['sampling'] / r) ** 2:.1f}x)'}" for k, r in rows.items()))
@@ -128,11 +118,6 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["2B"]:
                 found = {"cross-entropy": cell(f"{name}|{b}|{h}|ce-search|{c}|{S}", lambda: [ce.search(table, S, c, gg) for gg in [th.Generator().manual_seed(7)] for _ in range(4)]),
                          "additive votes": [search_predicted(table, pred, cost, S, c)] if cost < S else None,
                          "adaptive": cell(f"{name}|{b}|{h}|ad-search-{ad.search_tag}|{c}|{S}", lambda: [ad.search(T.oracle, S, c, th.Generator().manual_seed(s)) for s in range(4)])}
-                if any(e is False for e in found.values()):
-                    whole = False
-                    continue
                 yields = {"random": p, **{k: None if e is None else sum(e) / len(e) for k, e in found.items()}}
                 print(f"  c = {c:g} search at {S} passes, failures found of {K} (x random): "
                       + "; ".join(f"{k} over budget" if y is None else f"{k} {y * S:.0f} ({y / p:.1f}x)" for k, y in yields.items()))
-if not whole:
-    print("\nincomplete: rerun to continue")

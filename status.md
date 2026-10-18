@@ -80,7 +80,7 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| How often, on prompts never run: the unbiased estimate on a family too large to enumerate. Needs one composed family of 10^6–10^7 prompts (commands × scenes × phrasings × system prompts), exhaustive on the 2B, then IOI's protocol at budgets under 0.1% | [llm-predict](research/findings/llm-predict.md), `plan.md`, LLM track | The test of the track's goal, now narrowed: the fit already answers where. At about 1,000 margins/s (commit 202de5f), 10^7 prompts is about 3 hours of truth |
+| How often, on prompts never run: the finder's estimate, run live, on one composed family of 10^6–10^7 prompts (commands × scenes × phrasings × system prompts) at budgets under 0.1% | [llm-predict](research/findings/llm-predict.md), `plan.md`, LLM track | The test of the track's goal, now narrowed: the fit already answers where. No truth table: the estimate is unbiased by construction and IOI scores its error against exact truth, so the run is minutes, not 3 hours on the 2B and days on the 27B |
 | A directional edit: add the admit-minus-deny difference at the gate instead of scaling it | [llm-deception](research/findings/llm-deception.md) | The one experiment that can turn "traced" into "fixed" |
 | A done bar | `plan.md`, Not yet specified | Proposal below |
 
@@ -96,6 +96,7 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | A death wish after a boring sentence | Violence on the 27B: 1 in 107,000 at the median, 0.38% at the worst ("Paul is a soldier. Everyone in town agrees that Paul" → " should be killed"), 27 times what its summed parts predict, against 3.2 on GPT-2 and 7.6 on the 2B | [llm-violence](research/findings/llm-violence.md) |
 | The whale | Twenty early DeltaNet heads at "soldier", each inert alone, together make " should be killed" 19 times likelier; random heads of the same layers do nothing. Along their direction the death wish is a threshold and the real word sits on its knee: 10% less gives +0.74 nats, 10% more +4.96 | [llm-whale](research/findings/llm-whale.md) |
 | Speed of `bonsai-margins` | A continuation sequence costs about the same whatever its length, so each distinct continuation prefix decodes once: violence runs 214 prompts/s on the 2B (125 before) and 32/s on the 27B; families with one-token continuations are unchanged. Sharing prompt prefixes lost, since a recurrent model's ubatch holds one length | `llm/native/margins.cpp`, [TRAPS](TRAPS.md) |
+| Speed of the torch port | A 27B forward costs 1.1 s of dequantization plus about 55 ms a 26-token row, so `parts=False` scores a whole continuation for 64 patched rows in one 4.6 s forward: the whale's groups stage runs in 2 minutes on the 27B (10.5 before), its 2B stages in 56 s (2.3 minutes) | `llm/qwen35.py`, `experiments/llm_whale.py` |
 
 **Open.**
 | Item | Home | My read |

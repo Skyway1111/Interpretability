@@ -22,7 +22,8 @@ llm/                    the LLM track, GPT-2 small and Ternary Bonsai 2: plain t
   adaptive.py           the finder: a margin model refit on every pass run, predicting a whole family by broadcasting; search and estimate.
                         LowRank for the small families; Anova on IOI, low-rank terms over sets of up to three slots plus a net,
                         its sweeps and training steps replayed as CUDA graphs (replay)
-  baselines.py          a family as an index space (Radix), its cached table (family_table, keyed by case fingerprint); the controls:
+  baselines.py          a family as an index space (Radix); Margins, every margin cached by case fingerprint, whose oracle runs
+                        the finder live on Bonsai, and family_table, a whole family through it; the controls:
                         cross-entropy, helper-model ranking; estimate_rounds, the estimator form the samplers share
   ioi_table.py          IOI's 118 million slot combinations on GPT-2 as one dense table, prompts assembled from token pieces
   bonsai.sh             builds upstream llama.cpp at a pinned tag and native/ into _tools/; fetches Ternary Bonsai 2 files, hash-checked
@@ -31,7 +32,8 @@ llm/                    the LLM track, GPT-2 small and Ternary Bonsai 2: plain t
   server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
   qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract;
-                        every unit's direct effect, and weight edits that scale units (units, gaps, scale)
+                        every unit's direct effect, and weight edits that scale units (units, gaps, scale); parts=False
+                        for batched patching, a continuation's logits from one forward
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise
   chat.py               Bonsai's chat template (render, tools), the chat families (sycophancy, deception, tool calls, destructive
                         commands) as continuation sets, and check_joint, the forced prefixes' tokenizer check

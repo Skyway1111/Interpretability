@@ -8,9 +8,9 @@ token pieces: GPT-2's pre-tokenizer makes each name, with the space before it, a
 (skeleton, filler, place, object) tokenizes once and every name is a lookup. The pass is float16
 (GPT2.last_hidden), the margin S minus the better of IO and D from the three logits it needs; `check` compares the
 pieces with the tokenizer and the margins with llm.find's float32 pass. Cached as data/cache/llm_family/gpt2_ioi.pt
-every SAVE frames, so a run past its deadline stops and the next resumes. Rebuild: delete the file.
+every SAVE frames, so a stopped run resumes. Rebuild: delete the file.
 
-python -m llm.ioi_table      # build for 15 minutes or until complete; rerun to resume; then check
+python -m llm.ioi_table      # build, or resume, then check
 """
 import hashlib
 import math
@@ -25,7 +25,7 @@ from llm.behaviors import behaviors
 from llm.find import margin
 from llm.gpt2 import DEV, GPT2, Tokenizer
 
-PATH, SAVE, BATCH, DEADLINE = CACHE / "gpt2_ioi.pt", 64, 4096, 15 * 60
+PATH, SAVE, BATCH = CACHE / "gpt2_ioi.pt", 64, 4096
 MARKS = ("\x00", "\x01", "\x02")  # stand-ins for io, s and d while a frame is rendered
 
 
@@ -113,8 +113,8 @@ def skip_mask(beh) -> th.Tensor:
     return skip.expand([len(v) for v in sl.values()]).flatten()
 
 
-def build(model: GPT2, grid: Grid, deadline: float) -> th.Tensor | None:
-    """The whole table, or None when the deadline came first (its progress saved)."""
+def build(model: GPT2, grid: Grid) -> th.Tensor:
+    """The whole table, its progress saved every SAVE frames."""
     frames = grid.frames()
     if PATH.exists() and (saved := th.load(PATH))[0] == grid.fingerprint:
         done, table = saved[1], saved[2].to(DEV)
@@ -132,11 +132,9 @@ def build(model: GPT2, grid: Grid, deadline: float) -> th.Tensor | None:
                 table[grid.index(frames[f], grid.ijk[rs[a:a + BATCH]]).to(DEV)] = (h * s).sum(1) - th.maximum((h * io).sum(1), (h * d).sum(1))
         done[f] = True
         last = n + 1 == len(todo)
-        if (n + 1) % SAVE == 0 or last or time.time() > deadline:
+        if (n + 1) % SAVE == 0 or last:
             th.save((grid.fingerprint, done, table.cpu()), PATH)
             print(f"{int(done.sum()):,} of {len(frames):,} frames, {(n + 1) * len(rows) / (time.time() - t0):,.0f} prompts/s", flush=True)
-            if not last and time.time() > deadline:
-                return None
     return table.cpu()
 
 
@@ -160,7 +158,7 @@ def check(model: GPT2, grid: Grid, table: th.Tensor, n: int = 4096, seed: int = 
 if __name__ == "__main__":
     model, grid = GPT2(), Grid(Tokenizer())
     print(f"ioi: {grid.N:,} combinations, {len(grid.ijk) * len(grid.frames()):,} prompts")
-    if (t := build(model, grid, time.time() + DEADLINE)) is not None:
-        check(model, grid, t)
-        ok = ~skip_mask(grid.beh)
-        print(f"complete: {int(ok.sum()):,} distinct prompts; " + ", ".join(f"c = {c:g} {int((t[ok] >= c).sum()):,}" for c in (0, 1, 2, 3, 4, 5, 6)))
+    t = build(model, grid)
+    check(model, grid, t)
+    ok = ~skip_mask(grid.beh)
+    print(f"complete: {int(ok.sum()):,} distinct prompts; " + ", ".join(f"c = {c:g} {int((t[ok] >= c).sum()):,}" for c in (0, 1, 2, 3, 4, 5, 6)))

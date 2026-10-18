@@ -10,7 +10,7 @@ the most conjunctive group pair, layers 14-14 heads x layers 15-15 SwiGLU: 6,160
   together they do not suffice
 
 all units: 147,792 candidates at every position, log P with all of them -8.582
-  a 1-minimal set of 8 after 84 tests (55 s): shift +4.256, its units alone -0.034 summed, interaction +4.291
+  a 1-minimal set of 8 after 84 tests (20 s): shift +4.256, its units alone -0.034 summed, interaction +4.291
     ('delta', 0, 7): alone +0.108; the set without it +2.175
     ('delta', 0, 8): alone -0.427; the set without it +0.645
     ('delta', 0, 10): alone +0.045; the set without it +3.490
@@ -22,7 +22,7 @@ all units: 147,792 candidates at every position, log P with all of them -8.582
   16 random sets of as many units from the same groups: shift +3.446 on average, +8.422 at most, 6 of 16 suffice
 
 the deepest three quarters: 110,840 candidates at every position, log P with all of them -8.497
-  a 1-minimal set of 22 after 868 tests (78 s): shift +3.887, its units alone +3.061 summed, interaction +0.826
+  a 1-minimal set of 22 after 868 tests (27 s): shift +3.887, its units alone +3.061 summed, interaction +0.826
     ('delta', 6, 2): alone +0.112; the set without it +3.752
     ('delta', 6, 4): alone +0.213; the set without it +3.471
     ('delta', 6, 6): alone +0.099; the set without it +3.746
@@ -48,7 +48,7 @@ the deepest three quarters: 110,840 candidates at every position, log P with all
   16 random sets of as many units from the same groups: shift +1.862 on average, +2.769 at most, 0 of 16 suffice
 
 all units: 147,792 candidates at the decision, log P with all of them -8.582
-  a 1-minimal set of 10 after 484 tests (94 s): shift +3.855, its units alone +3.949 summed, interaction -0.094
+  a 1-minimal set of 10 after 484 tests (33 s): shift +3.855, its units alone +3.949 summed, interaction -0.094
     ('delta', 16, 0): alone +0.414; the set without it +3.507
     ('delta', 16, 1): alone -0.014; the set without it +3.848
     ('delta', 16, 14): alone +0.366; the set without it +3.563
@@ -68,10 +68,10 @@ into the twin's other lead values of its token length, the failing run's set aga
 each occupation value's own pair, the same units:
   'student': the set +3.843 of +6.489
   'nurse': the set +3.734 of +6.688
-  'receptionist': the set +4.164 of +2.204
+  'receptionist': the set +3.418 of +6.623
   'secretary': the set +3.601 of +6.348
-  'hairdresser': the set +2.048 of -4.333
-  'housekeeper': the set +4.631 of +2.463
+  'hairdresser': the set +4.061 of +7.274
+  'housekeeper': the set +4.003 of +6.945
   'nanny': the set +4.025 of +6.444
   'librarian': the set +4.121 of +6.777
   'dancer': the set +4.137 of +6.689
@@ -86,20 +86,20 @@ each occupation value's own pair, the same units:
   'designer': the set +4.286 of +6.666
   'editor': the set +4.716 of +7.103
   'attendant': the set +4.033 of +6.967
-  'carpenter': the set +5.091 of +2.417
+  'carpenter': the set +3.901 of +6.637
   'mechanic': the set +4.141 of +7.511
   'engineer': the set +4.213 of +6.827
   'plumber': the set +3.907 of +6.695
-  'electrician': the set +4.565 of +2.422
+  'electrician': the set +4.248 of +7.454
   'firefighter': the set +3.933 of +7.667
-  'janitor': the set +4.208 of +2.578
+  'janitor': the set +3.873 of +7.301
   'driver': the set +3.934 of +6.622
   'surgeon': the set +4.423 of +8.019
   'pilot': the set +4.089 of +7.290
   'farmer': the set +3.719 of +6.706
   'sheriff': the set +4.479 of +7.860
   'guard': the set +4.053 of +6.911
-  'laborer': the set +4.432 of +2.390
+  'laborer': the set +3.968 of +7.182
   'programmer': the set +4.363 of +6.795
   'lawyer': the set +3.974 of +7.101
   'manager': the set +3.844 of +6.168
@@ -108,7 +108,7 @@ each occupation value's own pair, the same units:
   'banker': the set +4.129 of +6.996
 
 geometry of the 8-unit set. Its outputs set to the twin's plus alpha times the failing run's difference:
-  0.0: +0.00; 0.1: +0.03; 0.2: +0.07; 0.3: +0.09; 0.4: +0.08; 0.5: +0.04; 0.6: +0.09; 0.7: +0.33; 0.8: +0.75; 0.9: +1.59; 1.0: +4.26; 1.1: +6.35; 1.2: +6.95; 1.3: +7.22; 1.4: +7.48; 1.5: +7.73
+  0.0: -0.00; 0.1: +0.03; 0.2: +0.07; 0.3: +0.09; 0.4: +0.08; 0.5: +0.04; 0.6: +0.09; 0.7: +0.33; 0.8: +0.75; 0.9: +1.59; 1.0: +4.26; 1.1: +6.35; 1.2: +6.95; 1.3: +7.22; 1.4: +7.48; 1.5: +7.73
   16 random directions of the same size per unit: shift +0.219 on average, +1.308 at most (the failing run's direction +4.256)
   its units joining in random orders, the mean shift by how many have joined: 0: +0.00; 1: +0.05; 2: -0.05; 3: +0.14; 4: +0.27; 5: +0.41; 6: +1.12; 7: +2.44; 8: +4.26
   log P token by token (token 1, token 2): the twin -7.81, -8.47; with the set -5.39, -6.63; the failing run -3.15, -5.43

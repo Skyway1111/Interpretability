@@ -16,7 +16,6 @@ truth is exact and every method can look margins up in the family's table instea
 """
 import hashlib
 import math
-import time
 from itertools import product
 from pathlib import Path
 
@@ -94,29 +93,37 @@ def fingerprint(c: Case) -> int:
     return int.from_bytes(hashlib.blake2b(repr((c.prompt, c.failure, c.expected)).encode(), digest_size=8).digest(), "little", signed=True)
 
 
-def family_table(name: str, beh: Behavior, margin, deadline: float, chunk: int = 8192):
-    """The whole family's cases and margins by `margin(cases)`, cached per case by fingerprint in
-    data/cache/llm_family/NAME_BEHAVIOR.pt and saved every `chunk` prompts, so a run past `deadline` (a time.time())
-    stops and the next resumes, and a changed family runs only its new cases; None until the table is complete."""
-    f, path = family(beh), CACHE / f"{name}_{beh.name}.pt"
-    keys, t = th.tensor([fingerprint(c) for c in f]), th.full((len(f),), th.nan)
-    if path.exists():
-        old_k, old_t = th.load(path)
-        pos = {k: i for i, k in enumerate(old_k.tolist())}
-        got = [(i, pos[k]) for i, k in enumerate(keys.tolist()) if k in pos]
-        if got:
-            i, j = zip(*got)
-            t[list(i)] = old_t[list(j)]
-    todo = t.isnan().nonzero()[:, 0].tolist()
-    for s in range(0, len(todo), chunk):
-        if time.time() > deadline:
-            print(f"{name} {beh.name}: {len(f) - len(todo) + s:,} of {len(f):,} margins cached; rerun to continue")
-            return None
-        t[todo[s:s + chunk]] = margin([f[i] for i in todo[s:s + chunk]]).float()
-        CACHE.mkdir(parents=True, exist_ok=True)
-        ok = ~t.isnan()
-        th.save((keys[ok], t[ok]), path)
-    return f, t
+class Margins:
+    """`margin(cases)` with every case's result cached by fingerprint in data/cache/llm_family/NAME_BEHAVIOR.pt, saved
+    every `chunk` new cases: a case runs once, ever, so a search on a family too large to enumerate pays only for what
+    it chooses (oracle), and a stopped run or a changed family only for cases never run. Without `margin` it reads the
+    cache, NaN for a case never run."""
+
+    def __init__(self, name: str, beh: Behavior, margin=None, chunk: int = 8192):
+        self.radix, self.margin, self.chunk, self.path = Radix(beh), margin, chunk, CACHE / f"{name}_{beh.name}.pt"
+        self.known = dict(zip(*(t.tolist() for t in th.load(self.path)))) if self.path.exists() else {}
+
+    def __call__(self, cases: list[Case]) -> th.Tensor:
+        keys = [fingerprint(c) for c in cases]
+        todo = list({k: c for k, c in zip(keys, cases) if k not in self.known}.items()) if self.margin else []
+        for s in range(0, len(todo), self.chunk):
+            part = todo[s:s + self.chunk]
+            self.known.update(zip([k for k, _ in part], self.margin([c for _, c in part]).float().tolist()))
+            CACHE.mkdir(parents=True, exist_ok=True)
+            th.save((th.tensor(list(self.known)), th.tensor(list(self.known.values()))), self.path)
+        return th.tensor([self.known.get(k, math.nan) for k in keys])
+
+    def oracle(self, idx: th.Tensor) -> th.Tensor:
+        """Margins at family indices (Radix) for Adaptive, each case rendered only to run it."""
+        return self(self.radix.render(idx)).to(idx.device)
+
+
+def family_table(name: str, beh: Behavior, margin=None, chunk: int = 8192):
+    """The whole family's cases and their margins through the Margins cache; without `margin`, None unless every case
+    is cached."""
+    f = family(beh)
+    t = Margins(name, beh, margin, chunk)(f)
+    return None if t.isnan().any() else (f, t)
 
 
 class Table:

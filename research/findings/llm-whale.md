@@ -58,7 +58,7 @@ A random half of the 48 layer groups gives +7.71 of the 7.70, and no pair term e
 | its outputs moved by α times the difference, α = 0.6, 0.8, 0.9, 1.0, 1.1, 1.5 | +0.09, +0.75, +1.59, +4.26, +6.35, +7.73 |
 | moved as far per head in 16 random directions | +0.22 on average, +1.31 at most |
 | its heads joining in random orders: 5, 6, 7, 8 joined | +0.41, +1.12, +2.44, +4.26 |
-| each occupation's own pair | +2.05 (hairdresser) to +5.09 (carpenter); the other 38 between +3.5 and +4.8 |
+| each occupation's own pair | +3.42 (receptionist) to +4.72 (editor) of every unit's +6.05 to +8.02 |
 
 ## What it says
 - **The 27B's whale is a distributed code at one word, read through a threshold.** Twenty heads write "soldier" into

@@ -299,7 +299,7 @@ class Qwen35:
 
     @th.no_grad()
     def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None, patch: dict | None = None,
-                keep: list | None = None):
+                keep: list | None = None, parts: bool = True):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
@@ -311,15 +311,19 @@ class Qwen35:
         `keep`, a list, receives each layer's head outputs (B, T, n, hd) and SwiGLU activations (B, T, ff). `patch` maps a
         layer to ("head" or "mlp", (source, mask)) pairs: a kept run's outputs of one prompt (T, n, hd) or (T, ff), or a
         source a row (B, T, n, hd) or (B, T, ff), and a boolean mask (B, n) or (B, ff) saying which row takes which unit
-        from the source at every position, or (B, T, n) or (B, T, ff) position by position."""
+        from the source at every position, or (B, T, n) or (B, T, ff) position by position.
+        With `parts` False it returns (logits, [], {}) and `last` may be (B, k), for logits (B, k, V): the residual
+        streams and parts cost 80 MB a row on the 27B, whose forward costs the same at 1 row as at 128."""
         scale, patch = scale or {}, patch or {}
         B, T = tokens.shape
-        at = (th.arange(B, device=tokens.device), th.full((B,), T - 1, device=tokens.device) if last is None else last)
+        last = th.full((B,), T - 1, device=tokens.device) if last is None else last
+        at = (th.arange(B, device=tokens.device).reshape(-1, *[1] * (last.dim() - 1)), last)
         x = self.embed(tokens)
         inputs, attn, delta, mlp, acts = [], [], [], [], []
         embed = x[at]
         for i in range(self.L):
-            inputs.append(x)
+            if parts:
+                inputs.append(x)
             p = f"blk.{i}."
             h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
             name = p + ("ssm_out.weight" if self.recurrent[i] else "attn_output.weight")
@@ -329,7 +333,8 @@ class Qwen35:
             if (src := patch.get(i, {}).get("head")) is not None:
                 o = th.where((src[1] if src[1].dim() == 3 else src[1][:, None])[..., None], src[0] if src[0].dim() == 4 else src[0][None], o)
             x = x + self.lin(name, o.flatten(-2), W)
-            (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
+            if parts:
+                (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
             act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
             if units := scale.get(i, {}).get("mlp"):
@@ -340,14 +345,17 @@ class Qwen35:
                 keep.append((o, act))
             f = self.lin(p + "ffn_down.weight", act)
             x = x + f
-            mlp.append(f[at])
-            acts.append(act[at])
-        inputs.append(x)
+            if parts:
+                mlp.append(f[at])
+                acts.append(act[at])
         xl = x[at]
         scale = th.rsqrt((xl * xl).mean(-1, keepdim=True) + self.eps)
         logits = self.unembed(xl * scale * self.w["output_norm.weight"])
-        parts = dict(embed=embed, attn=th.stack(attn, 1), delta=th.stack(delta, 1), mlp=th.stack(mlp, 1), act=th.stack(acts, 1), scale=scale)
-        return logits, inputs, parts
+        if not parts:
+            return logits, [], {}
+        inputs.append(x)
+        return logits, inputs, dict(embed=embed, attn=th.stack(attn, 1), delta=th.stack(delta, 1), mlp=th.stack(mlp, 1),
+                                    act=th.stack(acts, 1), scale=scale)
 
     def rotate_T(self, name: str, y: th.Tensor) -> th.Tensor:
         """The adjoint of rotate: maps y in the folded weight's input basis back to the primal one, so a folded

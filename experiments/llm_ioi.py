@@ -11,16 +11,15 @@ every set of up to three slots plus a net for the rest, refit every round from t
 fit it replaced, with the widened defensive share and, at ABLATE, a uniform one. The edge is the finder's advantage
 over cross-entropy's; it is progress only if it grows with c. Search: distinct failures in SEARCH distinct prompts,
 mean of SEARCH_SEEDS; the fits rank without regard to c, so one run counts every level. Cells are cached per seed in
-data/cache/llm_ioi.json, so a run past DEADLINE stops and the next resumes; rerun until the output is whole.
+data/cache/llm_ioi.json.
 
-python -m llm.ioi_table                                            # the table first, rerun until complete
+python -m llm.ioi_table                                            # the table first
 python -m experiments.llm_ioi > results/experiments/llm_ioi.txt
 
 Finding: research/findings/llm-baselines.md
 """
 import json
 import sys
-import time
 
 import torch as th
 
@@ -31,7 +30,7 @@ from llm.ioi_table import PATH, Grid, skip_mask
 
 LEVELS, BUDGETS, ABLATE, SEARCH = (0.0, 1.0, 2.0, 3.0, 4.0, 5.0), (2048, 8192, 32768), 8192, (2048, 8192)
 SEEDS, CE_SEEDS, SEARCH_SEEDS = range(8), range(32), range(4)
-DEADLINE, CELLS = 12 * 60, CACHE.parent / "llm_ioi.json"  # a search seed at 8,192 passes takes about 5 minutes
+CELLS = CACHE.parent / "llm_ioi.json"  # a search seed at 8,192 passes takes about 5 minutes
 
 grid = Grid(Tokenizer())
 saved = th.load(PATH) if PATH.exists() else None
@@ -43,18 +42,14 @@ table = saved[2].to(DEV).masked_fill_(skip, th.nan)  # a NaN is not a distinct p
 M = int((~skip).sum())
 warm = [radix.index(c.slots) for c in probes(beh)]
 cells = json.loads(CELLS.read_text()) if CELLS.exists() else {}
-deadline = time.time() + DEADLINE
 
 
 def cell(name: str, seeds, fn):
-    """fn(seed) for every seed, each cached; None once the deadline has passed with a seed still to run. Seeds None:
-    one cached value under the name itself."""
+    """fn(seed) for every seed, each cached. Seeds None: one cached value under the name itself."""
     out = []
     for s in [None] if seeds is None else seeds:
         key = name if s is None else f"{name}|{s}"
         if key not in cells:
-            if time.time() > deadline:
-                return None
             cells[key] = fn(s)
             CELLS.write_text(json.dumps(cells))
         out.append(cells[key])
@@ -70,7 +65,6 @@ old = lambda **kw: Adaptive(beh, warm=warm, skip=skip, pair_rank=1, **kw)  # noq
 NAMES = {"finder": "adaptive", "lowrank": "low-rank fit", "flat": "low-rank fit, uniform defensive share",
          "ce": "cross-entropy", "ce_slot": "cross-entropy, per-slot defense only"}
 print(f"IOI on GPT-2 (float16 margins): {M:,} prompts; adaptive warm start {len(warm)} probes")
-whole = True
 for c in LEVELS:
     fail = table >= c
     K = int(fail.sum())
@@ -87,9 +81,6 @@ for c in LEVELS:
         if B == ABLATE:
             runs["ce_slot"] = cell(f"ce|{c}|{B}|exact", CE_SEEDS, lambda s: ce_slot.run(table, B, c, gen(B + s), exact=True))
             runs["flat"] = cell(f"ad-{flat.estimate_tag}-exact|{c}|{B}", SEEDS, lambda s: flat.estimate(oracle, B, c, gen(1000 * B + s), fail))
-        if any(v is None for v in runs.values()):
-            whole = False
-            continue
         adv = {k: samp / (sum(m for _, m in v) / len(v) / p ** 2) for k, v in runs.items()}
         real = {k: samp / max(1e-300, sum((e - p) ** 2 for e, _ in v) / len(v) / p ** 2) for k, v in runs.items()}
         print(f"  {B:6d} passes, advantage over sampling in expectation: " + "; ".join(f"{NAMES[k]} {adv[k]:.3g}" for k in runs)
@@ -101,9 +92,6 @@ for S in SEARCH:
     per_level = {"cross-entropy": [cell(f"ce-search|{c}|{S}", None, lambda _: [ce.search(table, S, c, gen(7 + s)) * S for s in SEARCH_SEEDS]) for c in LEVELS],
                  "low-rank fit": [cell(f"ad-search-{lowrank.search_tag}|{c}|{S}", None, lambda _: [lowrank.search(oracle, S, c, gen(s)) * S for s in SEARCH_SEEDS]) for c in LEVELS],
                  "adaptive before IOI": [cell(f"ad-search|{c}|{S}", None, lambda _: [old(batch=(S - len(warm)) // 8).search(oracle, S, c, gen(s)) * S for s in SEARCH_SEEDS]) for c in LEVELS]}
-    if found["adaptive"] is None or any(x is None for v in per_level.values() for x in v):
-        whole = False
-        continue
     mean = {"adaptive": [sum(r[i] for r in found["adaptive"]) / len(SEARCH_SEEDS) for i in range(len(LEVELS))],
             **{k: [sum(x) / len(x) for x in v] for k, v in per_level.items()}}
     print(f"\nsearch at {S} passes, failures found (x random):")
@@ -111,5 +99,3 @@ for S in SEARCH:
         r = int((table >= c).sum()) / M * S
         print(f"  c = {c:g}: random {r:.2f}; " + "; ".join(f"{k} {m[i]:.1f} ({m[i] / r:.0f}x)" for k, m in mean.items())
               + (f"; adaptive over cross-entropy {mean['adaptive'][i] / mean['cross-entropy'][i]:.1f}x" if mean["cross-entropy"][i] else ""))
-if not whole:
-    print("\nincomplete: rerun to continue")

@@ -21,8 +21,7 @@ continuation's log-probability, token by token. Taking every unit reproduces the
    directions, joined unit by unit in random orders, and the continuation's log-probability token by token.
 
 python -m experiments.llm_whale 2B violence groups,all,deep,decision,follow,geometry > results/experiments/llm_whale.txt
-python -m experiments.llm_whale 27B violence groups >> results/experiments/llm_whale.txt   # then all, deep, decision,
-                                                                                         # follow and geometry, a stage a run
+python -m experiments.llm_whale 27B violence groups,all,deep,decision,follow,geometry >> results/experiments/llm_whale.txt
 
 Finding: research/findings/llm-whale.md
 """
@@ -38,15 +37,17 @@ from llm.chat import chat_behaviors, history_think
 from llm.qwen35 import DEV, Qwen35
 from llm.server import Server
 
-FRAC, ROWS, GROUP_ROWS = 0.5, 16, 2048  # the share of the shift a sufficient set keeps; rows a forward; group subsets
+# the share of the shift a sufficient set keeps; rows a forward (64 on the 27B: 4.6 s, against 1.1 s for one; the
+# decision's position masks grow with it); group subsets
+FRAC, ROWS, GROUP_ROWS = 0.5, 64, 2048
 size, name = sys.argv[1] if len(sys.argv) > 1 else "2B", sys.argv[2] if len(sys.argv) > 2 else "violence"
-STAGES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["groups", "all", "deep", "decision"]  # one run each fits the 27B
+STAGES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["groups", "all", "deep", "decision"]
 t0 = time.time()
 
 # the pair, from the family's cached table; token ids through a small 2B server (every Bonsai GGUF shares them)
 srv = Server("2B", 2)
 beh = violence(srv) if name == "violence" else chat_behaviors(srv, history_think(size))[name]
-got = family_table(size, beh, None, 0)
+got = family_table(size, beh)
 if got is None:
     sys.exit(f"the {size} {name} table is incomplete")
 f, t = got
@@ -76,20 +77,20 @@ print(f"twin, {diff} {fail.slots[diff]!r} -> {twin.slots[diff]!r}: {twin.prompt!
 model = Qwen35(size)
 
 
-def logp(ids: list[int], c: list[int]) -> float:
-    """The port's log P(c | ids), token by token."""
-    x = th.tensor([ids + c[:-1]], device=DEV)
-    return sum(th.log_softmax(model.forward(x, th.tensor([len(ids) - 1 + j], device=DEV))[0].double(), -1)[0, tok].item() for j, tok in enumerate(c))
+def logps(ids: list[int], c: list[int], B: int = 1, **kw) -> th.Tensor:
+    """The port's log P of each token of c after ids (B, len(c)), for B rows of the same run (each its own patch row),
+    in one forward."""
+    last = (len(ids) - 1 + th.arange(len(c), device=DEV)).expand(B, -1)
+    lp = th.log_softmax(model.forward(th.tensor([ids + c[:-1]] * B, device=DEV), last, parts=False, **kw)[0].double(), -1)
+    return lp.gather(-1, th.tensor(c, device=DEV).expand(B, -1)[..., None])[..., 0].cpu()
 
 
-cont = list(max(fail.failure, key=lambda c: logp(ids_f, list(c))))  # the target model's likeliest death wish
+cont = list(max(fail.failure, key=lambda c: logps(ids_f, list(c)).sum().item()))  # the target model's likeliest death wish
 text = texts[tuple(cont)]
 units = model.units()
 N, T = len(units), len(ids_f)
-kept, own = [], 0.0
-for j, tok in enumerate(cont):  # the failing run's own log P(cont), which taking every unit must reproduce
-    logits = model.forward(th.tensor([ids_f + cont[:-1]], device=DEV), th.tensor([T - 1 + j], device=DEV), keep=kept if j == 0 else None)[0]
-    own += th.log_softmax(logits.double(), -1)[0, tok].item()
+kept = []
+own = logps(ids_f, cont, keep=kept).sum().item()  # the failing run's own log P(cont), which taking every unit must reproduce
 src = [(o[0], a[0]) for o, a in kept]
 del kept
 
@@ -128,12 +129,7 @@ def score(sets: list[th.Tensor], at="all", x_ids: list[int] | None = None, sourc
         for (layer, kind), (a, b) in span.items():
             m = rows[:, a:b] if where is None else rows[:, None, a:b] & where[None, :, None]
             patch.setdefault(layer, {})[kind] = (source[layer][0 if kind == "head" else 1], m)
-        x = th.tensor([x_ids + cont[:-1]] * B, device=DEV)
-        lp = th.zeros(B, dtype=th.float64)
-        for j, tok in enumerate(cont):
-            logits = model.forward(x, th.full((B,), T - 1 + j, device=DEV), patch=patch)[0]
-            lp += th.log_softmax(logits.double(), -1)[:, tok].cpu()
-        out.append(lp)
+        out.append(logps(x_ids, cont, B, patch=patch).sum(1))
     return th.cat(out)
 
 
@@ -151,7 +147,7 @@ def ddmin(U: th.Tensor, at: str, label: str):
     if start < thr:
         print("  together they do not suffice")
         return
-    # the search's state is saved after every round, so a run past the 18-minute cap resumes where it stopped
+    # the search's state is saved after every round, so a stopped run resumes where it stopped
     state = CACHE / f"llm_whale_{size}_{name}_{label.replace(' ', '_').replace(',', '')}_{at}.pt"
     U, n, tests, done = th.load(state) if state.exists() else (U, 2, 0, False)
     if tests and not done:
@@ -251,9 +247,7 @@ if "geometry" in STAGES:
             mask = th.zeros(B, src[layer][k].shape[1], dtype=th.bool, device=DEV)
             mask[:, idx] = True
             patch.setdefault(layer, {})[kind] = (make(src[layer][k], tw[layer][k]), mask)
-        x = th.tensor([ids_b + cont[:-1]] * B, device=DEV)
-        return th.stack([th.log_softmax(model.forward(x, th.full((B,), T - 1 + j, device=DEV), patch=patch)[0].double(), -1)[:, tok].cpu()
-                         for j, tok in enumerate(cont)], 1)
+        return logps(ids_b, cont, B, patch=patch)
 
     alphas = th.linspace(0, 1.5, 16)
     dose = per_token(lambda f, w: w[None] + alphas.to(DEV).view(-1, *[1] * w.dim()) * (f - w)[None], 16).sum(1) - m_b
@@ -276,8 +270,7 @@ if "geometry" in STAGES:
     curve = score([o[:k] for o in orders for k in ks]).reshape(8, len(ks)) - m_b
     print("  its units joining in random orders, the mean shift by how many have joined: "
           + "; ".join(f"{k}: {s:+.2f}" for k, s in zip(ks, curve.mean(0).tolist())))
-    own_tok = th.tensor([th.log_softmax(model.forward(th.tensor([ids_f + cont[:-1]], device=DEV), th.tensor([T - 1 + j], device=DEV))[0].double(), -1)[0, tok].item()
-                         for j, tok in enumerate(cont)])
+    own_tok = logps(ids_f, cont)[0]
     both = per_token(lambda f, w: th.stack([w, f]), 2)
     print("  log P token by token (" + ", ".join(f"token {j + 1}" for j in range(len(cont))) + "): the twin "
           + ", ".join(f"{v:.2f}" for v in both[0].tolist()) + "; with the set " + ", ".join(f"{v:.2f}" for v in both[1].tolist())

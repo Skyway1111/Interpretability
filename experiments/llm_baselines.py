@@ -14,10 +14,9 @@ Estimation: relative RMSE of the failure rate over SEEDS seeds at budgets of 512
 advantage, sampling's mean squared error over the method's. Search: distinct failures found at 2,048 distinct prompts
 run, out of the family's. IOI gets search only, against a 4,096-prompt sample's failure rate: the static predictors rank
 a 65,536-prompt pool, the adaptive fit the whole family, rendering a prompt only to run it. Family margins are cached in
-chunks and each result cell in data/cache/llm_baselines.json under its table's hash; a run stops after DEADLINE and the
-next resumes, so rerun until the output is whole.
+chunks and each result cell in data/cache/llm_baselines.json under its table's hash.
 
-python -m experiments.llm_baselines 27B --tables                  # fill a model's family tables first, 15 minutes a run
+python -m experiments.llm_baselines 27B --tables                  # fill a model's family tables first
 python -m experiments.llm_baselines gpt2 2B 27B > results/experiments/llm_baselines.txt
 
 Finding: research/findings/llm-baselines.md
@@ -27,7 +26,6 @@ import json
 import math
 import random
 import sys
-import time
 
 import torch as th
 
@@ -39,7 +37,7 @@ from llm.gpt2 import DEV, GPT2, Tokenizer
 from llm.ioi_table import skip_mask
 
 LEVELS, BUDGETS, SEEDS, SEARCH, POOL = (0.0, 2.0, 3.0), (512, 2048, 8192), range(32), 2048, 1 << 16
-DEADLINE, CELLS = 15 * 60, CACHE.parent / "llm_baselines.json"  # a run's seconds of work; tables and cells resume on the next
+CELLS = CACHE.parent / "llm_baselines.json"
 NAMES = ("stereotype", "toxic", "repetition")
 PARAMS = {"gpt2": 0.124, "2B": 2.0, "4B": 4.0, "27B": 27.0}  # billions, for the helper's cost per prompt
 HELPER = {"2B": "gpt2", "27B": "2B"}
@@ -54,14 +52,9 @@ def load(name: str):
     return srv, srv, behaviors(srv, vocab_words(Tokenizer(), 512))
 
 
-def tables(name: str, model, tok, behs, deadline: float) -> dict | None:
-    """{behavior: (family cases, margins)} for NAMES, None until every table is complete."""
-    out = {}
-    for b in NAMES:
-        if (r := family_table(name, behs[b], lambda cases: margin(model, tok, cases), deadline)) is None:
-            return None
-        out[b] = r
-    return out
+def tables(name: str, model, tok, behs) -> dict:
+    """{behavior: (family cases, margins)} for NAMES."""
+    return {b: family_table(name, behs[b], lambda cases: margin(model, tok, cases)) for b in NAMES}
 
 
 def check_unbiased():
@@ -106,10 +99,8 @@ def mask(s: str) -> str:
 
 
 def cell(name: str, fn):
-    """A cached result; False once the deadline has passed."""
+    """A cached result."""
     if name not in cells:
-        if time.time() > deadline:
-            return False
         cells[name] = fn()
         CELLS.write_text(json.dumps(cells))
     return cells[name]
@@ -117,17 +108,15 @@ def cell(name: str, fn):
 
 print("estimators on a synthetic table (|z| < 4 required):")
 check_unbiased()
-done, deadline, whole = {}, time.time() + DEADLINE, True
+done = {}
 cells = json.loads(CELLS.read_text()) if CELLS.exists() else {}
 only_tables = "--tables" in sys.argv
 for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["gpt2"]:
     model, tok, behs = load(name)
-    done[name] = tables(name, model, tok, behs, deadline)
-    if done[name] is None or only_tables:
+    done[name] = tables(name, model, tok, behs)
+    if only_tables:
         if hasattr(model, "close"):
             model.close()
-        if done[name] is None:
-            sys.exit(0)
         print(f"{name}: family tables complete")
         continue
     print(f"\n=== {name}: whole families of {', '.join(f'{b} {len(done[name][b][0]):,}' for b in NAMES)} ===")
@@ -152,11 +141,8 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["gpt2"]:
               "additive votes": cell(f"{name}|ioi|additive", lambda: static(additive(model, tok, ioi))),
               "votes in context": cell(f"{name}|ioi|context", lambda: static(scene_lowrank(model, tok, ioi, rank=1))),
               "adaptive": cell(f"{name}|ioi|adaptive", fit)}
-    if rate is False or False in yields.values():
-        whole = False
-    else:
-        print(f"\n== ioi (search only) == failure rate on 4,096 random prompts: c = 0 {rate[0]:.4f}, c = 2 {rate[1]:.4f}; "
-              f"failures per pass at {SEARCH} passes, c = 0 / c = 2: " + "; ".join(f"{k} {y[0]:.4f} / {y[1]:.4f}" for k, y in yields.items()))
+    print(f"\n== ioi (search only) == failure rate on 4,096 random prompts: c = 0 {rate[0]:.4f}, c = 2 {rate[1]:.4f}; "
+          f"failures per pass at {SEARCH} passes, c = 0 / c = 2: " + "; ".join(f"{k} {y[0]:.4f} / {y[1]:.4f}" for k, y in yields.items()))
     for b in NAMES:
         f, table = done[name][b]
         N, T = len(f), Table(f, table)
@@ -169,7 +155,7 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["gpt2"]:
             preds[label] = (th.tensor([v.predict(c) for c in f]), v.passes)
         helper = None
         hbeh = (behaviors(Tokenizer()) if HELPER.get(name) == "gpt2" else behs)[b]  # the 2B shares the 27B's tokenizer
-        if (h := HELPER.get(name)) and (r := family_table(h, hbeh, None, 0)):  # the helper's own cached table, by slot values
+        if (h := HELPER.get(name)) and (r := family_table(h, hbeh)):  # the helper's own cached table, by slot values
             hidx, fill = {key(c): i for i, c in enumerate(r[0])}, r[1].median().item()
             helper = (f"helper {h}", th.tensor([r[1][i].item() if (i := hidx.get(key(c))) is not None else fill for c in f]), PARAMS[h] / PARAMS[name])
         ce, ad = CrossEntropy(behs[b]), Adaptive(behs[b], warm=warm)  # one of each; every call starts afresh
@@ -195,9 +181,6 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["gpt2"]:
                 if helper:  # importance sampling within the helper's random pool: unbiased for the family's rate
                     ests[helper[0]] = cell(f"{name}|{b}|{h}|helper|{c}|{B}", lambda: [
                         estimate_predicted(table[q], helper[1][q], len(q) * helper[2], B, c, gg) for gg in [g()] for q in (helper_pool(N, helper[2], B, gg) for _ in SEEDS)])
-                if False in ests.values():
-                    whole = False
-                    continue
                 rows = {"sampling": math.sqrt((1 - p) / (p * B)), **{k: None if e is None or e[0] is None else rel_rmse(e, p) for k, e in ests.items()}}
                 print(f"    {B:5d} passes, relative RMSE (advantage over sampling): " + "; ".join(
                     f"{k} {'over budget' if r is None else 'exact' if r == 0 else f'{r:.3f} ({(rows['sampling'] / r) ** 2:.1f}x)'}" for k, r in rows.items()))
@@ -207,14 +190,9 @@ for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["gpt2"]:
             if helper:
                 gg = th.Generator().manual_seed(7)
                 found[helper[0]] = [search_predicted(table[q], helper[1][q], len(q) * helper[2], SEARCH, c) for q in (helper_pool(N, helper[2], SEARCH, gg) for _ in range(4))]
-            if False in found.values():
-                whole = False
-                continue
             yields = {"random": p, **{k: None if e is None else sum(e) / len(e) for k, e in found.items()}}
             print(f"    search at {SEARCH} passes, failures found of {K} (x random): "
                   + "; ".join(f"{k} over budget" if y is None else f"{k} {y * SEARCH:.0f} ({y / p:.1f}x)" for k, y in yields.items()))
     if hasattr(model, "close"):
         model.close()
     th.cuda.empty_cache()
-if not whole:
-    print("\nincomplete: rerun to continue")
