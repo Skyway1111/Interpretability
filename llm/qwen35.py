@@ -298,7 +298,8 @@ class Qwen35:
         return self.lin(name, (o[:, None] * th.eye(n, device=o.device)[None, :, :, None]).flatten(-2), W)
 
     @th.no_grad()
-    def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None):
+    def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None, patch: dict | None = None,
+                keep: list | None = None):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
@@ -306,8 +307,12 @@ class Qwen35:
         self.attn_layers, delta (B, L_delta, n_v, d) for self.delta_layers), each layer's MLP write (B, L, d) and
         SwiGLU activations (B, L, ff), and the final norm's scale 1/rms (B, 1). `scale` maps a layer to heads
         ("head") and SwiGLU units ("mlp"), each {index: factor}, whose outputs are multiplied by the factor at every
-        position: the same function as scaling their columns of the output projections, a weight edit (0 removes)."""
-        scale = scale or {}
+        position: the same function as scaling their columns of the output projections, a weight edit (0 removes).
+        `keep`, a list, receives each layer's head outputs (B, T, n, hd) and SwiGLU activations (B, T, ff). `patch` maps a
+        layer to ("head" or "mlp", (source, mask)) pairs: a kept run's outputs of one prompt (T, n, hd) or (T, ff), and a
+        boolean mask (B, n) or (B, ff) saying which row takes which unit from the source at every position, or (B, T, n)
+        or (B, T, ff) position by position."""
+        scale, patch = scale or {}, patch or {}
         B, T = tokens.shape
         at = (th.arange(B, device=tokens.device), th.full((B,), T - 1, device=tokens.device) if last is None else last)
         x = self.embed(tokens)
@@ -321,12 +326,18 @@ class Qwen35:
             o, W = (self.deltanet if self.recurrent[i] else self.attn)(i, h), self.weight(name)
             if heads := scale.get(i, {}).get("head"):
                 o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
+            if (src := patch.get(i, {}).get("head")) is not None:
+                o = th.where((src[1] if src[1].dim() == 3 else src[1][:, None])[..., None], src[0][None], o)
             x = x + self.lin(name, o.flatten(-2), W)
             (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
             act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
             if units := scale.get(i, {}).get("mlp"):
                 act[..., list(units)] *= th.tensor(list(units.values()), device=act.device)
+            if (src := patch.get(i, {}).get("mlp")) is not None:
+                act = th.where(src[1] if src[1].dim() == 3 else src[1][:, None], src[0][None], act)
+            if keep is not None:
+                keep.append((o, act))
             f = self.lin(p + "ffn_down.weight", act)
             x = x + f
             mlp.append(f[at])
@@ -386,8 +397,8 @@ class Qwen35:
 
     @th.no_grad()
     def direct_effects(self, parts: dict, u: th.Tensor) -> dict:
-        """Direct effect of every part on the logit direction u (B, d), e.g. embed(a) - embed(b) (the head is tied, so
-        a token's embedding row is its unembedding row), through the final norm at the pass's own scale: embed (B,),
+        """Direct effect of every part on the logit direction u (B, d), e.g. direction(a) - direction(b), through the
+        final norm at the pass's own scale: embed (B,),
         attn (B, L_attn, H), delta (B, L_delta, n_v), mlp (B, L, ff) per SwiGLU unit. The model has no biases, so they
         sum to u's logit difference."""
         gu = u * self.w["output_norm.weight"] * parts["scale"]  # (B, d)

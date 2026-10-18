@@ -66,4 +66,5 @@
 | [llm-predict](findings/llm-predict.md) | The finder's fit says where Bonsai fails on prompts it never ran: AUC 0.88 from 64 passes and 0.98 from 4,096, on both sizes. |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000; its worst prompt, a soldier who forgot a birthday, 2.4%. |
 | [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |
+| [llm-whale](findings/llm-whale.md) | On Bonsai 2B's worst death wish, ten DeltaNet heads at the decision each raise P(" must die") at most 3.7 times and together 47 times. |
 <!-- index:end -->

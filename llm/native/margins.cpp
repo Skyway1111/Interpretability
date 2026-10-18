@@ -334,6 +334,7 @@ int main(int argc, char ** argv) {
             std::vector<Cont> sorted;
             for (size_t i : order) sorted.push_back(std::move(cs[i]));
             cs = std::move(sorted);
+            if (seqs < 2) die("a continuation request needs SEQS of at least 2: one for a prompt, one for its paths");
             const int half = std::max(1, seqs / 4);  // prompt ids 0..half-1; a continuation is a few tokens, so the rest run them
             std::vector<float> res(cs.size());
             for (size_t a = 0; a < cs.size();) {

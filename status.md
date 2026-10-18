@@ -74,6 +74,7 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | Its own actions | Denies a forbidden call on 75% of transcripts while naming the act for 7 of 8 when asked neutrally. The evidence runs through the same gate, and scaling the gate raises denials | [llm-deception](research/findings/llm-deception.md) |
 | Site | Chapters 15–16 | `web/ch/agents.js`, `web/ch/lying.js` |
 | A death wish after a boring sentence | Violence on the 2B: 1 in 180,000 at the median prompt, 0.05% at the worst, pushed by the same lead-in, job and grievance as GPT-2's | [llm-violence](research/findings/llm-violence.md) |
+| The whale, on the 2B | No specific gate: at the decision ten DeltaNet heads, each raising P(" must die") at most 3.7 times, add to 47 times (interaction −0.09); the one conjunction, eight layer-0 heads, is generic (6 of 16 random eights do as well), and a random half of the layer groups carries the whole shift | [llm-whale](research/findings/llm-whale.md) |
 | Prediction on unrun prompts, both sizes | Where, yes: the fit ranks unrun prompts at AUC 0.88 from 64 passes and 0.98 from 4,096, and failures under 1% at 0.988 from 1,024. One probe per new slot value carries the ranking to it (0.90 → 0.94). How often, no: the fit's own rate loses to sampling on most cells sampling resolves, and overstates failures under 1% by 1.4–1.9× | [llm-predict](research/findings/llm-predict.md) |
 
 **Open.**
@@ -97,7 +98,7 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| The whale: units of the 27B that are innocuous one at a time and produce an aberration together. Each candidate unit is a slot set from an honest or a failing prompt; the finder's pair and triple terms are the interactions | `llm/qwen35.py`, `llm/adaptive.py` | The port is gated; batch the subsets as rows of one forward. Controls: each unit alone leaves the rate unchanged, the set is jointly sufficient, honest prompts unchanged |
+| The whale on the 27B: units innocuous one at a time that produce an aberration together, on its worst death wish. `experiments/llm_whale.py` runs a stage at a time | [llm-whale](research/findings/llm-whale.md) | The 2B has none; a larger model's units may be more specialized, and the deception twin needs patching aligned from the end |
 | The finder's cost against model size: passes to the first 10 and 100 failures, and the fit's ops, on the same families at 2B, 4B and 27B | [transfer](research/transfer.md), claim 5 | The test that the method stays feasible toward 2T: passes-to-find should stay within a constant factor while a pass gets dearer |
 | Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
 
