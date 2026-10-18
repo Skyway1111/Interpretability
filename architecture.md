@@ -38,8 +38,9 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         every head output and SwiGLU activation for edits scale and patch cannot express; linears in
                         float16; parts=False for batched patching, a continuation's logits from one forward; prefix
                         states (save, state, prefixes), so gaps runs a shared prefix once; a token budget a forward
-                        sized by the model's widths (tokens)
-  qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise
+                        sized by the model's widths (tokens); tokenizer, Bonsai's tokenizer in Python for ASCII text, no llama.cpp
+  qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise,
+                        and the Python tokenizer against llama.cpp's
   tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable

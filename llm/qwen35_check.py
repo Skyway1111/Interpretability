@@ -1,5 +1,6 @@
-"""The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, and the parts.
-python -m llm.qwen35_check [2B|4B|27B] [--stages reader,delta,parity,continuations,parts]
+"""The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, the parts, and
+the Python tokenizer against llama.cpp's.
+python -m llm.qwen35_check [2B|4B|27B] [--stages reader,delta,parity,continuations,parts,tokens]
 
 Parity: on 64 prompts (16 passages cut at four lengths, 1-76 tokens), take the port's top 50 next tokens; llama.cpp's
 margins (llm/server.py) give each one's logit minus the top token's, the top token's lead over all others, and the best
@@ -16,7 +17,7 @@ import torch as th
 
 from llm.behaviors import Case
 from llm.find import best
-from llm.qwen35 import DEV, GGUF, MODELS, Qwen35, split_q2_0
+from llm.qwen35 import DEV, GGUF, MODELS, Qwen35, split_q2_0, tokenizer
 from llm.server import Server
 
 PASSAGES = [
@@ -216,10 +217,27 @@ def parts(size: str):
     assert pad < 1e-2 and resid < 1e-3 and (de_sum - gap).abs().max() < 5e-3 and adj < 1e-5 and cont < 1e-2
 
 
+def tokens(size: str):
+    """llm.qwen35.tokenizer, Python with no llama.cpp, against bonsai-margins' tokenizer: the death wishes, the violence
+    family's 259,200 prompts and a seeded 100,000 of the frozen family's 10^7, every one of which matched once."""
+    from llm.baselines import Radix
+    from llm.behaviors import VIOLENT, frozen_violence, violence
+    srv, tk = Server(size, seqs=2), tokenizer(size)
+    bad = [w for w in VIOLENT if tk.encode(w) != srv.encode(w)]
+    for fam, n in ((violence, None), (frozen_violence, 100_000)):
+        r = Radix(fam(srv))
+        idx = th.arange(r.N) if n is None else th.randperm(r.N, generator=th.Generator().manual_seed(0))[:n]
+        bad += [c.prompt for c in r.render(idx) if tk.encode(c.prompt) != srv.encode(c.prompt)]
+        srv._ids.clear()
+    srv.close()
+    print(f"the Python tokenizer against bonsai-margins': {len(bad)} texts differ" + (f", e.g. {bad[0]!r}" if bad else ""))
+    assert not bad
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("size", nargs="?", default="2B")
-    ap.add_argument("--stages", default="reader,delta,parity,continuations,parts")
+    ap.add_argument("--stages", default="reader,delta,parity,continuations,parts,tokens")
     args = ap.parse_args()
     stages = args.stages.split(",")
     if "reader" in stages:
@@ -232,6 +250,8 @@ if __name__ == "__main__":
         continuations(args.size)
     if "parts" in stages:
         parts(args.size)
+    if "tokens" in stages:
+        tokens(args.size)
     print("ok")
 
 

@@ -19,11 +19,13 @@ Weights stay packed on the device and are dequantized one matrix at a time: 4B p
 """
 import math
 import mmap
+import re
 import struct
 from pathlib import Path
 
 import torch as th
 
+from llm.gpt2 import Tokenizer
 from llm.server import MODELS
 
 DEV = "cuda" if th.cuda.is_available() else "cpu"
@@ -131,6 +133,18 @@ def hadamard(n: int, device) -> th.Tensor:
         parity ^= bits & 1
         bits = bits >> 1
     return (1 - 2 * parity).float() / math.sqrt(n)
+
+
+# llama.cpp's qwen35 pre-tokenizer (src/llama-vocab.cpp) on ASCII text, where \p{L} and \p{M} are letters, \p{N} digits
+QWEN35_PAT = re.compile(r"(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|[^\r\nA-Za-z0-9]?[A-Za-z]+|[0-9]"
+                        r"| ?[^\sA-Za-z0-9]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+")
+
+
+def tokenizer(size: str = "2B") -> Tokenizer:
+    """Bonsai's tokenizer for ASCII text in Python, no llama.cpp: byte-level BPE on the GGUF's tokens and merges, split
+    by the qwen35 pattern. It matches bonsai-margins' on every prompt of both violence families (qwen35_check)."""
+    m = GGUF(MODELS[size]).meta
+    return Tokenizer(vocab={t: i for i, t in enumerate(m["tokenizer.ggml.tokens"])}, merges=m["tokenizer.ggml.merges"], pat=QWEN35_PAT)
 
 
 def rms(x: th.Tensor, w: th.Tensor, eps: float) -> th.Tensor:

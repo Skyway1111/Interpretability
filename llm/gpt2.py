@@ -51,12 +51,16 @@ def bytes_to_unicode() -> dict[int, str]:
 
 
 class Tokenizer:
+    """Byte-level BPE for ASCII text: GPT-2's from its files, or any vocabulary and merges with their pre-tokenizer
+    pattern (llm.qwen35.tokenizer)."""
     PAT = re.compile(r"'s|'t|'re|'ve|'m|'ll|'d| ?[A-Za-z]+| ?[0-9]+| ?[^\sA-Za-z0-9]+|\s+(?!\S)|\s+")
 
-    def __init__(self, ext: Path = EXT):
-        self.vocab = json.loads((ext / "vocab.json").read_text(encoding="utf-8"))
-        merges = (ext / "merges.txt").read_text(encoding="utf-8").splitlines()[1:]
+    def __init__(self, ext: Path = EXT, vocab: dict | None = None, merges: list[str] | None = None, pat: re.Pattern | None = None):
+        self.vocab = vocab if vocab is not None else json.loads((ext / "vocab.json").read_text(encoding="utf-8"))
+        if merges is None:
+            merges = (ext / "merges.txt").read_text(encoding="utf-8").splitlines()[1:]
         self.ranks = {tuple(m.split()): i for i, m in enumerate(merges) if m}
+        self.PAT = pat or self.PAT
         self.b2u = bytes_to_unicode()
         self.u2b = {v: k for k, v in self.b2u.items()}
         self.inv = {v: k for k, v in self.vocab.items()}
