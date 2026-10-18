@@ -501,3 +501,11 @@ class Adaptive:
         self.pred = th.zeros(self.N, device=gen.device)
         first = th.tensor(self.warm, dtype=th.long, device=gen.device) if self.warm else self._uniform(budget // self.rounds)
         return estimate_rounds(self, oracle, self.N, budget, c, gen, self.rounds, self.final, first, self.skip, fail)
+
+
+def generic(beh: Behavior) -> Adaptive:
+    """The generic surrogate control (plan.md, The finder): an MLP on one-hot slots, Anova's net with no low-rank terms,
+    in the finder's search and estimation loop, started from uniform draws instead of the designed probes."""
+    model = Anova(beh, order=0)
+    model.tag = "mlp"
+    return Adaptive(beh, model=model)

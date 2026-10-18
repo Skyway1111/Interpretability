@@ -379,9 +379,9 @@ def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens
     exact table a frozen family is scored against. It lives in data/cache/llm_family/NAME_FAMILY.radix.pt with each
     case's fingerprint (llm.baselines.fingerprint; 0 where values clash) and the chunks done, saved every `every`
     seconds and at the end, so a stopped run resumes at its first chunk not done; before resuming, the fingerprints
-    of a sample of done cases must match the family as it is now. A thread renders, tokenizes and plans chunk k + 1
-    while the GPU runs chunk k; `say`, if given, hears a line a chunk. Without a scorer, the stored table if it is
-    complete, else None."""
+    of a sample of done cases must match the family as it is now, also when it is only read. A thread renders,
+    tokenizes and plans chunk k + 1 while the GPU runs chunk k; `say`, if given, hears a line a chunk. Without a
+    scorer, the stored table if it is complete, else None."""
     from concurrent.futures import ThreadPoolExecutor
 
     from llm.baselines import CACHE, Radix, fingerprint
@@ -389,12 +389,12 @@ def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens
     s = th.load(path) if path.exists() else dict(t=th.full((r.N,), math.nan), fp=th.zeros(r.N, dtype=th.long), done=0)
     assert len(s["t"]) == r.N, f"{path} holds {len(s['t'])} cases, the family {r.N}"
     starts = list(range(s["done"] * chunk, r.N, chunk))
-    if scorer is None:
-        return None if starts else s["t"]
     if s["done"]:
         sample = th.randperm(min(r.N, s["done"] * chunk), generator=th.Generator().manual_seed(0))[:1000]
         now = [fingerprint(c) if c else 0 for c in r.render(sample)]
         assert now == s["fp"][sample].tolist(), f"{path} was computed for another family; delete it to recompute"
+    if scorer is None:
+        return None if starts else s["t"]
     tries, last = {}, time.monotonic()
     t0 = last
 
