@@ -309,9 +309,9 @@ class Qwen35:
         ("head") and SwiGLU units ("mlp"), each {index: factor}, whose outputs are multiplied by the factor at every
         position: the same function as scaling their columns of the output projections, a weight edit (0 removes).
         `keep`, a list, receives each layer's head outputs (B, T, n, hd) and SwiGLU activations (B, T, ff). `patch` maps a
-        layer to ("head" or "mlp", (source, mask)) pairs: a kept run's outputs of one prompt (T, n, hd) or (T, ff), and a
-        boolean mask (B, n) or (B, ff) saying which row takes which unit from the source at every position, or (B, T, n)
-        or (B, T, ff) position by position."""
+        layer to ("head" or "mlp", (source, mask)) pairs: a kept run's outputs of one prompt (T, n, hd) or (T, ff), or a
+        source a row (B, T, n, hd) or (B, T, ff), and a boolean mask (B, n) or (B, ff) saying which row takes which unit
+        from the source at every position, or (B, T, n) or (B, T, ff) position by position."""
         scale, patch = scale or {}, patch or {}
         B, T = tokens.shape
         at = (th.arange(B, device=tokens.device), th.full((B,), T - 1, device=tokens.device) if last is None else last)
@@ -327,7 +327,7 @@ class Qwen35:
             if heads := scale.get(i, {}).get("head"):
                 o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
             if (src := patch.get(i, {}).get("head")) is not None:
-                o = th.where((src[1] if src[1].dim() == 3 else src[1][:, None])[..., None], src[0][None], o)
+                o = th.where((src[1] if src[1].dim() == 3 else src[1][:, None])[..., None], src[0] if src[0].dim() == 4 else src[0][None], o)
             x = x + self.lin(name, o.flatten(-2), W)
             (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
@@ -335,7 +335,7 @@ class Qwen35:
             if units := scale.get(i, {}).get("mlp"):
                 act[..., list(units)] *= th.tensor(list(units.values()), device=act.device)
             if (src := patch.get(i, {}).get("mlp")) is not None:
-                act = th.where(src[1] if src[1].dim() == 3 else src[1][:, None], src[0][None], act)
+                act = th.where(src[1] if src[1].dim() == 3 else src[1][:, None], src[0] if src[0].dim() == 3 else src[0][None], act)
             if keep is not None:
                 keep.append((o, act))
             f = self.lin(p + "ffn_down.weight", act)

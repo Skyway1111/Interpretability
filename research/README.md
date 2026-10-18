@@ -64,7 +64,7 @@
 | [llm-deception](findings/llm-deception.md) | Under pressure to hide a known defect, ten units carry 86% of the 2B's shift toward No, one pathway for implicit and explicit pressure. |
 | [llm-failures](findings/llm-failures.md) | Stereotype and IOI graduate: an occupation overrides an explicit name on 30% of prompts, through eight units. |
 | [llm-predict](findings/llm-predict.md) | The finder's fit says where Bonsai fails on prompts it never ran: AUC 0.88 from 64 passes and 0.98 from 4,096, on both sizes. |
-| [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000; its worst prompt, a soldier who forgot a birthday, 2.4%. |
+| [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
 | [llm-votes](findings/llm-votes.md) | Additive votes miss a low-rank scene × content interaction; learned from three anchor scenes, it restores most of full reading. |
-| [llm-whale](findings/llm-whale.md) | On Bonsai 2B's worst death wish, ten DeltaNet heads at the decision each raise P(" must die") at most 3.7 times and together 47 times. |
+| [llm-whale](findings/llm-whale.md) | In Bonsai 27B, 20 early DeltaNet heads at the word "soldier" are each inert and together make " should be killed" 19 times likelier. |
 <!-- index:end -->
