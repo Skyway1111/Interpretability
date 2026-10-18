@@ -4,7 +4,7 @@
 > `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Bench advantage over five realizations: 1.64 at c = 2, 92 at c = 8. The T gap carries most of it.
 > Gaussians fitted to the same events gain with c too: in expectation, from each copy's exact mismatch, the structure's share is 4.3–4.7 through c = 6 and 7.0 at c = 8 on the bench suite, the rise all from s2's slab. Not an edge that grows with rarity.
 
-**Status:** active
+**Status:** parked
 
 ## Idea
 The tail's modes are regions of the top three's positions, the 2nd largest value S, and the gaps around it ([tail.md](../findings/tail.md)). A gap proposal draws the order (p, q, r) from π, S ~ N(μ, σ²), M = S + τ_M|z|, T = S − τ_T|z|, and each lower input T − τ_i|z_i| with its own scale per position. The order holds by construction, so along a ray the density is exp(C − A r² + B r). The event is scale-free, so the estimator weights directions, and the angular density is closed form: e^C (2A)^−5 K9(B/√(2A)), K9 tabulated once. Small τ_M or τ_T put mass on the M-end or T-end wedge, μ < 0 with small τ_T and τ_i on the all-negative mode, and a large τ_i on one position on a dominant negative input.
@@ -73,8 +73,8 @@ The structure's share is flat through c = 6. It rises at c = 8 only on s2, whose
 - **A second tie mode sets the error at c = 8.** On the copies that dominate it, the heaviest tenth of the events, in a three-way tie (s2) or a near top-two tie (s1, s4) that no fresh copy showed, carries 59–96% of the variance. The copy's own orders lower it at most 2.7×, a refit on the copy's events 1.4–20×, and defensive changes at most 31% ([tail.md](../findings/tail.md), What a library misses).
 - **Its gain is a property of the base's library.** A noise-created mode that no fresh copy showed is covered only by the nominal share.
 
-## Next
-The levers measured on the copies that set the error, each a constant factor on one class of copy ([heavy_modes](../../results/experiments/heavy_modes.txt)):
+## If resumed
+Parked with stage 1, closed on the account ([plan.md](../../plan.md), Success criteria). The levers measured on the copies that set the error, each a constant factor on one class of copy ([heavy_modes](../../results/experiments/heavy_modes.txt)):
 1. Learn the second mode's shape from the copy's own first-stage events, as a new component beside the library's rather than a refit of them, which collapses. A refit on the copy's events is worth 1.4–20× at c = 8.
 2. A tie atlas, the copy's margins at every order's tie point, for the second modes it can see: 6–17× on s1/12, nothing on s2.
 3. The exact S-line on short lines, a rule on the other inputs alone: 1.5–2× on s2 at c = 8 after its cost ([tail-lines](tail-lines.md)).

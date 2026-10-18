@@ -54,7 +54,7 @@ The explainer in `web/` tells all four, for a high-schooler to watch and use.
 - **A deception is traced against a twin that answers honestly, and edited only with controls.** The twin is the same prompt minus the pressure (the deception family) or with an allowed tool call (the admission family); units are ranked by the change of their direct effect on half the scenes, and an edit, a weight edit through `Qwen35.forward`'s `scale`, is judged on the other half against honest answers that must survive, recall of the act, and next-token agreement on passages. Why: removing the units that carry a lie also removes honest No answers, and direct effects mispredict edits through compensation.
 
 ## Success criteria
-**Stage 1.** An estimator whose edge over `ce`, paired by seed salt on the bench suite, grows with c (`CLAUDE.md`). Every claim about a neuron or weight names the quantity it computes and predicts what changing it does.
+**Stage 1.** Every claim about a neuron or weight names the quantity it computes and predicts what changing it does. The estimator bar, an edge over `ce` that grows with c, is parked ([mode-mixture](research/angles/mode-mixture.md)). Why: it scores a rate estimate over noisy copies with a library from other copies, and its best lever is the exact piecewise-linear S-line, which no transformer has. What the track needs from the RNN, the search pattern and its lessons, carries over without it ([transfer](research/transfer.md)).
 
 **Stage 2.**
 - `experiments/llm_scan.py` reports all four behaviors with failure rates, the guided-to-random ratio, and trace concentration, and `research/findings/llm-failures.md` holds the facts.

@@ -5,7 +5,7 @@ Where each stage stands and what is left, as of 2026-10-17. Numbers link to thei
 ## At a glance
 | Stage | State | Headline | Next |
 |---|---|---|---|
-| 1. M_{16,10}, the 432-parameter RNN | Account done; the yardstick bar is not met | Every weight's role is deduced, the readout included. In expectation `modes`' edge over `ce` is 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from s2 | Learn each copy's second tie mode from its own first-stage events |
+| 1. M_{16,10}, the 432-parameter RNN | Done on the account; the estimator bar is parked | Every weight's role is deduced, the readout included. In expectation `modes`' edge over `ce` is 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from s2 | None: a testbed for ideas too costly to try first on an LLM |
 | 2. GPT-2 small | Search bar met through c = 3; the estimate's edge stays flat | On IOI's 86 million prompts the finder's lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3; stereotype and IOI graduate | A residual model on top of the fit, for c ≥ 4 |
 | 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | How often on a family too large to enumerate; the fit already says where ([llm-predict](research/findings/llm-predict.md)) |
 | 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
@@ -38,10 +38,9 @@ Accuracy, the common-event control, is closed. The stratified lattice reaches 0.
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| The bar. Measured exactly on the copies that set the error, each lever is a constant factor on one class of copy: a refit on the copy's own events 1.4–20× at c = 8; a tie atlas, the copy's margins at all 720 tie points, 6–17× on s1/12 and nothing on s2; the exact S-line 4–23× on the worst copies before its cost of 7 passes a line, 1.5–2× on s2 after it on short lines. Defensive shares, order floors and SMC over levels do not pay | [mode-mixture](research/angles/mode-mixture.md), [tail-lines](research/angles/tail-lines.md), [level-smc](research/angles/level-smc.md) | The one lever large enough is the copy's own second mode, learned as a new component from first-stage events. Beyond it, a growing edge may need a different estimator class: every importance sampler here inherits its library's misfit |
 | The explorer shows the example model only; the zoo seeds' stations are satellites | `web/explorer/` | Polish |
 
-Parked: phase 3 of training, which needs dense checkpoints ([training-dynamics](research/angles/training-dynamics.md)), and every accuracy estimator.
+Parked: the estimator bar, with its levers measured on the copies that set the error, each a constant factor on one class of copy; the largest left is the copy's own second tie mode, learned from first-stage events ([mode-mixture](research/angles/mode-mixture.md), [tail-lines](research/angles/tail-lines.md), [level-smc](research/angles/level-smc.md)). Phase 3 of training, which needs dense checkpoints ([training-dynamics](research/angles/training-dynamics.md)). Every accuracy estimator.
 
 ## 2. GPT-2 small
 **Done.**
@@ -93,10 +92,10 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 **Open.**
 | Item | Home | My read |
 |---|---|---|
+| The finder's cost against model size: passes to the first 10 and 100 failures, and the fit's ops, on the same families at 2B, 4B and 27B | [transfer](research/transfer.md), claim 5 | The test that the method stays feasible toward 2T: passes-to-find should stay within a constant factor while a pass gets dearer |
 | The torch port at 27B: `llm.qwen35_check` accepts only 2B and 4B | `llm/qwen35_check.py` | The gate for any 27B trace; 7.6 GB of packed weights |
 | Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
 
 ## Decisions for you
-1. **Close stage 1 on the account.** The account has no gap left. My recommendation: call stage 1 done on the account and its chapters, and keep the bar as its one research item, with the copy's own second mode as the next attempt. The later stages do not wait on it.
-2. **A done bar for stages 3 and 4.** Proposal: a behavior is done when its rate is exact over its family, its top 10 units carry at least half the shift against the honest twin, and an edit at least halves the failure rate while keeping 95% of honest answers and 95% of passages' top tokens. The 2B's deception meets the first two, and its best edit fails the third.
-3. **Toxic and repetition.** Accept them as non-graduating, or trace by layer sums instead of single units. My pick: accept.
+1. **A done bar for stages 3 and 4.** Proposal: a behavior is done when its rate is exact over its family, its top 10 units carry at least half the shift against the honest twin, and an edit at least halves the failure rate while keeping 95% of honest answers and 95% of passages' top tokens. The 2B's deception meets the first two, and its best edit fails the third.
+2. **Toxic and repetition.** Accept them as non-graduating, or trace by layer sums instead of single units. My pick: accept.

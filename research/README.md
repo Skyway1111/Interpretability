@@ -16,12 +16,12 @@
 ### Angles
 | Angle | Status | Summary |
 |---|---|---|
-| [mode-mixture](angles/mode-mixture.md) | active | Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c. |
 | [agent-loop](angles/agent-loop.md) | proposed | Agents write structural claims about neurons as estimator code; `az.rare` keeps whatever widens the edge over `ce`. |
 | [exact-accuracy](angles/exact-accuracy.md) | parked | Compute each base model's accuracy exactly, region by region: mechanistic, and it beats sampling outright above its cost. |
 | [family-lattice](angles/family-lattice.md) | parked | Stratified deterministic sampling over families and the top three's laws: 0.3–0.6 of random sampling's MSE on the accuracy control. |
 | [hermite-propagation](angles/hermite-propagation.md) | parked | ARC's random-MLP tool: its ReLU step assumes near-Gaussian pre-activations, but here they are kinked functions of few inputs. |
 | [margin-gaussian](angles/margin-gaussian.md) | parked | Given the family and top three magnitudes, the margin is Gaussian over the lower inputs; the estimator reaches RMSE 0.0021, not sampling. |
+| [mode-mixture](angles/mode-mixture.md) | parked | Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c. |
 | [mode-strata](angles/mode-strata.md) | parked | Stratify on the modes' features with model-free masses, or sample one mode's exact stratum: a gain capped by the stratum's mass. |
 | [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
