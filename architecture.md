@@ -18,7 +18,8 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
-  behaviors.py          the base-model families for any tokenizer; violence(tok), the family in focus, as continuation sets
+  behaviors.py          the base-model families for any tokenizer; violence(tok), the family in focus, as continuation sets,
+                        and frozen_violence(tok), its 10^7-prompt frozen family with every value new
   find.py               margins (token sets, or continuation sets scored a prefix per pass), slot votes, the static vote
                         predictors (additive, scene_gain, scene_lowrank, scene_votes), search, trace
   adaptive.py           the finder: a margin model refit on every pass run, predicting a whole family by broadcasting;
