@@ -104,12 +104,13 @@ class Forest:
             prev = s
 
     def batches(self, tokens: int, device=DEV):
-        """(prompt range in `order`, Batch) for runs of tokens // most trees, each padded to `most` nodes, so every
-        forward but the last has one shape."""
+        """(prompt range in `order`, Batch) for runs of tokens // most trees of `most` nodes, the last run padded with
+        empty trees, so every forward has one shape: torch.compile then holds one graph, where a table's chunks, each
+        ending in a run of another size, made it fall back to eager after eight (TRAPS.md)."""
         per, a = max(1, tokens // self.most), 0
         for g0 in range(0, len(self.trees), per):
             trees = self.trees[g0:g0 + per]
-            G, T = len(trees), self.most
+            G, T = per, self.most
             tok, par, pos = th.zeros(G, T, dtype=th.long), th.full((G, T), -2, dtype=th.long), th.zeros(G, T, dtype=th.long)
             for g, (x, y, z) in enumerate(trees):
                 tok[g, : len(x)], par[g, : len(x)], pos[g, : len(x)] = th.tensor(x), th.tensor(y), th.tensor(z)
