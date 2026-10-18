@@ -39,6 +39,11 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         states (save, state, prefixes), so gaps runs a shared prefix once; a token budget a forward
                         sized by the model's widths (tokens)
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise
+  tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
+                        trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
+                        run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable
+  int8.py               Bonsai's ternary linears on int8 tensor cores (Triton): inputs rotated and rounded per 128 values,
+                        a GEMM scaling each 128-group in its K loop; llama.cpp's precision, BonsaiTree's int8 option
   chat.py               Bonsai's chat template (render, tools, earlier turns) and check_joint, the forced prefixes' tokenizer check
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 experiments/NAME.py     one question each; docstring names the finding it feeds; the LLM ones are llm_NAME.py; common.py holds shared setup
@@ -70,6 +75,8 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **The violence family, or a new one:** `llm/behaviors.py`. A family rendered as an assistant turn goes through
   `llm/chat.py`, and `check_joint` runs before any margin. Whole tables come from `family_table` (`llm/baselines.py`);
   the analyses are `experiments/llm_violence.py`, `llm_orders.py` and `llm_cost.py`.
+- **A family's exact table, or its speed:** `llm/tables.py` (`table`, `python -m llm.tables`); Bonsai's int8 kernels
+  `llm/int8.py`; measured by `experiments/llm_tables.py` against the cached tables (`benchmarks.md`, Exact tables).
 - **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; settle designs on the 259,200-prompt violence
   tables, never on the frozen family (`plan.md`).
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.

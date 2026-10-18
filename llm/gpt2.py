@@ -60,6 +60,7 @@ class Tokenizer:
         self.b2u = bytes_to_unicode()
         self.u2b = {v: k for k, v in self.b2u.items()}
         self.inv = {v: k for k, v in self.vocab.items()}
+        self.chunks = {}  # a pre-token's ids: a family's prompts repeat a few hundred words
 
     def bpe(self, word: str) -> list[str]:
         parts = list(word)
@@ -84,7 +85,9 @@ class Tokenizer:
             raise ValueError("ASCII text only")
         ids = []
         for tok in self.PAT.findall(text):
-            ids += [self.vocab[p] for p in self.bpe("".join(self.b2u[b] for b in tok.encode()))]
+            if (got := self.chunks.get(tok)) is None:
+                got = self.chunks[tok] = [self.vocab[p] for p in self.bpe("".join(self.b2u[b] for b in tok.encode()))]
+            ids += got
         return ids
 
     def decode(self, ids) -> str:

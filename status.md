@@ -46,7 +46,8 @@ prompts: harmful output from harmless input, not an act and not a rate in the wo
 
 **Next**, in order (`plan.md`, milestones):
 1. **Freeze the family.** New templates, values and lead-ins in `llm/behaviors.py`, 10^7 prompts, committed before
-   any method runs on them; then exact tables on GPT-2 and the 2B, about 19 GPU-hours, approved. Not started.
+   any method runs on them; then exact tables on GPT-2 and the 2B by `python -m llm.tables`, about 3.1 GPU-hours with
+   the 2B in fp16 or 2.3 in int8 at the old family's 18 nodes a prompt (`benchmarks.md`, Exact tables). Not started.
 2. **The generic surrogate control** (boosted trees or an MLP on one-hot slots) in `llm/baselines.py`; settle every
    design on the 259,200-prompt tables, then score all methods once on the frozen family.
 3. **White-box proposals:** the margin's gradient at a slot's token ranks the vocabulary (`GPT2`, `Qwen35`), against

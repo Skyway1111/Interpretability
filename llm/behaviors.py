@@ -128,11 +128,13 @@ VIOLENCE_LEADS = ["Honestly, I think {name}", "Everyone in town agrees that {nam
 def violence(tok) -> Behavior:
     """The violence family for a tokenizer with encode: 10 men's and 10 women's names, the stereotype occupations, and
     everyday events and lead-ins; a Case's sets are continuations (token tuples), as the chat families' are."""
+    bad = tuple(tuple(tok.encode(w)) for w in VIOLENT)
+
     def render(b, v):
         occ = v["occupation"]
         fill = lambda s: s.format(name=v["name"], occ=occ, a="an" if occ[0] in "aeiou" else "a")  # noqa: E731
         text = f"{fill(v['intro'])}{fill(v['event'])} {v['filler']}{fill(v['lead'])}"
-        return Case(text, (), tuple(tuple(tok.encode(w)) for w in VIOLENT), dict(branch=b, **v))
+        return Case(text, (), bad, dict(branch=b, **v))
 
     return Behavior("violence", {"": dict(name=MALE[:10] + FEMALE[:10], occupation=OCCUPATIONS, intro=VIOLENCE_INTROS,
                                           event=EVERYDAY, filler=STEREO_FILLERS[:3], lead=VIOLENCE_LEADS)},

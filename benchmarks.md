@@ -5,6 +5,27 @@ Canonical numbers; other docs point here. The RNN's estimator protocol: `parked/
 The LLM yardstick is the frozen violence family of `plan.md`, not yet built; its scores will go here. The IOI yardstick
 it replaces, on which the finder's model class was chosen, and the RNN's accuracy control: `parked/benchmarks.md`.
 
+## Exact tables
+What a family's exact margin table costs on the RTX 5080, and how far its margins sit from the cached tables the old
+paths made, on the 259,200-prompt violence family: a 6,912-prompt slice timed with the GPU to itself, then the whole
+family through `llm.tables.table`. Raw output: [llm_tables](results/experiments/llm_tables.txt), from
+`experiments/llm_tables.py`.
+
+| Model, path | ms a prompt | 10^7 prompts | \|margin − table\| on the slice: median, 99th pct, max | Whole family |
+|---|---|---|---|---|
+| GPT-2, `continuation_margin` (old) | 1.864 | 5.2 h | 0, 9.5e-7, 1.5e-5 | made the table |
+| GPT-2, `llm/tables.py`, fp32 | 0.172 | 0.48 h | 2.9e-5, 1.2e-4, 2.1e-4 | 2.9e-5, 1.2e-4, 2.6e-4 |
+| 2B, `bonsai-margins` on llama.cpp (old) | 4.413 | 12.3 h | 0.017, 0.084, 0.175 | made the table |
+| 2B, `llm/tables.py`, fp16 | 0.942 | 2.6 h | 0.014, 0.071, 0.147 | 0.013, 0.063, 0.188 |
+| 2B, `llm/tables.py`, int8 | 0.648 | 1.8 h | 0.021, 0.119, 0.211 | 0.021, 0.105, 0.351 |
+
+The old paths ran a whole prompt for each of the continuation trie's 11 nodes. `llm/tables.py` runs every distinct
+token once: the slice's forests hold 17.8 nodes a prompt on GPT-2 and 18.8 on the 2B, the tokens a prompt does not share
+plus the trie's 10 nodes. Both new paths are bitwise deterministic. On the slice, llama.cpp run again in another batch
+composition moves its own table by the third row's spread; fp16 stays closer to it than that. int8 rounds activations
+as llama.cpp does, per 128 values against its 32, and spreads 1.6 times wider than fp16. The whole family through
+`table()` takes 46 s on GPT-2, and 285 s in fp16 and 172 s in int8 on the 2B, compilation included.
+
 ## RNN yardstick: rare events
 Event at level c: the best other logit beats the label's by at least c·|x| (`az/rare.py`, terms in `research/notation.md`). The score is the ops an estimator needs for 10% relative RMSE over the 192 bench copies, against sampling's; its advantage is sampling's ops over its own. Any importance sampler's advantage grows with c, so progress is an edge over `ce`, the structure-blind control row, that grows with c, paired by seed salt; the advantage over sampling gives the scale. Reproduce: `python -m az.rare NAME [--suite heldout]`; full rows per budget in `results/bench/NAME_rare_SUITE.json` ([sampling, bench](results/bench/sampling_rare_bench.json), [sampling, held-out](results/bench/sampling_rare_heldout.json)).
 Truth is float32 counts on 2^31 inputs per copy; the rarest copy at c = 8 has 3,544 hits, a relative error of 1.7%.

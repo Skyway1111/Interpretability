@@ -28,8 +28,9 @@ and stereotype a bias.
 
 ### The yardstick
 - **A frozen violence family of 10^7 prompts, scored once.** New templates, slot values and lead-ins, written and
-  committed before any method runs on it; exact margins on GPT-2 and the 2B, about 6 and 13 hours at the measured 2.2
-  and 4.8 ms a prompt, two background runs approved past the 18-minute budget. 10^7, not 10^6, so a level holding 10
+  committed before any method runs on it; exact margins on GPT-2 and the 2B by `llm/tables.py`, about 0.5 and 2.6
+  hours at 0.17 and 0.94 ms a prompt (`benchmarks.md`, Exact tables), two background runs approved past the 18-minute
+  budget. 10^7, not 10^6, so a level holding 10
   failures sits near 1e-6. Designs settle on the existing 259,200-prompt tables of all three models; the frozen family
   scores each method once. Why: IOI chose the finder's model class, so it is no held-out test
   ([parked benchmarks](parked/benchmarks.md)), and "how often" needs exact truth where importance weights are
