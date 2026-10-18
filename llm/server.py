@@ -18,7 +18,10 @@ from llm.sandbox import MARGINS, ROOT, label
 
 MODELS = {s: ROOT / "_ext" / "bonsai" / f"Ternary-Bonsai-2-{s}-Q2_0.gguf" for s in ("2B", "4B", "9B")}
 MODELS["27B"] = ROOT / "_ext" / "bonsai" / "Ternary-Bonsai-2-27B-Q2_0-prism-fork-required.gguf"
-SEQS = {"2B": 64, "4B": 64, "9B": 32, "27B": 16}  # prompts per pass; 2B is no faster past 64, and each holds 19 MB of state (27B: 150)
+# sequences per pass, each holding 19 MB of recurrent state on the 2B and 150 MB on the 27B. A continuation request
+# pays about 0.6 ms (2B) and 3.8 ms (27B) a sequence whatever its length, so more of them per pass win: violence runs
+# 214 prompts/s on the 2B at 128 (188 at 64) and 32/s on the 27B at 32 (25 at 16); single tokens lose 7% at 128
+SEQS = {"2B": 128, "4B": 64, "9B": 32, "27B": 32}
 
 
 def _ints(xs) -> bytes:

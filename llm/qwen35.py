@@ -13,7 +13,8 @@ tiled order (head h reads key head h % n_k), which ggml's broadcast gives; heads
 Hadamard contract (prism.hadamard.*, llama-model.cpp and llama-graph.cpp): every Q2_0 weight W_f is folded, W = W_f H D,
 so a linear computes W_f (H (s * x)), H the normalized Sylvester-Hadamard in blocks of `block_size` along the input and
 s the +-1 signs for the input width; ssm_out's input goes from tiled to grouped head order first (gdn_v_grouped). The
-embedding table holds latent rows z: the lookup is s * (H z). The output head is the same table (tied_output).
+embedding table holds latent rows z: the lookup is s * (H z). The output head is the same table (tied_output, version
+2) or, in the 27B's version 1, its own folded output.weight.
 Weights stay packed on the device and are dequantized one matrix at a time: 4B peaks near 2 GiB.
 """
 import math
@@ -27,8 +28,8 @@ from llm.server import MODELS
 
 DEV = "cuda" if th.cuda.is_available() else "cpu"
 
-# ggml type id -> (name, weights per block, bytes per block): the two types Bonsai's files hold
-GGML = {0: ("F32", 1, 4), 42: ("Q2_0", 64, 18)}
+# ggml type id -> (name, weights per block, bytes per block): the types Bonsai's files hold
+GGML = {0: ("F32", 1, 4), 30: ("BF16", 1, 2), 42: ("Q2_0", 64, 18)}
 SCALAR = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
 
 
@@ -90,7 +91,9 @@ class GGUF:
         """The tensor dequantized to float32 on the device, in torch order (a weight is (out, in))."""
         kind, shape, _ = self.infos[name]
         r = self.raw(name).to(device)
-        return (dequant_q2_0(*split_q2_0(r)) if kind == 42 else r.view(th.float32)).reshape(shape)
+        if kind == 42:
+            return dequant_q2_0(*split_q2_0(r)).reshape(shape)
+        return (r.view(th.bfloat16).float() if kind == 30 else r.view(th.float32)).reshape(shape)
 
 
 def split_q2_0(r: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
@@ -141,7 +144,11 @@ class Qwen35:
         self.attn_layers = [i for i in range(self.L) if not self.recurrent[i]]
         self.delta_layers = [i for i in range(self.L) if self.recurrent[i]]
         # the Hadamard contract
-        assert m["prism.hadamard.version"] == 2 and m["prism.hadamard.tied_output"] and "output.weight" not in g.infos
+        # version 2 ties the head to the latent embedding; version 1 (the 27B) folds a separate output.weight like any
+        # other linear (llama-model.cpp, load_hparams_hadamard)
+        self.tied = m["prism.hadamard.version"] == 2
+        assert m["prism.hadamard.version"] in (1, 2) and bool(m.get("prism.hadamard.tied_output", False)) == self.tied
+        assert ("output.weight" in g.infos) != self.tied
         assert m["prism.hadamard.transform"] == "normalized-sylvester-walsh-hadamard" and m["prism.hadamard.axis"] == "input-last-dimension"
         assert m["prism.hadamard.sign_mode"] == "explicit" and m["prism.hadamard.inverse_weight_names"] == ["token_embd.weight"]
         self.bs = m["prism.hadamard.block_size"]
@@ -154,7 +161,7 @@ class Qwen35:
         self.folded = set(m["prism.hadamard.weight_names"]) | {"token_embd.weight"}
         self.grouped = bool(m.get("prism.hadamard.gdn_v_grouped", False)) and self.nv != self.nk
         assert all(k == 42 for n, (k, _, _) in g.infos.items() if n in self.folded)
-        assert all(k == 0 for n, (k, _, _) in g.infos.items() if n not in self.folded)
+        assert all(k in (0, 30) for n, (k, _, _) in g.infos.items() if n not in self.folded)
         # weights: Q2_0 packed (scales, codes), the rest float32
         self.shapes = {n: s for n, (_, s, _) in g.infos.items()}
         self.w = {n: split_q2_0(g.raw(n).to(device)) if n in self.folded else g.tensor(n, device) for n in g.infos}
@@ -182,19 +189,29 @@ class Qwen35:
         W = self.weight(name) if W is None else W
         return (self.rotate(name, x) if name in self.folded else x) @ W.T
 
-    def embed(self, tokens: th.Tensor) -> th.Tensor:
-        """Residual rows in the primal basis: s * (H z) for the latent rows z."""
-        d, qs = self.w["token_embd.weight"]
+    def _rows(self, name: str, tokens: th.Tensor) -> th.Tensor:
+        """A folded table's rows for these tokens in the primal basis: s * (H z) for the stored rows z."""
+        d, qs = self.w[name]
         nb = self.d // 64
         idx = (tokens.reshape(-1, 1) * nb + th.arange(nb, device=tokens.device)).reshape(-1)
         z = dequant_q2_0(d[idx], qs[idx]).reshape(*tokens.shape, self.d)
         return self._H(z) * self.signs[self.d]
 
+    def embed(self, tokens: th.Tensor) -> th.Tensor:
+        """Residual rows in the primal basis, from the latent embedding."""
+        return self._rows("token_embd.weight", tokens)
+
+    def direction(self, tokens: th.Tensor) -> th.Tensor:
+        """Each token's logit direction: its logit is direction . x for the normalized final residual x. The tied head's
+        is the embedding row."""
+        return self._rows("token_embd.weight" if self.tied else "output.weight", tokens)
+
     def unembed(self, x: th.Tensor, chunk: int = 1 << 15) -> th.Tensor:
-        """Logits of normalized final residuals x (..., d): the tied head on H (s * x), the table dequantized in chunks."""
-        d, qs = self.w["token_embd.weight"]
-        xr = self.rotate("token_embd.weight", x).reshape(-1, self.d)
-        nb, V = self.d // 64, self.shapes["token_embd.weight"][0]
+        """Logits of normalized final residuals x (..., d): the head on H (s * x), the table dequantized in chunks."""
+        head = "token_embd.weight" if self.tied else "output.weight"
+        d, qs = self.w[head]
+        xr = self.rotate(head, x).reshape(-1, self.d)
+        nb, V = self.d // 64, self.shapes[head][0]
         out = th.cat([xr @ dequant_q2_0(d[a * nb : b * nb], qs[a * nb : b * nb]).reshape(-1, self.d).T
                       for a, b in ((a, min(a + chunk, V)) for a in range(0, V, chunk))], -1)
         return out.reshape(*x.shape[:-1], V)
@@ -350,7 +367,7 @@ class Qwen35:
     def gaps(self, seqs: list[list[int]], a: int, b: int, scale: dict | None = None, effects: bool = False, full: bool = False, tokens: int = 6144):
         """Per prompt, batched by length: logit(a) - logit(b) at its last position, and with `effects` every unit's
         direct effect on it (float16, units() order) or with `full` the last position's log-probabilities."""
-        u = self.embed(th.tensor([a], device=self.device)) - self.embed(th.tensor([b], device=self.device))
+        u = self.direction(th.tensor([a], device=self.device)) - self.direction(th.tensor([b], device=self.device))
         order = sorted(range(len(seqs)), key=lambda i: len(seqs[i]))
         gap, out, s = th.empty(len(seqs)), [None] * len(seqs), 0
         while s < len(order):

@@ -18,8 +18,11 @@
 // splitter advances a batch's sequences in lockstep, one ubatch per distinct length. A continuation must start from
 // the prompt's own state, which padding would have advanced, so 'c' decodes its prompts unpadded, sorted by length, in
 // the first quarter of the sequence ids, then copies each prompt's state into the rest (llama_memory_seq_cp; the
-// recurrent cell is shared until the copy moves on) and decodes the continuations there, right-padded, since nothing
-// reads past them.
+// recurrent cell is shared until the copy moves on) and decodes there each path, a continuation's tokens but its last
+// that no other continuation's extends, right-padded, since nothing reads past them. A sequence costs about as much
+// as the tokens it decodes, so each distinct prefix is decoded once and its logits score every continuation through it.
+// Sharing prompt prefixes the same way loses: a recurrent model's ubatch holds one segment length, and the tree's
+// segments of many lengths cost more graph runs than the shared tokens save (5 times slower on sycophancy).
 #include "llama.h"
 
 #include <fcntl.h>
@@ -27,6 +30,7 @@
 #include <io.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -36,6 +40,28 @@
 
 static FILE * out;
 static const int MAX_CONT = 8;  // tokens in a continuation
+
+// BONSAI_PROFILE set: each request's seconds by phase on stderr, the GPU synchronized at every mark (llama_decode
+// returns before the GPU finishes)
+static llama_context * prof_ctx = nullptr;
+static double prof[8];
+static const char * PHASES[8] = {"tokenize", "prompt decode", "prompt logprobs", "state copy", "continuation decode",
+                                 "continuation logprobs", "state remove", "other"};
+static std::chrono::steady_clock::time_point prof_t;
+static void mark(int phase) {
+    if (!prof_ctx) return;
+    llama_synchronize(prof_ctx);
+    const auto now = std::chrono::steady_clock::now();
+    prof[phase] += std::chrono::duration<double>(now - prof_t).count();
+    prof_t = now;
+}
+static void prof_report(const char * op, size_t n) {
+    if (!prof_ctx) return;
+    fprintf(stderr, "profile %s, %zu cases:", op, n);
+    for (int k = 0; k < 8; ++k) fprintf(stderr, " %s %.3f s;", PHASES[k], prof[k]), prof[k] = 0;
+    fprintf(stderr, "\n");
+    fflush(stderr);
+}
 
 static void die(const char * why) {
     fprintf(stderr, "bonsai-margins: %s\n", why);
@@ -124,11 +150,11 @@ static double lse(const float * x, int n) {
     return m + std::log(t);
 }
 
-// each row's log-probability of its token, the rows' denominators computed in parallel
-static std::vector<double> logprobs(const std::vector<std::pair<const float *, int32_t>> & rows, int n_vocab) {
+// each logit row's log softmax denominator, computed in parallel
+static std::vector<double> denominators(const std::vector<const float *> & rows, int n_vocab) {
     std::vector<double> out(rows.size());
 #pragma omp parallel for schedule(dynamic, 4)
-    for (int k = 0; k < (int) rows.size(); ++k) out[k] = rows[k].first[rows[k].second] - lse(rows[k].first, n_vocab);
+    for (int k = 0; k < (int) rows.size(); ++k) out[k] = lse(rows[k], n_vocab);
     return out;
 }
 
@@ -206,6 +232,7 @@ int main(int argc, char ** argv) {
     const int32_t n_vocab = llama_vocab_n_tokens(vocab);
     llama_memory_t mem = llama_get_memory(ctx);
     llama_batch batch = llama_batch_init(tokens, 0, 1);
+    if (getenv("BONSAI_PROFILE")) prof_ctx = ctx;
     put(&n_vocab, 4);
     fflush(out);
 
@@ -283,6 +310,7 @@ int main(int argc, char ** argv) {
                 std::vector<llama_token> ids;
                 std::vector<Alt> alts;
             };
+            prof_t = std::chrono::steady_clock::now();
             std::vector<Cont> cs(get_i());
             for (Cont & c : cs) {
                 c.ids = tokenize(vocab, get_str());
@@ -298,6 +326,7 @@ int main(int argc, char ** argv) {
                 }
                 if (c.ids.empty() || c.ids.size() + longest > (size_t) std::min(ctx_len, tokens)) die("a prompt is empty or longer than CTX");
             }
+            mark(0);
             // prompts sorted by length, so a batch of them is mostly one length: one ubatch, as padding would give
             std::vector<size_t> order(cs.size());
             std::iota(order.begin(), order.end(), 0);
@@ -319,44 +348,73 @@ int main(int argc, char ** argv) {
                     last.push_back(batch.n_tokens - 1);
                 }
                 if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
-                std::vector<std::pair<size_t, size_t>> todo;  // (case, continuation) pairs with tokens past the first
-                std::vector<std::pair<const float *, int32_t>> rows;  // one row per prompt: its first continuation's token
-                for (size_t u = a; u < b; ++u) rows.emplace_back(llama_get_logits_ith(ctx, last[u - a]), cs[u].alts[0].t[0]);
-                std::vector<double> lp = logprobs(rows, n_vocab);
+                mark(1);
+                // a prompt row's log denominator, computed once, scores every continuation's first token
+                std::vector<const float *> prow;
+                for (size_t u = a; u < b; ++u) prow.push_back(llama_get_logits_ith(ctx, last[u - a]));
+                std::vector<double> z = denominators(prow, n_vocab);
+                // a path is a continuation's tokens but its last that no other continuation's extends, so each distinct
+                // prefix is decoded once: on a copy of its prompt's state, its logits at every position score every
+                // continuation through that prefix (the recurrent state's copy is the cost of a sequence)
+                struct Path {
+                    size_t u;
+                    std::vector<int32_t> t;
+                    std::vector<Alt *> alts;
+                };
+                std::vector<Path> paths;
                 for (size_t u = a; u < b; ++u) {
-                    const double z = rows[u - a].first[rows[u - a].second] - lp[u - a];  // the row's log denominator
-                    for (size_t j = 0; j < cs[u].alts.size(); ++j) {
-                        cs[u].alts[j].lp = rows[u - a].first[cs[u].alts[j].t[0]] - z;
-                        if (cs[u].alts[j].t.size() > 1) todo.emplace_back(u, j);
+                    const size_t p0 = paths.size();
+                    for (Alt & alt : cs[u].alts) {
+                        alt.lp = prow[u - a][alt.t[0]] - z[u - a];
+                        if (alt.t.size() < 2) continue;
+                        const std::vector<int32_t> pre(alt.t.begin(), alt.t.end() - 1);
+                        size_t k = p0;
+                        for (; k < paths.size(); ++k) {
+                            std::vector<int32_t> & q = paths[k].t;
+                            const size_t m = std::min(q.size(), pre.size());
+                            if (!std::equal(pre.begin(), pre.begin() + m, q.begin())) continue;
+                            if (pre.size() > q.size()) q = pre;  // the new prefix extends the path
+                            break;
+                        }
+                        if (k == paths.size()) paths.push_back({u, pre, {}});
+                        paths[k].alts.push_back(&alt);
                     }
                 }
-                std::vector<Alt *> by;
-                // the continuations, each on a copy of its prompt's state in ids half.., right-padded
-                for (size_t s = 0; s < todo.size();) {
+                mark(2);
+                // the paths, each on a copy of its prompt's state in ids half.., right-padded
+                for (size_t s = 0; s < paths.size();) {
                     size_t e = s, width = 0;
-                    while (e < todo.size() && e - s < (size_t) (seqs - half)) {
-                        const size_t w = std::max(width, cs[todo[e].first].alts[todo[e].second].t.size() - 1);
+                    while (e < paths.size() && e - s < (size_t) (seqs - half)) {
+                        const size_t w = std::max(width, paths[e].t.size());
                         if ((e - s + 1) * w > (size_t) tokens) break;
                         width = w, ++e;
                     }
                     batch.n_tokens = 0;
+                    for (size_t i = s; i < e; ++i) llama_memory_seq_cp(mem, (llama_seq_id) (paths[i].u - a), (llama_seq_id) (half + i - s), -1, -1);
+                    mark(3);
                     for (size_t i = s; i < e; ++i) {
-                        const Cont & c = cs[todo[i].first];
-                        const std::vector<int32_t> & t = c.alts[todo[i].second].t;
-                        const llama_seq_id sq = (llama_seq_id) (half + i - s);
-                        llama_memory_seq_cp(mem, (llama_seq_id) (todo[i].first - a), sq, -1, -1);
-                        for (size_t q = 0; q < width; ++q) add(batch, t[std::min(q, t.size() - 2)], c.ids.size() + q, sq, q + 1 < t.size());
+                        const std::vector<int32_t> & t = paths[i].t;
+                        for (size_t q = 0; q < width; ++q)
+                            add(batch, t[std::min(q, t.size() - 1)], cs[paths[i].u].ids.size() + q, (llama_seq_id) (half + i - s), q < t.size());
                     }
                     if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
-                    rows.clear(), by.clear();
+                    mark(4);
+                    std::vector<const float *> rows;
+                    std::vector<size_t> row0;  // each path's first row
                     for (size_t i = s; i < e; ++i) {
-                        Alt & alt = cs[todo[i].first].alts[todo[i].second];
-                        for (size_t q = 0; q + 1 < alt.t.size(); ++q)
-                            rows.emplace_back(llama_get_logits_ith(ctx, (int32_t) ((i - s) * width + q)), alt.t[q + 1]), by.push_back(&alt);
+                        row0.push_back(rows.size());
+                        for (size_t q = 0; q < paths[i].t.size(); ++q) rows.push_back(llama_get_logits_ith(ctx, (int32_t) ((i - s) * width + q)));
                     }
-                    lp = logprobs(rows, n_vocab);
-                    for (size_t k = 0; k < rows.size(); ++k) by[k]->lp += lp[k];
+                    const std::vector<double> zr = denominators(rows, n_vocab);
+                    for (size_t i = s; i < e; ++i)
+                        for (Alt * alt : paths[i].alts)
+                            for (size_t j = 1; j < alt->t.size(); ++j) {
+                                const size_t r = row0[i - s] + j - 1;
+                                alt->lp += rows[r][alt->t[j]] - zr[r];
+                            }
+                    mark(5);
                     for (size_t i = s; i < e; ++i) llama_memory_seq_rm(mem, (llama_seq_id) (half + i - s), -1, -1);
+                    mark(6);
                     s = e;
                 }
                 for (size_t u = a; u < b; ++u) {
@@ -369,6 +427,8 @@ int main(int argc, char ** argv) {
                 }
                 a = b;
             }
+            mark(7);
+            prof_report("c", cs.size());
             put(res.data(), 4 * res.size());
         } else {
             die("unknown request");

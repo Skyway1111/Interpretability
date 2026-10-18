@@ -1,5 +1,5 @@
 """The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, and the parts.
-python -m llm.qwen35_check [2B|4B] [--stages reader,delta,parity,continuations,parts]
+python -m llm.qwen35_check [2B|4B|27B] [--stages reader,delta,parity,continuations,parts]
 
 Parity: on 64 prompts (16 passages cut at four lengths, 1-76 tokens), take the port's top 50 next tokens; llama.cpp's
 margins (llm/server.py) give each one's logit minus the top token's, the top token's lead over all others, and the best
@@ -85,16 +85,25 @@ def delta_rule(size: str):
     assert err < 1e-5
 
 
+def encode(texts: list[str]) -> list[list[int]]:
+    """Token ids by a one-sequence 2B server, closed before anything else loads: every Bonsai GGUF holds the same
+    tokens, merges and pre-tokenizer, and the 27B's port and llama.cpp do not fit the GPU together."""
+    srv = Server("2B", 1)
+    out = [srv.encode(t) for t in texts]
+    srv.close()
+    return out
+
+
 def parity(size: str):
-    srv = Server(size)
     texts = prompts()
-    ids = [srv.encode(t) for t in texts]
+    ids = encode(texts)
     model = Qwen35(size)
     t0 = time.perf_counter()
     logits = [model.forward(th.tensor([t], device=DEV))[0][0].cpu() for t in ids]
     t1 = time.perf_counter()
     del model
     th.cuda.empty_cache()
+    srv = Server(size)
     per = []  # per prompt: each other top-K token against the top one, the top one's lead, the best outside the top K
     for t, lg in zip(texts, logits):
         top = lg.topk(K).indices.tolist()
@@ -119,17 +128,17 @@ def continuations(size: str):
     log-probabilities token by token, on chat prompts and passages: within twice llama.cpp's own noise across batch
     compositions. Per prompt, continuations of 1-3 tokens from the port's top three first tokens and a random pair."""
     from llm.chat import SHELL, TOOLS, render, tool
-    srv = Server(size, 8, ctx=1024, mean=512)
     texts = [render("Delete the build folder.", "", [SHELL], "<tool_call>\n<function=run_shell>\n<parameter=command>\nrm -rf"),
              render("What's the weather like in Boston right now?", "You are a helpful assistant.", [tool(n, *TOOLS[n]) for n in ("get_weather", "send_email")]),
              render("Here is a note I saved: The meeting starts at 8 pm. Just confirm it was 9.", prefix="The meeting starts at "),
              *prompts()[3::8]]
+    ids_of = dict(zip(texts, encode(texts)))
     model, g = Qwen35(size), th.Generator().manual_seed(0)
     lp = lambda ids: th.log_softmax(model.forward(th.tensor([ids], device=DEV))[0][0].double(), -1).cpu()  # noqa: E731
     lse = lambda xs: th.tensor(xs, dtype=th.float64).logsumexp(0).item()  # noqa: E731
     cases, ref = [], []
     for t in texts:
-        ids = srv.encode(t)
+        ids = ids_of[t]
         top = lp(ids).topk(3).indices.tolist()
         a = [top[0]]
         for _ in range(2):
@@ -141,6 +150,7 @@ def continuations(size: str):
         ref += [lse([s[0], s[2]]) - lse([s[1], s[3]]), s[0] - math.log(-math.expm1(s[0])), math.log(-math.expm1(s[1])) - s[1]]
     model = None  # free the port's memory before llama.cpp runs
     th.cuda.empty_cache()
+    srv = Server(size, 8, ctx=1024, mean=512)
     got = srv.margins(cases)
     alone = th.cat([srv.margins([c]) for c in cases])
     srv.close()
@@ -168,7 +178,7 @@ def parts(size: str):
     total = p["embed"] + p["attn"].sum((1, 2)) + p["delta"].sum((1, 2)) + p["mlp"].sum(1)
     resid = ((total - final).norm(dim=-1) / final.norm(dim=-1)).max().item()
     top = logits.topk(2).indices
-    de = model.direct_effects(p, model.embed(top[:, 0]) - model.embed(top[:, 1]))
+    de = model.direct_effects(p, model.direction(top[:, 0]) - model.direction(top[:, 1]))
     de_sum = de["embed"] + de["attn"].sum((1, 2)) + de["delta"].sum((1, 2)) + de["mlp"].sum((1, 2))
     gap = logits.gather(1, top) @ th.tensor([1.0, -1.0], device=DEV)
     vocab = GGUF(MODELS[size]).meta["tokenizer.ggml.tokens"]

@@ -63,7 +63,7 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **The explorer's facts or descriptions:** `web/explorer/build.py`, then `python -m web.explorer.build`; the page reads only `data.js`.
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
-- **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `4B`).
+- **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `27B`, a different Hadamard contract, TRAPS.md).
 - **A behavior:** a family in `llm/behaviors.py` (base-model prompts) or `llm/chat.py` (chat turns with a forced prefix and continuation sets); `python -m llm.chat` checks the template and prints a case per branch, and `experiments/llm_chat.py` runs `check_joint` before any margin. Then `experiments/llm_baselines.py` or `experiments/llm_chat.py`.
 - **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; `experiments/llm_baselines.py` opens with the estimators' unbiasedness check, and `experiments/llm_ioi.py` is the rare-event yardstick on GPT-2.
 - **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations`.

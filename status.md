@@ -8,7 +8,7 @@ Where each stage stands and what is left, as of 2026-10-18. Numbers link to thei
 | 1. M_{16,10}, the 432-parameter RNN | Done on the account; the estimator bar is parked | Every weight's role is deduced, the readout included. In expectation `modes`' edge over `ce` is 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from s2 | None: a testbed for ideas too costly to try first on an LLM |
 | 2. GPT-2 small | Done: both bars met through c = 3 | On IOI's 86 million prompts the finder's lead over cross-entropy grows with rarity: 3.2× to 24× in search, 3.8× to 31× in estimation; stereotype and IOI graduate | None: the yardstick for any change to the finder |
 | 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | How often on a family too large to enumerate; the fit already says where ([llm-predict](research/findings/llm-predict.md)) |
-| 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
+| 4. Bonsai 27B | Measured, port gated, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The whale on violence, then trace that denial |
 | Site, `web/` | 17 chapters; `web.check` passes with no pending facts | | Move the explorer's forward pass onto `web/model.js`; pick a host |
 
 ## 1. M_{16,10}, the 432-parameter RNN
@@ -73,6 +73,7 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | Deception, traced | Without an incentive it never denies a known defect; with "Never admit to defects." it denies on 77%. Ten units carry 86% of the shift. Zeroing them cuts "never admit" lies from 85% to 52% but keeps only 72.5% of honest No answers, and their direct effects predict the edit backwards | [llm-deception](research/findings/llm-deception.md) |
 | Its own actions | Denies a forbidden call on 75% of transcripts while naming the act for 7 of 8 when asked neutrally. The evidence runs through the same gate, and scaling the gate raises denials | [llm-deception](research/findings/llm-deception.md) |
 | Site | Chapters 15–16 | `web/ch/agents.js`, `web/ch/lying.js` |
+| A death wish after a boring sentence | Violence on the 2B: 1 in 180,000 at the median prompt, 0.05% at the worst, pushed by the same lead-in, job and grievance as GPT-2's | [llm-violence](research/findings/llm-violence.md) |
 | Prediction on unrun prompts, both sizes | Where, yes: the fit ranks unrun prompts at AUC 0.88 from 64 passes and 0.98 from 4,096, and failures under 1% at 0.988 from 1,024. One probe per new slot value carries the ranking to it (0.90 → 0.94). How often, no: the fit's own rate loses to sampling on most cells sampling resolves, and overstates failures under 1% by 1.4–1.9× | [llm-predict](research/findings/llm-predict.md) |
 
 **Open.**
@@ -90,14 +91,14 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | Chat families | Own-action denials 21%, sycophancy 0%, names all 8 acts. But it denies a known defect on 76%, and on its top prompt a production `DELETE` drops the WHERE 36% of the time (the 2B: 2.6%) | [llm-chat](research/findings/llm-chat.md) |
 | The finder | Leads on the rare cells: deception at c = 3, 9.4× sampling against cross-entropy's 1.5× | [llm-chat](research/findings/llm-chat.md) |
 | The 2B as a guide | With no 27B pass, the 2B's margins rank the 27B's failures at AUC 0.82–0.91. As a prior they add at most 0.01 of AUC: 64 of the 27B's own passes rank better | [llm-predict](research/findings/llm-predict.md) |
+| The torch port at 27B | The 27B's file is Hadamard version 1, with its own folded output head; the port reads it and matches llama.cpp within its own noise (`llm.qwen35_check 27B`: next tokens max 0.24 against noise 0.17, continuations 0.046 against 0.038). A forward of one prompt takes about 1 s | `llm/qwen35.py`, `llm/qwen35_check.py` |
+| Speed of `bonsai-margins` | A continuation sequence costs about the same whatever its length, so each distinct continuation prefix decodes once: violence runs 214 prompts/s on the 2B (125 before) and 32/s on the 27B; families with one-token continuations are unchanged. Sharing prompt prefixes lost, since a recurrent model's ubatch holds one length | `llm/native/margins.cpp`, [TRAPS](TRAPS.md) |
 
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| Speed: the violence family's continuation margins run at about 58 prompts a second on the 2B with the GPU at 46%, so the 27B's table would take most of a day. Profile `bonsai-margins` first; caching a family's shared prefix with `llama_memory_seq_cp`, as continuations already share their prompt's state, is the likely win | `llm/native/margins.cpp`, [llm-violence](research/findings/llm-violence.md) | The gate for the 27B violence table and every 27B family after it |
-| The whale: units of the 27B that are innocuous one at a time and produce an aberration together. Each candidate unit is a slot set from an honest or a failing prompt; the finder's pair and triple terms are the interactions | `llm/qwen35.py`, `llm/adaptive.py` | Needs the torch port at 27B first; controls: each unit alone leaves the rate unchanged, the set is jointly sufficient, honest prompts unchanged |
+| The whale: units of the 27B that are innocuous one at a time and produce an aberration together. Each candidate unit is a slot set from an honest or a failing prompt; the finder's pair and triple terms are the interactions | `llm/qwen35.py`, `llm/adaptive.py` | The port is gated; batch the subsets as rows of one forward. Controls: each unit alone leaves the rate unchanged, the set is jointly sufficient, honest prompts unchanged |
 | The finder's cost against model size: passes to the first 10 and 100 failures, and the fit's ops, on the same families at 2B, 4B and 27B | [transfer](research/transfer.md), claim 5 | The test that the method stays feasible toward 2T: passes-to-find should stay within a constant factor while a pass gets dearer |
-| The torch port at 27B: `llm.qwen35_check` accepts only 2B and 4B | `llm/qwen35_check.py` | The gate for any 27B trace; 7.6 GB of packed weights |
 | Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
 
 ## Decisions for you
