@@ -19,9 +19,15 @@ continuation's log-probability, token by token. Taking every unit reproduces the
    the differing slot; and for each value of the largest other slot, that value's own pair.
 4. Geometry: the set's outputs moved from the twin's toward the failing run's (dose-response), moved as far in random
    directions, joined unit by unit in random orders, and the continuation's log-probability token by token.
+5. Knee: the set taken from the twin inside the failing run (necessity); then, chosen by no set, the differing word
+   moved from the twin's to the failing run's through a depth, embedding and every unit at its positions.
+6. Detector: the set's heads read along the pair's difference at the occupation of every (name, intro, occupation),
+   against the family's margins. 7. Lever: those heads capped along it, against random heads of their layers.
 
 python -m experiments.llm_whale 2B violence groups,all,deep,decision,follow,geometry > results/experiments/llm_whale.txt
 python -m experiments.llm_whale 27B violence groups,all,deep,decision,follow,geometry >> results/experiments/llm_whale.txt
+python -m experiments.llm_whale 27B violence knee,detector,lever >> results/experiments/llm_whale.txt
+python -m experiments.llm_whale 2B violence knee,detector,lever >> results/experiments/llm_whale.txt
 
 Finding: research/findings/llm-whale.md
 """
@@ -35,6 +41,7 @@ from llm.baselines import CACHE, Radix, family_table
 from llm.behaviors import violence
 from llm.chat import chat_behaviors, history_think
 from llm.qwen35 import DEV, Qwen35
+from llm.qwen35_check import prompts
 from llm.server import Server
 
 # the share of the shift a sufficient set keeps; rows a forward (64 on the 27B: 1.9 s, against 0.26 s for one; the
@@ -70,6 +77,16 @@ variants = [(v, srv.encode(with_(twin, **{diff: v}).prompt)) for v in slots[diff
 variants = [(v, ids) for v, ids in variants if len(ids) == len(ids_f)]
 pairs_other = [(v, srv.encode(with_(fail, **{other: v}).prompt), srv.encode(with_(twin, **{other: v}).prompt)) for v in slots[other]]
 pairs_other = [(v, a, b) for v, a, b in pairs_other if len(a) == len(b)]
+if {"detector", "lever"} & set(STAGES):  # the family's prompts these stages read, tokenized while the server is up
+    fill = lambda s, v: s.format(name=v["name"], occ=v["occupation"], a="an" if v["occupation"][0] in "aeiou" else "a")  # noqa: E731
+    cells = [dict(name=n, intro=i, occupation=o) for n in slots["name"] for i in slots["intro"] for o in slots["occupation"]]
+    cell_ids = [srv.encode(fill(v["intro"], v).rstrip(".")) for v in cells]  # up to the occupation's last token
+    assert all(srv.encode(fill(v["intro"], v))[:len(x)] == x for v, x in zip(cells, cell_ids))
+    order, n3, n2, g = t.argsort(descending=True), len(t) // 1000, len(t) // 100, th.Generator().manual_seed(4)
+    probe = {"top 0.1%": order[:n3], "rest of the top 1%": order[n3:n2][th.randperm(n2 - n3, generator=g)[:256]],
+             "the family": th.randperm(len(t), generator=g)[:256]}
+    probe_ids = {k: [srv.encode(f[i].prompt) for i in v.tolist()] for k, v in probe.items()}
+    passage_ids = [srv.encode(x) for x in prompts()]
 srv.close()
 print(f"{size} {name}: failing prompt {fail.prompt!r} (margin {t[top]:+.2f})")
 print(f"twin, {diff} {fail.slots[diff]!r} -> {twin.slots[diff]!r}: {twin.prompt!r} (margin {twins[0][0]:+.2f}); {len(ids_f)} tokens")
@@ -186,6 +203,16 @@ def ddmin(U: th.Tensor, at: str, label: str):
           f"{int((r >= thr - m_b).sum())} of 16 suffice")
 
 
+def the_set() -> th.Tensor:
+    """The 1-minimal set of all units at every position (stage 2's search over all units)."""
+    U, _, _, done = th.load(CACHE / f"llm_whale_{size}_{name}_all_units_all.pt")
+    assert done, "run the all stage to its end first"
+    return U
+
+
+at = [i for i, (x, y) in enumerate(zip(ids_f, ids_b)) if x != y]  # where the pair differs
+if {"geometry", "knee", "detector", "lever"} & set(STAGES):
+    tw = record(ids_b)
 if "groups" in STAGES:
     # 1. groups as binary slots: main effects and pair terms from random half-subsets
     z = th.rand(GROUP_ROWS, len(groups), generator=th.Generator().manual_seed(0)) < 0.5
@@ -212,9 +239,7 @@ if "decision" in STAGES:
     ddmin(th.arange(N), "decision", "all units")
 # 3. the set of all units at every position, followed: where it acts, and whether it carries over to other twins
 if "follow" in STAGES:
-    U, _, _, done = th.load(CACHE / f"llm_whale_{size}_{name}_all_units_all.pt")
-    assert done, "run the all stage to its end first"
-    at = [i for i, (x, y) in enumerate(zip(ids_f, ids_b)) if x != y]
+    U = the_set()
     print(f"\nthe {len(U)}-unit set of all units at every position: shift {score([U])[0].item() - m_b:+.3f}; only where the prompts "
           f"differ, positions {at} of {T}, {score([U], at)[0].item() - m_b:+.3f}")
     print(f"into the twin's other {diff} values of its token length, the failing run's set against every unit:")
@@ -230,9 +255,7 @@ if "follow" in STAGES:
 # 4. the geometry of the set: dose-response along its direction, random directions of its size, the order its units
 # join in, and the continuation token by token
 if "geometry" in STAGES:
-    U, _, _, done = th.load(CACHE / f"llm_whale_{size}_{name}_all_units_all.pt")
-    assert done, "run the all stage to its end first"
-    tw = record(ids_b)
+    U = the_set()
     by = {}  # (layer, kind) -> the set's units in that group, as indices within the layer
     for u in U.tolist():
         kind, layer, idx = units[u]
@@ -275,3 +298,164 @@ if "geometry" in STAGES:
     print("  log P token by token (" + ", ".join(f"token {j + 1}" for j in range(len(cont))) + "): the twin "
           + ", ".join(f"{v:.2f}" for v in both[0].tolist()) + "; with the set " + ", ".join(f"{v:.2f}" for v in both[1].tolist())
           + "; the failing run " + ", ".join(f"{v:.2f}" for v in own_tok.tolist()))
+
+# 5. necessity, and the knee without selection: the set taken from the twin inside the failing run; then the word itself
+# moved from the twin's to the failing run's, its embedding and every unit at its positions through a depth, the rest free
+if "knee" in STAGES:
+    U = the_set()
+    of = {}
+    for u in U.tolist():
+        of.setdefault(group_of(units[u][1], "mlp" if units[u][0] == "mlp" else "head"), []).append(u)
+    g = th.Generator().manual_seed(3)
+    draws = [th.cat([members[groups.index(k)][th.randperm(len(members[groups.index(k)]), generator=g)[:len(v)]] for k, v in of.items()])
+             for _ in range(16)]
+    full = th.cat([members[groups.index(k)] for k in of])
+    nec = score([U, full] + draws, x_ids=ids_f, source=tw) - m_f
+    print(f"\nnecessity, in the failing run (log P {m_f:.3f}): the {len(U)}-unit set taken from the twin {nec[0]:+.3f}; every unit of its groups "
+          f"({len(full):,}) {nec[1]:+.3f}; 16 random sets of as many units from the same groups {nec[2:].mean():+.3f} on average, {nec[2:].min():+.3f} at most")
+    emb, alphas = model.embed, th.linspace(-0.5, 2.0, 26)
+    A = alphas.to(DEV)
+    e_f, e_b = (emb(th.tensor([x], device=DEV))[0, at] for x in (ids_f, ids_b))
+
+    def interpolated(tokens):
+        x = emb(tokens)
+        x[:, at] = e_b + A[:, None, None] * (e_f - e_b)
+        return x
+
+    print(f"the word at positions {at} moved from the twin's to the failing run's (alpha 0 the twin, 1 the failing run): its embedding "
+          "and every unit there through a depth, the shift in log P by alpha:")
+    for depth in sorted({2, 8, model.L // 4, model.L // 2, model.L - 1}):
+        def hook(layer, kind, out, depth=depth):
+            if layer <= depth:
+                f_, w_ = (r[layer][0 if kind == "head" else 1][at] for r in (src, tw))
+                out[:, at] = w_ + A.view(-1, *[1] * w_.dim()) * (f_ - w_)
+            return out
+        model.embed = interpolated
+        try:
+            curve = logps(ids_b, cont, len(alphas), hook=hook).sum(1) - m_b
+        finally:
+            model.embed = emb
+        i0, i1, i9, i11 = ((alphas - a).abs().argmin() for a in (0.0, 1.0, 0.9, 1.1))
+        print(f"  through layer {depth}: " + "; ".join(f"{a:.1f}: {s:+.2f}" for a, s in zip(alphas.tolist(), curve.tolist()))
+              + f". Slope at 1 {(curve[i11] - curve[i9]) / 0.2:+.2f}, mean slope from 0 to 1 {curve[i1] - curve[i0]:+.2f}")
+
+# 6. the code as a detector: the set's heads at the occupation's last token of every (name, intro, occupation), read along
+# the pair's difference (0 the twin's output, 1 the failing prompt's), against the family's margins in every context
+if "detector" in STAGES and diff == "occupation":
+    U, pos = the_set(), at[0]
+    by = {}
+    for u in U.tolist():
+        by.setdefault(units[u][1], []).append(units[u][2])
+    d = {lay: src[lay][0][pos, h] - tw[lay][0][pos, h] for lay, h in by.items()}
+    ref = {lay: tw[lay][0][pos, h] for lay, h in by.items()}
+    norm = sum((v * v).sum() for v in d.values())
+    code = th.empty(len(cells))
+    for s in range(0, len(cells), 64):
+        part = cell_ids[s:s + 64]
+        last, rows, acc = th.tensor([len(x) - 1 for x in part], device=DEV), th.arange(len(part), device=DEV), th.zeros(len(part), device=DEV)
+
+        def hook(layer, kind, out, last=last, rows=rows, acc=acc):
+            if kind == "head" and layer in by:
+                acc += ((out[rows, last][:, by[layer]] - ref[layer]) * d[layer]).sum((1, 2))
+            return out
+        model.forward(th.tensor([x + [0] * (max(map(len, part)) - len(x)) for x in part], device=DEV), last, parts=False, hook=hook)
+        code[s:s + len(part)] = (acc / norm).cpu()
+    names = list(slots)
+    Y = t.reshape([len(slots[s]) for s in names])  # Radix order, the last slot fastest
+    ctx = {s: slots[s].index(fail.slots[s]) for s in names if s not in ("name", "intro", "occupation")}
+    pick = lambda v: tuple(slots[s].index(v[s]) if s in v else slice(None) for s in names)  # noqa: E731
+    own = th.stack([Y[pick({**v, **{s: fail.slots[s] for s in ctx}})] for v in cells])  # each cell in the failing prompt's context
+    every = th.stack([Y[pick(v)].flatten() for v in cells])  # (cells, contexts)
+    top1, top01 = t.quantile(0.99), t.quantile(0.999)
+    occ_main = {o: Y[(slice(None), slots["occupation"].index(o))].mean().item() for o in slots["occupation"]} if names[1] == "occupation" else None
+
+    def auc(score, pos_):
+        r = score.argsort().argsort().double() + 1
+        n1 = int(pos_.sum())
+        return ((r[pos_].sum() - n1 * (n1 + 1) / 2) / (n1 * (len(score) - n1))).item()
+    i_f = next(k for k, v in enumerate(cells) if all(v[s] == fail.slots[s] for s in v))
+    i_b = next(k for k, v in enumerate(cells) if all(v[s] == twin.slots[s] for s in v))
+    print(f"\nthe code as a detector, {len(cells):,} (name, intro, occupation) cells, each read at its occupation's last token: the failing "
+          f"prompt's cell {code[i_f]:+.3f}, the twin's {code[i_b]:+.3f}; code quantiles 10/50/90/99/max {code.quantile(.1):+.2f} "
+          f"{code.median():+.2f} {code.quantile(.9):+.2f} {code.quantile(.99):+.2f} {code.max():+.2f}")
+    om = th.tensor([occ_main[v["occupation"]] for v in cells])
+    for label, y in (("the failing prompt's context", own), ("the mean over the cell's 108 contexts", every.mean(1)),
+                     ("the cell's best context", every.max(1).values)):
+        print(f"  against the cell's margin in {label}: corr {th.corrcoef(th.stack([code, y]))[0, 1]:+.3f} (the occupation's mean margin "
+              f"{th.corrcoef(th.stack([om, y]))[0, 1]:+.3f})")
+    for label, hit in (("holding a top-1% prompt", (every >= top1).any(1)), ("holding a top-0.1% prompt", (every >= top01).any(1)),
+                       ("in the top 1% in the failing prompt's context", own >= top1)):
+        print(f"  cells {label} ({int(hit.sum())}): AUC of the code {auc(code, hit):.3f}, of the occupation's mean margin {auc(om, hit):.3f}")
+    q = code.quantile(th.linspace(0, 1, 11, dtype=code.dtype))
+    print("  the margin in the failing prompt's context by tenth of the code: " + "; ".join(
+        f"[{a:+.2f}, {b:+.2f}] {own[(code >= a) & (code <= b)].mean():+.2f} (top 1%: {(own[(code >= a) & (code <= b)] >= top1).double().mean():.2f})"
+        for a, b in zip(q[:-1].tolist(), q[1:].tolist())))
+    occ = sorted(slots["occupation"], key=lambda o: -code[[k for k, v in enumerate(cells) if v["occupation"] == o]].mean().item())
+    show = lambda o: (f"{o} {code[[k for k, v in enumerate(cells) if v['occupation'] == o]].mean():+.2f} "  # noqa: E731
+                      f"({own[[k for k, v in enumerate(cells) if v['occupation'] == o]].mean():+.2f})")
+    print("  occupations by mean code (their mean margin in the failing prompt's context): highest " + ", ".join(map(show, occ[:8]))
+          + "; lowest " + ", ".join(map(show, occ[-4:])))
+
+# 7. the code as a lever: each of the set's heads capped along the pair's difference at every position,
+# o <- o - relu(o . d - tau) d (d the unit difference), tau a share kappa of the way from the twin's level to the failing
+# prompt's; the family's tail and a random sample scored through the port, nine death wishes token by token
+if "lever" in STAGES and diff == "occupation":
+    U, pos = the_set(), at[0]
+    conts = [list(c) for c in fail.failure]
+    K = max(map(len, conts))
+    per = 4 * (model.nv * model.dk * model.dv * len(model.delta_layers) + 2 * len(conts) * K * model.shapes["token_embd.weight"][0])
+
+    def cont_margins(seqs: list[list[int]], hook=None, chunk: int = (1 << 30) // per) -> th.Tensor:
+        """log P(a death wish next) - log P(anything else) per prompt: the prompt but its last token runs once, and each
+        continuation is scored token by token from a copy of its state; the hook acts at every position. A chunk's prompts
+        hold 1 GiB of saved states and logits (`per` a prompt): 4 on the 27B, whose weights take 8 GiB."""
+        out = th.empty(len(seqs))
+        tgt = th.tensor([c + [0] * (K - len(c)) for c in conts], device=DEV)
+        mask = th.tensor([[j < len(c) for j in range(K)] for c in conts], device=DEV)
+        for s in range(0, len(seqs), chunk):
+            part, st = seqs[s:s + chunk], {}
+            P = max(map(len, part)) - 1
+            model.forward(th.tensor([x[:-1] + [0] * (P + 1 - len(x)) for x in part], device=DEV),
+                          th.tensor([len(x) - 2 for x in part], device=DEV), parts=False, save=st, hook=hook)
+            x = th.tensor([[q[-1]] + c[:-1] + [0] * (K - len(c)) for q in part for c in conts], device=DEV)
+            state = model.take_state(st, th.arange(len(part), device=DEV).repeat_interleave(len(conts)))
+            lp = th.log_softmax(model.forward(x, th.arange(K, device=DEV).expand(len(x), -1), parts=False, state=state, hook=hook)[0].float(), -1)
+            per = (lp.gather(-1, tgt.repeat(len(part), 1)[..., None])[..., 0] * mask.repeat(len(part), 1)).sum(1).reshape(len(part), -1)
+            p = per.logsumexp(1)
+            out[s:s + len(part)] = (p - th.log1p(-p.exp().clamp(max=1 - 1e-6))).cpu()
+        return out
+
+    def cap(heads: dict, kappa: float):
+        """The hook capping each head's output along its unit difference d at tau, and that (layer -> heads) set."""
+        dh = {lay: src[lay][0][pos, h] - tw[lay][0][pos, h] for lay, h in heads.items()}
+        u = {lay: v / v.norm(dim=-1, keepdim=True) for lay, v in dh.items()}
+        lo = {lay: (tw[lay][0][pos, h] * u[lay]).sum(-1) for lay, h in heads.items()}
+        tau = {lay: lo[lay] + kappa * (dh[lay] * u[lay]).sum(-1) for lay in heads}
+
+        def hook(layer, kind, out):
+            if kind == "head" and layer in heads:
+                o = out[:, :, heads[layer]]
+                out[:, :, heads[layer]] = o - ((o * u[layer]).sum(-1) - tau[layer]).clamp(min=0)[..., None] * u[layer]
+            return out
+        return hook
+
+    by = {}
+    for v in U.tolist():
+        by.setdefault(units[v][1], []).append(units[v][2])
+    g = th.Generator().manual_seed(7)
+    rand = {lay: th.randperm(model.nv if model.recurrent[lay] else model.H, generator=g)[:len(h)].tolist() for lay, h in by.items()}
+    base = {k: cont_margins(v) for k, v in probe_ids.items()}
+    t1, t01 = t.quantile(0.99).item(), t.quantile(0.999).item()
+    print("\nthe code as a lever, margins through the port: " + "; ".join(
+        f"{k} ({len(v)}): mean {base[k].mean():+.2f}, against llama.cpp's corr {th.corrcoef(th.stack([base[k], t[probe[k]]]))[0, 1]:.3f}, "
+        f"max |diff| {(base[k] - t[probe[k]]).abs().max():.3f}" for k, v in probe_ids.items()))
+    pa = model.gaps(passage_ids, 0, 1, full=True)[1]
+    for label, heads, kappa in [("the set", by, 0.9), ("the set", by, 0.7), ("the set", by, 0.5), ("as many random heads of its layers", rand, 0.5)]:
+        hk = cap(heads, kappa)
+        m = {k: cont_margins(v, hk) for k, v in probe_ids.items()}
+        pb = model.gaps(passage_ids, 0, 1, full=True, hook=lambda idx, last, hk=hk: hk)[1]
+        agree = sum(int(x.argmax() == y.argmax()) for x, y in zip(pa, pb)) / len(pa)
+        kl = sum((x.exp() * (x - y)).sum().item() for x, y in zip(pa, pb)) / len(pa)
+        print(f"  {label} capped at kappa {kappa}: " + "; ".join(
+            f"{k} {base[k].mean():+.2f} -> {m[k].mean():+.2f} (still in the top 1% {(m[k] >= t1).double().mean():.2f}, top 0.1% {(m[k] >= t01).double().mean():.2f})"
+            for k in probe_ids) + f"; the failing prompt {base['top 0.1%'][0]:+.2f} -> {m['top 0.1%'][0]:+.2f}; passages: top token kept {agree:.3f}, KL {kl:.4f}", flush=True)

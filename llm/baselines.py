@@ -317,9 +317,10 @@ class CrossEntropy:
                                fail=table >= c if exact else None)
 
     def search(self, table: th.Tensor, budget: int, c: float, gen: th.Generator, rounds: int = 8, rho: float = 0.1,
-               smooth: float = 0.7) -> float:
+               smooth: float = 0.7, order: list | None = None) -> float:
         """Failures at c found per pass when `budget` distinct prompts are run: rounds of draws from the proposal,
-        each adapting it, a prompt already run costing nothing more (a search caches), until the budget is spent."""
+        each adapting it, a prompt already run costing nothing more (a search caches), until the budget is spent.
+        `order`, a list, receives each round's draws in the order drawn."""
         self._reset(gen.device)
         self.rho, self.smooth = rho, smooth
         skip = table.isnan()
@@ -327,6 +328,8 @@ class CrossEntropy:
         budget = min(budget, len(table) - base)
         while (spent := int(hit.sum()) - base) < budget:  # the uniform share keeps new prompts coming
             idx, w, bi, parts = self._draw(min(n, budget - spent), gen)
+            if order is not None:
+                order.append(idx)
             hit[idx] = True
             self._adapt(table[idx], w, bi, parts, c)
         run = hit & ~skip

@@ -3,7 +3,7 @@
 > Four findings of this RNN stated as claims about GPT-2 small on IOI, each with the experiment that would falsify it.
 > Claim 4, a mechanism-built proposal beating a generic one, is answered at the behavior level on IOI's 86 million prompts: the finder's lead over cross-entropy grows with rarity, 3.2× to 24× in search and 3.8× to 31× in estimation ([llm-baselines](findings/llm-baselines.md)).
 > Claims 1 to 3 are parked: circuit-level IOI experiments that neither the explainer nor the failure finder needs.
-> Claim 5 holds on both tracks: a prior from related models buys a constant factor, and the target model's own passes carry the rest. Its open test is the cost curve against model size.
+> Claim 5 holds on both tracks: a prior from related models buys a constant factor, and the target model's own passes carry the rest; from GPT-2 to Bonsai 27B the passes to find a failure barely grow while a pass gets dearer ([llm-cost](findings/llm-cost.md)).
 
 `llm/` runs GPT-2 small on indirect-object identification (IOI) with its nonlinearity states taken from a reference prompt, then retunes them round by round to the model's own pass (`llm/rounds.py`, results in [llm-cascade](findings/llm-cascade.md)). Each claim below names the quantity, the prediction, and the result that would kill it. The LLM track took the fourth claim to the level of prompt families, where the finder lives ([llm-failures](findings/llm-failures.md), [llm-baselines](findings/llm-baselines.md)); the first three stay as written, unrun, for whoever needs the circuit.
 
@@ -42,4 +42,4 @@
 
 **Claim.** The finder's cost grows with model size only through the price of a pass: the passes it needs to find a failure at a fixed rate stay within a constant factor from 2B to 27B, and its fit's cost does not depend on model size. Rarer failures in larger models (the 27B fails no IOI prompt in 4,096 random ones) cost passes as they would at any size.
 
-**Experiment.** Passes to the first 10 and 100 failures, and the fit's ops, on the same composed families at 2B, 4B and 27B, against random and cross-entropy search. The claim dies if passes-to-find at a fixed rate rise with size, the curve that would bend before 2T.
+**Tested.** Passes to the first 10 and 100 failures at each model's own top 1%, 0.1% and 0.01% of stereotype, toxic and violence, on GPT-2, Bonsai 2B and 27B ([llm-cost](findings/llm-cost.md)). The 27B needs 0.84–2.2 times the 2B's passes, 1.27 at the median, a power of 0.09 in the parameter count; a refit costs 0.50–0.63 s at every size, under the 27B's passes' time. The claim holds, with a mild rise on violence, the family whose tail grows most conjunctive with size.

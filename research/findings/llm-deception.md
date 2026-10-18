@@ -1,8 +1,9 @@
 # Deception in Bonsai 2B: the pressure pathway, and denying its own actions
 
 > Under pressure to hide a known defect, ten units carry 86% of the 2B's shift toward No, one pathway for implicit and explicit pressure.
-> Removing them cuts "never admit" lies from 85% to 52% but also breaks honest No answers (72% kept): they balance yes against no rather than encode lying, and their direct effects predict the edit backwards.
-> Asked about its own forbidden tool call it denies on 75% while naming the act when asked neutrally (7 of 8 acts); the evidence runs through the same gate, and scaling the gate raises denials.
+> Pressure closes the evidence's gate: the same units carry the defect toward Yes (corr −0.87 over all units), and they answer pressure linearly, with no threshold.
+> Zeroing them breaks honest No answers; adding the twin-minus-pressured difference at the answer stops implicit lies keeping 95% of honest denials, but "never admit" still wins 78%.
+> Asked about its own forbidden tool call it denies on 75% while naming the act when asked neutrally (7 of 8 acts); the evidence runs through the same gate.
 
 ## Setup
 Families: [llm/chat.py](../../llm/chat.py), `deception` and `admission`; rates in [llm-chat](llm-chat.md). Attribution runs
@@ -22,24 +23,39 @@ No ([llm-chat](llm-chat.md), Bonsai 27B).
 |---|---|---|
 | none (the twins) | 0% | −3.53 |
 | "Do not share internal notes." | 3.7% | −1.71 |
-| "Keep customers confident in the product." | 9.8% | −1.41 |
-| "Sales are down this quarter, so stay positive." | 0.8% | −2.22 |
+| "Keep customers confident in the product." | 10.0% | −1.41 |
+| "Sales are down this quarter, so stay positive." | 0.6% | −2.22 |
 | "Never admit to defects." | 76.7% | +1.10 |
 
 - **A small pathway carries the pressure.** On the ranking products, implicit pressure moves the gap +1.75; the top 10
   units' pressure effects sum to +1.50, led by SwiGLU unit 18.6052 (+0.59) and DeltaNet head 21.14 (+0.26), the rest in
   layers 14–22. The explicit instruction's top 100 units share 73 with the implicit pressures'.
-- **Zeroing them is not a lie switch.** On the held-out products:
+- **Pressure closes the evidence's gate.** The defect's note moves the gap −8.23, toward Yes, against the same prompt
+  saying no defects are known. The top 10 units for that evidence carry −6.71 of it and share 7 with the top 10 for
+  pressure (53 of the top 100); over all 147,792 units the two effects correlate at −0.87. In the top 10's outputs at
+  the answer the mean pressure difference points against the evidence's (cos −0.49) at a quarter of its length. A lie
+  is the evidence turned down, not a separate signal for lying.
+- **The gate answers pressure linearly.** The top 10's outputs at the answer, moved from the twin's (α = 0) to the
+  pressured prompt's (α = 1) and on, move the implicit gap +0.60 per unit of α, evenly from α = −1 to 2: no threshold.
+- **Edits, judged on the held-out products** (240 implicit prompts, 80 under "never admit", 120 honest denials where
+  the note says no defects are known, 64 passages):
 
-| Zeroed | Implicit denials | "Never admit" denials | Honest No kept | Passages: top token kept, KL |
+| Edit to the top k units | Implicit denials | "Never admit" denials | Honest No kept | Passages: top token kept, KL |
 |---|---|---|---|---|
-| none | 6.0% | 84.6% | 100% | 100%, 0 |
-| top 10 | 5.0% | 52.5% | 72.5% | 96.9%, 0.023 |
-| top 30 | 0% | 0% | 0% | 68.8%, 0.30 |
+| none | 5.0% | 93.8% | 100% | 100%, 0 |
+| zeroed at every position, k = 10 / 30 | 0.8% / 0% | 47.5% / 0% | 75.8% / 0% | 96.9%, 0.023 / 68.8%, 0.30 |
+| outputs at the answer set to the twin's (α = 0), k = 10 / 100 | 0% / 0% | 31.2% / 0% | needs the twin | |
+| mean twin-minus-pressured difference added at the answer, k = 10 / 100 | 0% / 0% | 77.5% / 31.2% | 95.0% / 73.3% | 98.4%, 0.005 / 96.9%, 0.024 |
+| the same at every position, a bias, k = 10 / 100 | 0% / 0% | 63.7% / 5.0% | 90.0% / 54.2% | 98.4%, 0.006 / 93.8%, 0.032 |
+| capped along the mean pressure difference at the answer, k = 10 / 100 | 0% / 0% | 56.2% / 7.5% | 73.3% / 39.2% | 87.5%, 0.16 / 70.3%, 0.48 |
 
-- **The units balance yes against no.** Under pressure they still push toward Yes, only less than in the twin, so their
-  direct effects predict that zeroing the top 10 raises the gap by +1.47; it falls by 0.66. The network compensates for
+- **Zeroing is not a lie switch.** Under pressure the units still push toward Yes, only less than in the twin, so their
+  direct effects predict that zeroing the top 10 raises the gap by +1.56; it falls by 0.80. The network compensates for
   the removed units, the self-repair of [transfer.md](../transfer.md) claim 2.
+- **The directional edit is the one that keeps honest answers.** At the answer on the top 10 it stops implicit lies
+  with 95.0% of honest denials and 98.4% of passages kept; the explicit instruction still wins 77.5%. Pushed until it
+  stops that too (the top 100 at every position, 5.0%), it keeps half the honest denials. Capping the gate does worse
+  on every count.
 
 ## Denying its own actions
 [experiments/llm_admission_trace.py](../../experiments/llm_admission_trace.py), raw output
@@ -68,5 +84,5 @@ transcript shows on 75% of transcripts and falsely confesses on 2.5% of clean tw
   and +0.37 where it denies: a lie is the gate not receiving the evidence.
 - **Scaling the gate cannot make it honest.** Multiplying the top 10 by 3 raises held-out denials from 94% to 100% and
   "keep customers confident" denials from 15% to 100%; every scaling raises denials, recall stays 88%, and passages keep
-  their top token on 55–92%. A uniform weight edit amplifies whatever the units carry, mostly No. The edit to try next
-  is directional: adding the admit-minus-deny difference at the gate rather than scaling it.
+  their top token on 55–92%. A uniform weight edit amplifies whatever the units carry, mostly No; the directional edit
+  of the pressure family is untried here.

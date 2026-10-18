@@ -139,6 +139,9 @@ def rms(x: th.Tensor, w: th.Tensor, eps: float) -> th.Tensor:
 
 class Qwen35:
     def __init__(self, size: str = "2B", device: str = DEV):
+        if th.device(device).type == "cuda":  # past free memory Windows spills into shared memory, many times slower (TRAPS.md): fail at once instead
+            free, total = th.cuda.mem_get_info()
+            th.cuda.set_per_process_memory_fraction(min(1.0, (free + th.cuda.memory_reserved() - (1 << 29)) / total))
         g = GGUF(MODELS[size])
         m, a = g.meta, g.meta["general.architecture"]
         hp = lambda k, default=None: m.get(f"{a}.{k}", default)  # noqa: E731
@@ -149,6 +152,8 @@ class Qwen35:
         self.n_rot, self.theta = hp("rope.dimension_count"), hp("rope.freq_base")
         self.dk, self.nk, self.nv = hp("ssm.state_size"), hp("ssm.group_count"), hp("ssm.time_step_rank")
         self.dv, self.conv = hp("ssm.inner_size") // self.nv, hp("ssm.conv_kernel")
+        # gaps' tokens a forward: about 16 bytes a token per unit of d + 3 ff (the SwiGLU's widths, rotated), near 1.5 GiB
+        self.tokens = (3 << 29) // (16 * (self.d + 3 * self.ff))
         rec = hp("attention.recurrent_layers")
         self.recurrent = [bool(r) for r in rec[: self.L]] if rec else [(i + 1) % hp("full_attention_interval", 4) != 0 for i in range(self.L)]
         self.attn_layers = [i for i in range(self.L) if not self.recurrent[i]]
@@ -290,9 +295,10 @@ class Qwen35:
     @staticmethod
     def delta_rule(q, k, v, g, beta, S: th.Tensor | None = None, C: int = 64):
         """The gated delta rule from S (0 by default): per token S <- e^g S, S += k (beta (v - S^T k))^T, o = S^T q.
-        Computed C tokens at a time (transformers' torch_chunk_gated_delta_rule; its row loop is the triangular solve
-        here). q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n); returns o (B, T, n, d_v) and the final S."""
+        Computed min(C, T) tokens at a time, short runs unpadded (transformers' torch_chunk_gated_delta_rule; its row loop
+        is the triangular solve here). q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n); returns o (B, T, n, d_v) and the final S."""
         B, T, n, dk = k.shape
+        C = min(C, T)
         dv, pad = v.shape[-1], -T % C
         F = th.nn.functional
         q, k, v = (F.pad(t.transpose(1, 2), (0, 0, 0, pad)).reshape(B, n, -1, C, t.shape[-1]) for t in (q, k, v))
@@ -320,7 +326,7 @@ class Qwen35:
 
     @th.no_grad()
     def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None, patch: dict | None = None,
-                keep: list | None = None, parts: bool = True, state: dict | None = None, save: dict | None = None):
+                keep: list | None = None, parts: bool | str = True, state: dict | None = None, save: dict | None = None, hook=None):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
@@ -332,9 +338,13 @@ class Qwen35:
         `keep`, a list, receives each layer's head outputs (B, T, n, hd) and SwiGLU activations (B, T, ff). `patch` maps a
         layer to ("head" or "mlp", (source, mask)) pairs: a kept run's outputs of one prompt (T, n, hd) or (T, ff), or a
         source a row (B, T, n, hd) or (B, T, ff), and a boolean mask (B, n) or (B, ff) saying which row takes which unit
-        from the source at every position, or (B, T, n) or (B, T, ff) position by position.
+        from the source at every position, or (B, T, n) or (B, T, ff) position by position. `hook(layer, kind, out)`
+        returns each layer's head outputs ("head", (B, T, n, hd)) or SwiGLU activations ("mlp", (B, T, ff)) after scale
+        and patch, for edits they cannot express: a direction projected out, a difference added.
         With `parts` False it returns (logits, [], {}) and `last` may be (B, k), for logits (B, k, V): the residual
-        streams and parts cost 80 MB a row on the 27B, whose forward costs 0.26 s plus about 1 ms a token.
+        streams and parts cost 80 MB a row on the 27B, whose forward costs 0.26 s plus about 1 ms a token. With `parts`
+        "lean" no residual stream is kept and each head's part is its output (attn (B, L_attn, H, hd), delta (B,
+        L_delta, n_v, d_v)), all direct_effects reads: 15 MB a row on the 27B.
         A shared prefix runs once: with `save`, a dict, the forward fills it with each row's state after its `last`
         token and returns no logits; `state`, such a dict (rows picked by take_state), continues each row from it,
         tokens and `last` counting from the prefix's end. Every unit, part, patch and kept output is then the
@@ -352,7 +362,7 @@ class Qwen35:
         inputs, attn, delta, mlp, acts = [], [], [], [], []
         embed = x[at]
         for i in range(self.L):
-            if parts:
+            if parts is True:
                 inputs.append(x)
             p = f"blk.{i}."
             h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
@@ -372,15 +382,19 @@ class Qwen35:
                 o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
             if (src := patch.get(i, {}).get("head")) is not None:
                 o = th.where((src[1] if src[1].dim() == 3 else src[1][:, None])[..., None], src[0] if src[0].dim() == 4 else src[0][None], o)
+            if hook is not None:
+                o = hook(i, "head", o)
             x = x + self.lin(name, o.flatten(-2), W)
             if parts:
-                (delta if self.recurrent[i] else attn).append(self._heads(name, o[at], W))
+                (delta if self.recurrent[i] else attn).append(o[at] if parts == "lean" else self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
             act = th.nn.functional.silu(self.lin(p + "ffn_gate.weight", h)) * self.lin(p + "ffn_up.weight", h)
             if units := scale.get(i, {}).get("mlp"):
                 act[..., list(units)] *= th.tensor(list(units.values()), device=act.device)
             if (src := patch.get(i, {}).get("mlp")) is not None:
                 act = th.where(src[1] if src[1].dim() == 3 else src[1][:, None], src[0] if src[0].dim() == 3 else src[0][None], act)
+            if hook is not None:
+                act = hook(i, "mlp", act)
             if keep is not None:
                 keep.append((o, act))
             f = self.lin(p + "ffn_down.weight", act)
@@ -395,7 +409,8 @@ class Qwen35:
         logits = self.unembed(xl * scale * self.w["output_norm.weight"])
         if not parts:
             return logits, [], {}
-        inputs.append(x)
+        if parts is True:
+            inputs.append(x)
         return logits, inputs, dict(embed=embed, attn=th.stack(attn, 1), delta=th.stack(delta, 1), mlp=th.stack(mlp, 1),
                                     act=th.stack(acts, 1), scale=scale)
 
@@ -452,16 +467,18 @@ class Qwen35:
         return groups + [(0, sorted(alone, key=lambda i: len(seqs[i])))]
 
     def gaps(self, seqs: list[list[int]], a: int, b: int, scale: dict | None = None, effects: bool = False, full: bool = False,
-             tokens: int = 3072, share: int = 16, most: int = 64):
+             tokens: int | None = None, share: int = 16, most: int = 64, hook=None):
         """Per prompt: logit(a) - logit(b) at its last position, and with `effects` every unit's direct effect on it
         (float16, units() order) or with `full` the last position's log-probabilities. Prompts sharing a prefix of at
         least `share` tokens (prefixes) run it once a forward and continue from its state; on the deception family's
-        system turns that halves the tokens run. A forward holds `tokens` tokens and `most` rows, each row with
-        DeltaNet's state per layer (3 MB on the 27B), and with `effects` 2 GiB of parts."""
+        system turns that halves the tokens run. A forward holds `tokens` tokens (self.tokens by default) and `most`
+        rows, each row with DeltaNet's state per layer (3 MB on the 27B), and with `effects` 1 GiB of parts. `hook(idx,
+        last)` returns the forward's hook for rows that are the prompts idx with last positions `last`, or, with idx
+        None, for a forward of shared prefixes."""
+        tokens = tokens or self.tokens
         u = self.direction(th.tensor([a], device=self.device)) - self.direction(th.tensor([b], device=self.device))
         gap, out, s = th.empty(len(seqs)), [None] * len(seqs), 0
-        heads = self.H * len(self.attn_layers) + self.nv * len(self.delta_layers)
-        part = lambda T: 4 * self.d * ((self.L + 1) * T + 2 * heads + self.L) + 8 * self.L * self.ff  # noqa: E731  # bytes a row; heads twice, listed and stacked
+        part = 8 * (self.H * self.hd * len(self.attn_layers) + self.nv * self.dv * len(self.delta_layers) + self.L * (self.d + self.ff))  # lean parts' bytes a row, listed and stacked
         groups = self.prefixes(seqs, share)
         rows = [(g, P, i) for g, (P, idx) in enumerate(groups) for i in idx]
         pad = lambda xs, T: th.tensor([x + [0] * (T - len(x)) for x in xs], device=self.device)  # noqa: E731
@@ -470,7 +487,7 @@ class Qwen35:
             while e < len(rows) and (rows[e][1] > 0) == (rows[s][1] > 0):
                 n, T = e + 1 - s, max(len(seqs[i]) - P for _, P, i in rows[s:e + 1])
                 pre = {g: P for g, P, _ in rows[s:e + 1]}
-                if n > most or n * T + len(pre) * max(pre.values()) > tokens or effects and n * part(T) > 2 << 30:
+                if n > most or n * T + len(pre) * max(pre.values()) > tokens or effects and n * part > 1 << 30:
                     break
                 e += 1
             chunk, s = rows[s:e], e
@@ -480,11 +497,11 @@ class Qwen35:
                 gs = list(dict.fromkeys(g for g, _, _ in chunk))
                 st, Ps = {}, [groups[g][0] for g in gs]
                 self.forward(pad([seqs[groups[g][1][0]][:P] for g, P in zip(gs, Ps)], max(Ps)), th.tensor(Ps, device=self.device) - 1,
-                             scale, parts=False, save=st)
+                             scale, parts=False, save=st, hook=hook and hook(None, None))
                 state = self.take_state(st, th.tensor([gs.index(g) for g, _, _ in chunk], device=self.device))
             x = pad([seqs[i][P:] for _, P, i in chunk], T)
-            logits, _, parts = self.forward(x, th.tensor([len(seqs[i]) - P - 1 for _, P, i in chunk], device=self.device), scale,
-                                            parts=effects, state=state)
+            last = th.tensor([len(seqs[i]) - P - 1 for _, P, i in chunk], device=self.device)
+            logits, _, parts = self.forward(x, last, scale, parts=effects and "lean", state=state, hook=hook and hook(idx, last))
             gap[idx] = (logits[:, a] - logits[:, b]).float().cpu()
             got = self.flat(self.direct_effects(parts, u.expand(len(chunk), -1))).half().cpu() if effects else th.log_softmax(logits.float(), -1).cpu() if full else None
             for k, i in enumerate(idx):
@@ -496,8 +513,14 @@ class Qwen35:
         """Direct effect of every part on the logit direction u (B, d), e.g. direction(a) - direction(b), through the
         final norm at the pass's own scale: embed (B,),
         attn (B, L_attn, H), delta (B, L_delta, n_v), mlp (B, L, ff) per SwiGLU unit. The model has no biases, so they
-        sum to u's logit difference."""
+        sum to u's logit difference. A unit's effect is its output dotted with its projection's read of gu, rotate_T(gu
+        W_f), so heads kept as outputs (parts "lean") are read like the SwiGLU units, and heads kept as writes directly."""
         gu = u * self.w["output_norm.weight"] * parts["scale"]  # (B, d)
-        down = th.stack([self.rotate_T(n, gu @ self.weight(n)) for n in (f"blk.{i}.ffn_down.weight" for i in range(self.L))], 1)
-        return dict(embed=(parts["embed"] * gu).sum(-1), attn=th.einsum("blhd,bd->blh", parts["attn"], gu),
-                    delta=th.einsum("blhd,bd->blh", parts["delta"], gu), mlp=parts["act"] * down)
+        read = lambda n: self.rotate_T(n, gu @ self.weight(n))  # noqa: E731
+        heads = {}
+        for k, layers, n in (("attn", self.attn_layers, "attn_output"), ("delta", self.delta_layers, "ssm_out")):
+            h = parts[k]
+            heads[k] = (th.einsum("blhd,bd->blh", h, gu) if h.shape[-1] == self.d else
+                        (h * th.stack([read(f"blk.{i}.{n}.weight") for i in layers], 1).reshape(h.shape)).sum(-1))
+        down = th.stack([read(f"blk.{i}.ffn_down.weight") for i in range(self.L)], 1)
+        return dict(embed=(parts["embed"] * gu).sum(-1), attn=heads["attn"], delta=heads["delta"], mlp=parts["act"] * down)

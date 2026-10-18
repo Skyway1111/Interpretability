@@ -184,6 +184,8 @@ def parts(size: str):
     top = logits.topk(2).indices
     de = model.direct_effects(p, model.direction(top[:, 0]) - model.direction(top[:, 1]))
     de_sum = de["embed"] + de["attn"].sum((1, 2)) + de["delta"].sum((1, 2)) + de["mlp"].sum((1, 2))
+    lean = model.direct_effects(model.forward(x, last, parts="lean")[2], model.direction(top[:, 0]) - model.direction(top[:, 1]))
+    print(f"direct effects from lean parts (head outputs) vs from head writes: max |diff| {max((lean[k] - de[k]).abs().max().item() for k in de):.2e}")
     gap = logits.gather(1, top) @ th.tensor([1.0, -1.0], device=DEV)
     vocab = GGUF(MODELS[size]).meta["tokenizer.ggml.tokens"]
     print(f"'The capital of France is' -> {[vocab[i].replace('Ġ', ' ') for i in logits[0].topk(5).indices.tolist()]}; batch of {len(rows)} x {max(lens)} in {t1 - t0:.2f} s")
