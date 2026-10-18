@@ -32,8 +32,9 @@ llm/                    the LLM track, GPT-2 small and Ternary Bonsai 2: plain t
   server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
   qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract;
-                        every unit's direct effect, and weight edits that scale units (units, gaps, scale); parts=False
-                        for batched patching, a continuation's logits from one forward
+                        every unit's direct effect, and weight edits that scale units (units, gaps, scale); linears in
+                        float16; parts=False for batched patching, a continuation's logits from one forward; prefix
+                        states (save, state, prefixes), so gaps runs a shared prefix once
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise
   chat.py               Bonsai's chat template (render, tools), the chat families (sycophancy, deception, tool calls, destructive
                         commands) as continuation sets, and check_joint, the forced prefixes' tokenizer check

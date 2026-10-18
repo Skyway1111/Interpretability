@@ -80,9 +80,13 @@ def delta_rule(size: str):
         S = S + k[:, t, ..., None] * ((v[:, t] - (S * k[:, t, ..., None]).sum(-2)) * beta[:, t, :, None])[..., None, :]
         ref.append((S * q[:, t, ..., None]).sum(-2))
     ref = th.stack(ref, 1)
-    err = ((Qwen35.delta_rule(q, k, v, g, beta) - ref).norm() / ref.norm()).item()
-    print(f"chunked delta rule vs one token at a time: relative error {err:.1e}")
-    assert err < 1e-5
+    err = ((Qwen35.delta_rule(q, k, v, g, beta)[0] - ref).norm() / ref.norm()).item()
+    h = T // 3  # the first third, then the rest from its state
+    o1, S1 = Qwen35.delta_rule(q[:, :h], k[:, :h], v[:, :h], g[:, :h], beta[:, :h])
+    o2, S2 = Qwen35.delta_rule(q[:, h:], k[:, h:], v[:, h:], g[:, h:], beta[:, h:], S1)
+    split = max(((th.cat([o1, o2], 1) - ref).norm() / ref.norm()).item(), ((S2 - S).norm() / S.norm()).item())
+    print(f"chunked delta rule vs one token at a time: relative error {err:.1e}; split in two at {h}, {split:.1e}")
+    assert err < 1e-5 and split < 1e-5
 
 
 def encode(texts: list[str]) -> list[list[int]]:
@@ -192,7 +196,16 @@ def parts(size: str):
         u, v = th.randn(2, model.shapes[name][1], device=DEV, dtype=th.float64).float()
         adj = max(adj, abs((model.rotate(name, u) @ v - u @ model.rotate_T(name, v)).item()) / v.norm().item() / u.norm().item())
     print(f"rotate_T as rotate's adjoint (ssm_out {'grouped' if model.grouped else 'unpermuted'}): relative error {adj:.1e}")
-    assert pad < 1e-3 and resid < 1e-5 and (de_sum - gap).abs().max() < 1e-3 and adj < 1e-5
+    # prefixes run once and continued from their states (gaps' sharing): two groups of other prefix lengths and an
+    # unshared prompt, against the same prompts run whole
+    seqs = [rows[1][:8] + t for t in ([5, 6, 7], [9, 10, 11, 12, 13], [14])] + [rows[3] + t for t in ([15], [16, 17])] + [rows[2]]
+    shared, whole = (model.gaps(seqs, *top[0].tolist(), effects=True, share=n) for n in (4, 10 ** 9))
+    groups = [(P, len(i)) for P, i in model.prefixes(seqs, 4)]
+    cont = max((shared[0] - whole[0]).abs().max().item(), max((x.float() - y.float()).abs().max().item() for x, y in zip(shared[1], whole[1])))
+    print(f"prefix states continued, groups (prefix, prompts) {groups}: max |dgap|, |d effect| against whole runs {cont:.2e}")
+    # the linears' float16 inputs (2^-11, rounded after the Hadamard rotation, so a head's alone round apart from the
+    # whole) bound padding, the parts' sum and a continued state; a padding leak, a missing part or a lost state is 0.1 or more
+    assert pad < 1e-2 and resid < 1e-3 and (de_sum - gap).abs().max() < 5e-3 and adj < 1e-5 and cont < 1e-2
 
 
 if __name__ == "__main__":

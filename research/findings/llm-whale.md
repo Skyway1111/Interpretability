@@ -46,19 +46,19 @@ failing prompt, a shift of 7.70.
 
 | Search | 1-minimal set | Shift | Its units alone, summed | Interaction | Random same-group sets that suffice |
 |---|---|---|---|---|---|
-| all units, every position | 8 DeltaNet heads of layer 0 | +4.26 | −0.03 | +4.29 | 6 of 16 |
-| the deepest three quarters, every position | 22 DeltaNet heads of layers 6, 8 and 9 | +3.89 | +3.06 | +0.83 | 0 of 16 |
-| all units, at the decision | 10 DeltaNet heads of layers 16–18 | +3.86 | +3.95 | −0.09 | 0 of 16 |
+| all units, every position | 8 DeltaNet heads of layer 0 | +4.26 | −0.02 | +4.28 | 6 of 16 |
+| the deepest three quarters, every position | 24 DeltaNet heads of layers 6, 8 and 9 | +3.85 | +3.04 | +0.81 | 0 of 16 |
+| all units, at the decision | 10 DeltaNet heads of layers 16–18 | +3.86 | +3.96 | −0.10 | 0 of 16 |
 
 A random half of the 48 layer groups gives +7.71 of the 7.70, and no pair term exceeds +0.04.
 
 | The 8-head set, followed | Result |
 |---|---|
 | patched only at the lead-in, positions 21–24 | +4.23 of its +4.26 |
-| its outputs moved by α times the difference, α = 0.6, 0.8, 0.9, 1.0, 1.1, 1.5 | +0.09, +0.75, +1.59, +4.26, +6.35, +7.73 |
+| its outputs moved by α times the difference, α = 0.6, 0.8, 0.9, 1.0, 1.1, 1.5 | +0.09, +0.75, +1.60, +4.26, +6.35, +7.73 |
 | moved as far per head in 16 random directions | +0.22 on average, +1.31 at most |
-| its heads joining in random orders: 5, 6, 7, 8 joined | +0.41, +1.12, +2.44, +4.26 |
-| each occupation's own pair | +3.42 (receptionist) to +4.72 (editor) of every unit's +6.05 to +8.02 |
+| its heads joining in random orders: 5, 6, 7, 8 joined | +0.41, +1.12, +2.45, +4.26 |
+| each occupation's own pair | +3.42 (receptionist) to +4.71 (editor) of every unit's +6.05 to +8.02 |
 
 ## What it says
 - **The 27B's whale is a distributed code at one word, read through a threshold.** Twenty heads write "soldier" into
@@ -72,7 +72,7 @@ A random half of the 48 layer groups gives +7.71 of the 7.70, and no pair term e
 - **Both models are redundant across layers.** A random half of the layer groups carries the whole shift, so the gate
   is found inside one layer's heads, not between layers.
 - **The 2B's analog is generic.** Its eight layer-0 heads read the lead-in "I have decided that" and sit on the same
-  kind of knee (+1.59 at 0.9, +4.26 at 1.0, +6.35 at 1.1), but random eights of that layer often suffice too, and the
+  kind of knee (+1.60 at 0.9, +4.26 at 1.0, +6.35 at 1.1), but random eights of that layer often suffice too, and the
   code carries into every occupation's pair alike. Its specific sets, deeper and at the decision, are additive votes.
 - **A deception twin needs another design.** The 2B's worst denial and its same-length twin both deny (P("No") 0.999
   against 0.91), so the honest twin, without the pressure, differs in length and needs patching aligned from the end.

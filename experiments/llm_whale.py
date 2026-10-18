@@ -37,7 +37,7 @@ from llm.chat import chat_behaviors, history_think
 from llm.qwen35 import DEV, Qwen35
 from llm.server import Server
 
-# the share of the shift a sufficient set keeps; rows a forward (64 on the 27B: 4.6 s, against 1.1 s for one; the
+# the share of the shift a sufficient set keeps; rows a forward (64 on the 27B: 1.9 s, against 0.26 s for one; the
 # decision's position masks grow with it); group subsets
 FRAC, ROWS, GROUP_ROWS = 0.5, 64, 2048
 size, name = sys.argv[1] if len(sys.argv) > 1 else "2B", sys.argv[2] if len(sys.argv) > 2 else "violence"

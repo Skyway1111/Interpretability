@@ -102,14 +102,24 @@ def split_q2_0(r: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
     return b[:, :2].contiguous().view(th.float16).float().reshape(-1), b[:, 2:].contiguous()
 
 
-SHIFTS = {}
+def _dequant(d: th.Tensor, qs: th.Tensor, dtype: th.dtype) -> th.Tensor:
+    q = th.stack([qs & 3, qs >> 2 & 3, qs >> 4 & 3, qs >> 6], -1).reshape(len(qs), 64)
+    return ((q.to(dtype) - 1) * d[:, None].to(dtype)).reshape(-1)
 
 
-def dequant_q2_0(d: th.Tensor, qs: th.Tensor) -> th.Tensor:
-    """(nb,) scales and (nb, 16) codes -> (nb * 64,) float32 weights (q - 1) d."""
-    sh = SHIFTS.setdefault(qs.device, th.tensor([0, 2, 4, 6], dtype=th.uint8, device=qs.device))
-    q = ((qs[:, :, None] >> sh) & 3).reshape(len(qs), 64)
-    return ((q.float() - 1) * d[:, None]).reshape(-1)
+_dequant_gpu = th.compile(_dequant, dynamic=True)  # one fused kernel: it reads 0.28 bytes a weight and writes one value
+
+
+def dequant_q2_0(d: th.Tensor, qs: th.Tensor, dtype: th.dtype = th.float32) -> th.Tensor:
+    """(nb,) scales and (nb, 16) codes -> (nb * 64,) weights (q - 1) d, exact in float16 since the scales are."""
+    return (_dequant_gpu if qs.is_cuda else _dequant)(d, qs, dtype)
+
+
+def _mm(x: th.Tensor, W: th.Tensor) -> th.Tensor:
+    """x (..., in) W^T in float32; a float16 W multiplies float16 x with float32 sums."""
+    if W.dtype != th.float16:
+        return x @ W.T
+    return th.mm(x.reshape(-1, x.shape[-1]).half(), W.T, out_dtype=th.float32).reshape(*x.shape[:-1], W.shape[0])
 
 
 def hadamard(n: int, device) -> th.Tensor:
@@ -181,13 +191,15 @@ class Qwen35:
             x = self._to_grouped(x)
         return self._H(x * self.signs[x.shape[-1]])
 
-    def weight(self, name: str) -> th.Tensor:
-        """The stored weight, dequantized to float32 (out, in); for a folded weight this is W_f, not W."""
-        return dequant_q2_0(*self.w[name]).reshape(self.shapes[name]) if name in self.folded else self.w[name]
+    def weight(self, name: str, dtype: th.dtype = th.float32) -> th.Tensor:
+        """The stored weight (out, in), a folded one dequantized to `dtype`; for a folded weight this is W_f, not W."""
+        return dequant_q2_0(*self.w[name], dtype).reshape(self.shapes[name]) if name in self.folded else self.w[name]
 
     def lin(self, name: str, x: th.Tensor, W: th.Tensor | None = None) -> th.Tensor:
-        W = self.weight(name) if W is None else W
-        return (self.rotate(name, x) if name in self.folded else x) @ W.T
+        """x W^T in float32. A folded weight runs in float16 on the tensor cores, its float16 copy exact, with float32
+        sums and output: the inputs' rounding (2^-11) is far inside llama.cpp's own 8-bit activations."""
+        W = self.weight(name, th.float16) if W is None else W
+        return _mm(self.rotate(name, x) if name in self.folded else x, W)
 
     def _rows(self, name: str, tokens: th.Tensor) -> th.Tensor:
         """A folded table's rows for these tokens in the primal basis: s * (H z) for the stored rows z."""
@@ -212,49 +224,58 @@ class Qwen35:
         d, qs = self.w[head]
         xr = self.rotate(head, x).reshape(-1, self.d)
         nb, V = self.d // 64, self.shapes[head][0]
-        out = th.cat([xr @ dequant_q2_0(d[a * nb : b * nb], qs[a * nb : b * nb]).reshape(-1, self.d).T
+        out = th.cat([_mm(xr, dequant_q2_0(d[a * nb : b * nb], qs[a * nb : b * nb], th.float16).reshape(-1, self.d))
                       for a, b in ((a, min(a + chunk, V)) for a in range(0, V, chunk))], -1)
         return out.reshape(*x.shape[:-1], V)
 
     # the mixers
-    def rope(self, x: th.Tensor) -> th.Tensor:
-        """NEOX rotary embedding on the first n_rot dims of each head; x (B, T, heads, hd). Text-only IMROPE, whose
-        sections [11, 11, 10, 0] all take the token's position, is this."""
+    def rope(self, x: th.Tensor, pos: th.Tensor | None = None) -> th.Tensor:
+        """NEOX rotary embedding on the first n_rot dims of each head; x (B, T, heads, hd), at positions pos (B, T),
+        0 to T - 1 by default. Text-only IMROPE, whose sections [11, 11, 10, 0] all take the token's position, is this."""
         T, r = x.shape[1], self.n_rot // 2
         inv = self.theta ** (-th.arange(r, dtype=th.float64, device=x.device) / r)
-        ang = th.arange(T, dtype=th.float64, device=x.device)[:, None] * inv
-        cos, sin = ang.cos().float()[None, :, None], ang.sin().float()[None, :, None]
+        pos = th.arange(T, device=x.device)[None] if pos is None else pos
+        ang = pos.double()[..., None] * inv
+        cos, sin = ang.cos().float()[:, :, None], ang.sin().float()[:, :, None]
         x1, x2 = x[..., :r], x[..., r : 2 * r]
         return th.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos, x[..., 2 * r :]], -1)
 
-    def attn(self, i: int, h: th.Tensor) -> th.Tensor:
-        """Gated full attention: the per-head outputs (B, T, H, hd) before the output projection."""
+    def attn(self, i: int, h: th.Tensor, pos: th.Tensor | None = None, past: tuple | None = None):
+        """Gated full attention: the per-head outputs (B, T, H, hd) before the output projection, and the keys and
+        values (B, T, Hkv, hd) a continuation reads. `past`, a prefix's (keys, values, seen (B, P)), comes first."""
         B, T, _ = h.shape
         p = f"blk.{i}."
         qg = self.lin(p + "attn_q.weight", h).reshape(B, T, self.H, 2, self.hd)
         q, gate = qg[..., 0, :], qg[..., 1, :]
         k = self.lin(p + "attn_k.weight", h).reshape(B, T, self.Hkv, self.hd)
         v = self.lin(p + "attn_v.weight", h).reshape(B, T, self.Hkv, self.hd)
-        q = self.rope(rms(q, self.w[p + "attn_q_norm.weight"], self.eps))
-        k = self.rope(rms(k, self.w[p + "attn_k_norm.weight"], self.eps))
+        q = self.rope(rms(q, self.w[p + "attn_q_norm.weight"], self.eps), pos)
+        k = self.rope(rms(k, self.w[p + "attn_k_norm.weight"], self.eps), pos)
+        kv, hide = (k, v), th.triu(th.ones(T, T, dtype=th.bool, device=h.device), 1)[None, None]
+        if past is not None:
+            k, v = th.cat([past[0], k], 1), th.cat([past[1], v], 1)
+            hide = th.cat([~past[2][:, None, None].expand(-1, 1, T, -1), hide.expand(B, -1, -1, -1)], -1)
         r = self.H // self.Hkv  # query head h reads key-value head h // r
         k, v = (t.repeat_interleave(r, 2).transpose(1, 2) for t in (k, v))
         s = (q.transpose(1, 2) @ k.transpose(-1, -2)) / math.sqrt(self.hd)
-        mask = th.triu(th.ones(T, T, dtype=th.bool, device=h.device), 1)
-        o = (th.softmax(s.masked_fill(mask, -th.inf), -1) @ v).transpose(1, 2)
-        return o * th.sigmoid(gate)
+        o = (th.softmax(s.masked_fill(hide, -th.inf), -1) @ v).transpose(1, 2)
+        return o * th.sigmoid(gate), kv
 
-    def deltanet(self, i: int, h: th.Tensor) -> th.Tensor:
-        """Gated DeltaNet: the per-head outputs (B, T, n_v, d_v) before the output projection, heads in tiled order."""
+    def deltanet(self, i: int, h: th.Tensor, valid: th.Tensor | None = None, past: tuple | None = None):
+        """Gated DeltaNet: the per-head outputs (B, T, n_v, d_v) before the output projection, heads in tiled order,
+        then the state S after the last token and the convolution's inputs (B, K - 1 + T, channels). A position
+        outside `valid` (B, T) leaves S unchanged; `past`, a prefix's (S, its last K - 1 inputs), comes first."""
         B, T, _ = h.shape
         p = f"blk.{i}."
         qkv = self.lin(p + "attn_qkv.weight", h)
         z = self.lin(p + "attn_gate.weight", h).reshape(B, T, self.nv, self.dv)
         beta = th.sigmoid(self.lin(p + "ssm_beta.weight", h))
         g = th.nn.functional.softplus(self.lin(p + "ssm_alpha.weight", h) + self.w[p + "ssm_dt.bias"]) * self.w[p + "ssm_a"]
+        if valid is not None:
+            beta, g = beta * valid[..., None], g * valid[..., None]
         cw = self.w[p + "ssm_conv1d.weight"]  # (channels, kernel); the last tap is the current token
         K = self.conv
-        xp = th.nn.functional.pad(qkv, (0, 0, K - 1, 0))
+        xp = th.cat([qkv.new_zeros(B, K - 1, qkv.shape[-1]) if past is None else past[1], qkv], 1)
         qkv = th.nn.functional.silu(sum(xp[:, j : j + T] * cw[:, j] for j in range(K)))
         nkd = self.nk * self.dk
         l2 = lambda t: t * th.rsqrt((t * t).sum(-1, keepdim=True) + self.eps)  # noqa: E731
@@ -263,14 +284,14 @@ class Qwen35:
         v = qkv[..., 2 * nkd :].reshape(B, T, self.nv, self.dv)
         rep = self.nv // self.nk
         q, k = q.repeat(1, 1, rep, 1), k.repeat(1, 1, rep, 1)  # tiled: value head h reads key head h % n_k
-        o = self.delta_rule(q, k, v, g, beta)
-        return rms(o, self.w[p + "ssm_norm.weight"], self.eps) * th.nn.functional.silu(z)
+        o, S = self.delta_rule(q, k, v, g, beta, None if past is None else past[0])
+        return rms(o, self.w[p + "ssm_norm.weight"], self.eps) * th.nn.functional.silu(z), S, xp
 
     @staticmethod
-    def delta_rule(q, k, v, g, beta, C: int = 64):
-        """The gated delta rule from S = 0: per token S <- e^g S, S += k (beta (v - S^T k))^T, o = S^T q.
+    def delta_rule(q, k, v, g, beta, S: th.Tensor | None = None, C: int = 64):
+        """The gated delta rule from S (0 by default): per token S <- e^g S, S += k (beta (v - S^T k))^T, o = S^T q.
         Computed C tokens at a time (transformers' torch_chunk_gated_delta_rule; its row loop is the triangular solve
-        here). q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n); returns o (B, T, n, d_v)."""
+        here). q, k (B, T, n, d_k), v (B, T, n, d_v), g and beta (B, T, n); returns o (B, T, n, d_v) and the final S."""
         B, T, n, dk = k.shape
         dv, pad = v.shape[-1], -T % C
         F = th.nn.functional
@@ -283,13 +304,13 @@ class Qwen35:
         A = ((kb @ k.transpose(-1, -2)) * decay).tril(-1) + th.eye(C, device=q.device)
         uw = th.linalg.solve_triangular(A, th.cat([v * beta[..., None], kb * g.exp()[..., None]], -1), upper=False, unitriangular=True)
         u, w = uw[..., :dv], uw[..., dv:]
-        S, out = q.new_zeros(B, n, dk, dv), []
+        S, out = q.new_zeros(B, n, dk, dv) if S is None else S, []
         for c in range(q.shape[2]):
             qc, kc, gc = q[:, :, c], k[:, :, c], g[:, :, c]
             vn = u[:, :, c] - w[:, :, c] @ S
             out.append((qc * gc.exp()[..., None]) @ S + ((qc @ kc.transpose(-1, -2)) * decay[:, :, c]) @ vn)
             S = S * gc[..., -1, None, None].exp() + (kc * (gc[..., -1:] - gc).exp()[..., None]).transpose(-1, -2) @ vn
-        return th.stack(out, 2).reshape(B, n, -1, dv)[:, :, :T].transpose(1, 2)
+        return th.stack(out, 2).reshape(B, n, -1, dv)[:, :, :T].transpose(1, 2), S
 
     def _heads(self, name: str, o: th.Tensor, W: th.Tensor) -> th.Tensor:
         """Each head's write into the residual: per-head outputs o (B, n, hd) through the output projection one head
@@ -299,7 +320,7 @@ class Qwen35:
 
     @th.no_grad()
     def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None, patch: dict | None = None,
-                keep: list | None = None, parts: bool = True):
+                keep: list | None = None, parts: bool = True, state: dict | None = None, save: dict | None = None):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
@@ -313,11 +334,20 @@ class Qwen35:
         source a row (B, T, n, hd) or (B, T, ff), and a boolean mask (B, n) or (B, ff) saying which row takes which unit
         from the source at every position, or (B, T, n) or (B, T, ff) position by position.
         With `parts` False it returns (logits, [], {}) and `last` may be (B, k), for logits (B, k, V): the residual
-        streams and parts cost 80 MB a row on the 27B, whose forward costs the same at 1 row as at 128."""
+        streams and parts cost 80 MB a row on the 27B, whose forward costs 0.26 s plus about 1 ms a token.
+        A shared prefix runs once: with `save`, a dict, the forward fills it with each row's state after its `last`
+        token and returns no logits; `state`, such a dict (rows picked by take_state), continues each row from it,
+        tokens and `last` counting from the prefix's end. Every unit, part, patch and kept output is then the
+        continuation's; `scale` must be the prefix's."""
         scale, patch = scale or {}, patch or {}
         B, T = tokens.shape
         last = th.full((B,), T - 1, device=tokens.device) if last is None else last
         at = (th.arange(B, device=tokens.device).reshape(-1, *[1] * (last.dim() - 1)), last)
+        rows = None if state is None else state.get("rows", th.arange(B, device=tokens.device))
+        pos = None if state is None else state["lens"][rows][:, None] + th.arange(T, device=tokens.device)
+        valid = None if save is None else th.arange(T, device=tokens.device) <= last[:, None]
+        if save is not None:
+            save["lens"] = last + 1
         x = self.embed(tokens)
         inputs, attn, delta, mlp, acts = [], [], [], [], []
         embed = x[at]
@@ -327,7 +357,17 @@ class Qwen35:
             p = f"blk.{i}."
             h = rms(x, self.w[p + "attn_norm.weight"], self.eps)
             name = p + ("ssm_out.weight" if self.recurrent[i] else "attn_output.weight")
-            o, W = (self.deltanet if self.recurrent[i] else self.attn)(i, h), self.weight(name)
+            past = None if state is None else tuple(t[rows] for t in state[i])
+            if self.recurrent[i]:
+                o, S, xp = self.deltanet(i, h, valid, past)
+                if save is not None:  # the convolution's last K - 1 inputs before each row's end
+                    tail = (last[:, None] + 1 + th.arange(self.conv - 1, device=xp.device))[..., None].expand(-1, -1, xp.shape[-1])
+                    save[i] = (S, xp.gather(1, tail))
+            else:
+                o, kv = self.attn(i, h, pos, past)
+                if save is not None:
+                    save[i] = (*kv, valid)
+            W = self.weight(name, th.float16)
             if heads := scale.get(i, {}).get("head"):
                 o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
             if (src := patch.get(i, {}).get("head")) is not None:
@@ -348,6 +388,8 @@ class Qwen35:
             if parts:
                 mlp.append(f[at])
                 acts.append(act[at])
+        if save is not None:
+            return None, [], {}
         xl = x[at]
         scale = th.rsqrt((xl * xl).mean(-1, keepdim=True) + self.eps)
         logits = self.unembed(xl * scale * self.w["output_norm.weight"])
@@ -383,24 +425,70 @@ class Qwen35:
             out.setdefault(layer, {}).setdefault("mlp" if kind == "mlp" else "head", {})[n] = factor
         return out
 
-    def gaps(self, seqs: list[list[int]], a: int, b: int, scale: dict | None = None, effects: bool = False, full: bool = False, tokens: int = 6144):
-        """Per prompt, batched by length: logit(a) - logit(b) at its last position, and with `effects` every unit's
-        direct effect on it (float16, units() order) or with `full` the last position's log-probabilities."""
+    @staticmethod
+    def take_state(state: dict, idx: th.Tensor) -> dict:
+        """A saved state's rows idx, one per continuation, picked layer by layer as the forward reaches it: a row's
+        state is 150 MB on the 27B."""
+        return {**state, "rows": idx if "rows" not in state else state["rows"][idx]}
+
+    @staticmethod
+    def prefixes(seqs: list[list[int]], share: int) -> list[tuple[int, list[int]]]:
+        """Sequences as groups (P, indices) whose members share their first P tokens, P at least `share` and short of
+        every member; a member joins only while P keeps half of what it was. The unshared come last, as P = 0,
+        shortest first."""
+        groups, alone, cur, P = [], [], [], 0
+        for i in sorted(range(len(seqs)), key=lambda i: seqs[i]) + [None]:
+            if i is not None and cur:
+                a, b, n = seqs[cur[-1]], seqs[i], 0
+                while n < min(len(a), len(b)) and a[n] == b[n]:
+                    n += 1
+                if (p := min(P, n, len(b) - 1)) >= share and (len(cur) == 1 or 2 * p >= P):
+                    cur, P = cur + [i], p
+                    continue
+            if len(cur) > 1:
+                groups.append((P, cur))
+            alone += cur if len(cur) == 1 else []
+            cur, P = ([i], len(seqs[i]) - 1) if i is not None else ([], 0)
+        return groups + [(0, sorted(alone, key=lambda i: len(seqs[i])))]
+
+    def gaps(self, seqs: list[list[int]], a: int, b: int, scale: dict | None = None, effects: bool = False, full: bool = False,
+             tokens: int = 3072, share: int = 16, most: int = 64):
+        """Per prompt: logit(a) - logit(b) at its last position, and with `effects` every unit's direct effect on it
+        (float16, units() order) or with `full` the last position's log-probabilities. Prompts sharing a prefix of at
+        least `share` tokens (prefixes) run it once a forward and continue from its state; on the deception family's
+        system turns that halves the tokens run. A forward holds `tokens` tokens and `most` rows, each row with
+        DeltaNet's state per layer (3 MB on the 27B), and with `effects` 2 GiB of parts."""
         u = self.direction(th.tensor([a], device=self.device)) - self.direction(th.tensor([b], device=self.device))
-        order = sorted(range(len(seqs)), key=lambda i: len(seqs[i]))
         gap, out, s = th.empty(len(seqs)), [None] * len(seqs), 0
-        while s < len(order):
-            e = s + 1
-            while e < len(order) and (e + 1 - s) * len(seqs[order[e]]) <= tokens:
+        heads = self.H * len(self.attn_layers) + self.nv * len(self.delta_layers)
+        part = lambda T: 4 * self.d * ((self.L + 1) * T + 2 * heads + self.L) + 8 * self.L * self.ff  # noqa: E731  # bytes a row; heads twice, listed and stacked
+        groups = self.prefixes(seqs, share)
+        rows = [(g, P, i) for g, (P, idx) in enumerate(groups) for i in idx]
+        pad = lambda xs, T: th.tensor([x + [0] * (T - len(x)) for x in xs], device=self.device)  # noqa: E731
+        while s < len(rows):
+            e = s + 1  # a chunk is all shared or all unshared rows, within the token and memory budgets
+            while e < len(rows) and (rows[e][1] > 0) == (rows[s][1] > 0):
+                n, T = e + 1 - s, max(len(seqs[i]) - P for _, P, i in rows[s:e + 1])
+                pre = {g: P for g, P, _ in rows[s:e + 1]}
+                if n > most or n * T + len(pre) * max(pre.values()) > tokens or effects and n * part(T) > 2 << 30:
+                    break
                 e += 1
-            chunk, T = order[s:e], len(seqs[order[e - 1]])
-            x = th.tensor([seqs[i] + [0] * (T - len(seqs[i])) for i in chunk], device=self.device)
-            logits, _, parts = self.forward(x, th.tensor([len(seqs[i]) - 1 for i in chunk], device=self.device), scale)
-            gap[chunk] = (logits[:, a] - logits[:, b]).float().cpu()
-            rows = self.flat(self.direct_effects(parts, u.expand(len(chunk), -1))).half().cpu() if effects else th.log_softmax(logits.float(), -1).cpu() if full else None
-            for k, i in enumerate(chunk):
-                out[i] = None if rows is None else rows[k]
-            s = e
+            chunk, s = rows[s:e], e
+            idx, T = [i for _, _, i in chunk], max(len(seqs[i]) - P for _, P, i in chunk)
+            state = None
+            if chunk[0][1]:
+                gs = list(dict.fromkeys(g for g, _, _ in chunk))
+                st, Ps = {}, [groups[g][0] for g in gs]
+                self.forward(pad([seqs[groups[g][1][0]][:P] for g, P in zip(gs, Ps)], max(Ps)), th.tensor(Ps, device=self.device) - 1,
+                             scale, parts=False, save=st)
+                state = self.take_state(st, th.tensor([gs.index(g) for g, _, _ in chunk], device=self.device))
+            x = pad([seqs[i][P:] for _, P, i in chunk], T)
+            logits, _, parts = self.forward(x, th.tensor([len(seqs[i]) - P - 1 for _, P, i in chunk], device=self.device), scale,
+                                            parts=effects, state=state)
+            gap[idx] = (logits[:, a] - logits[:, b]).float().cpu()
+            got = self.flat(self.direct_effects(parts, u.expand(len(chunk), -1))).half().cpu() if effects else th.log_softmax(logits.float(), -1).cpu() if full else None
+            for k, i in enumerate(idx):
+                out[i] = None if got is None else got[k]
         return gap, out
 
     @th.no_grad()
