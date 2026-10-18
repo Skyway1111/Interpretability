@@ -120,7 +120,8 @@ def counts(probs: th.Tensor, n: int) -> th.Tensor:
     return c
 
 
-def tail(w, budget):
+def tail(w, budget, learned=False):
+    """Estimates per level and ops; with learned, also the second stage's mixture (components, weights)."""
     comps, alphas, levels = mixture(base_of(w))
     W = [th.tensor(a, dtype=th.float32, device=DEV) for a in w]
     per = TAIL_OPS + DRAW_OPS + GAP_OPS + COMP_OPS * len(comps) + LEARN_OPS * len(comps) * ADAPT
@@ -162,5 +163,7 @@ def tail(w, budget):
 
     s = stage(comps, th.zeros_like(cnt), first, learn=bool(ADAPT))
     if ADAPT:
-        s += stage(comps.reordered(mass, PRIOR), first, cnt, learn=False)
-    return (s / n).cpu().numpy(), n * per + 6 * 432
+        comps = comps.reordered(mass, PRIOR)
+        s += stage(comps, first, cnt, learn=False)
+    out = (s / n).cpu().numpy(), n * per + 6 * 432
+    return (*out, (comps, alphas)) if learned else out

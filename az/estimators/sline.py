@@ -23,6 +23,8 @@ from az.ops import FN
 STEP = 16 * 16 + 16  # one recurrent step on a point state
 PIECE_STEP = 2 * 256 + 3 * 16  # W c, W d, input add, root and mask on one piece
 PIECE_READ = 2 * 160 + 9 * 4 + 2 * FN  # Wo c, Wo d, nine half-line bounds, two Phi
+SCREEN = 2 * 160 + 10 * 4  # level_mass: Wo c, Wo d, each logit's best end
+LEVEL_READ = 10 * (20 + FN) + 30 + 18 * FN  # level_mass, per piece and level past the screen: roots, sort, Phi at the ends
 NODE = 10 * FN  # inverse CDFs for T, M and the seven lower inputs, and Phi(T), Phi(M)
 PASSES_PER_LINE = 6.0  # measured mean, used only to pick the strata from the budget
 DEV = "cuda" if th.cuda.is_available() else "cpu"
@@ -39,10 +41,11 @@ def nodes(kt: int, km: int, shift: tuple = (0.5,) * 9):
     return tuple(th.tensor(a, device=DEV) for a in (X, np.repeat(Q, kt * km), T.reshape(-1), M.reshape(-1)))
 
 
-def sline(Wi, Wh, Wo, X, q, T, M):
-    """Exact P(correct) on each line where x_q = S runs over (T, M) with law N(0,1) restricted there; ops per line."""
-    out = th.zeros(len(X), dtype=X.dtype, device=X.device)
-    ops = th.full_like(out, NODE)
+def pieces(Wi, Wh, Wo, X, q, T, M):
+    """Track every line where x_q = S runs over (T, M): on each piece the state, and so the logits, are affine in S.
+    Returns per piece its interval (lo, hi), its line's index into X, and logits Lc + Ld S (pieces, 10); ops per line."""
+    ops = th.zeros(len(X), dtype=X.dtype, device=X.device)
+    out = []
     for qq in range(10):
         sel = (q == qq).nonzero().squeeze(1)
         if not len(sel):
@@ -66,18 +69,70 @@ def sline(Wi, Wh, Wo, X, q, T, M):
             lo, hi = bounds[:, :-1][keep], bounds[:, 1:][keep]
             on = ((A[par] + B[par] * ((lo + hi) / 2)[:, None]) > 0).to(X.dtype)
             c, d, line = on * A[par], on * B[par], line[par]
-        ops.index_add_(0, sel[line], th.full_like(lo, PIECE_READ))
-        Lc, Ld = c @ Wo.T, d @ Wo.T
-        a, b = Lc[:, qq, None] - Lc, Ld[:, qq, None] - Ld  # correct where a + b S > 0 for every other logit
-        other = th.ones_like(a, dtype=th.bool)
-        other[:, qq] = False
-        root = -a / b
-        lo = th.maximum(lo, th.where(other & (b > 0), root, -th.inf).max(1).values)
-        hi = th.minimum(hi, th.where(other & (b < 0), root, th.inf).min(1).values)
-        good = ~(other & (b == 0) & (a <= 0)).any(1)
-        mass = (th.special.ndtr(hi) - th.special.ndtr(lo)).clamp(min=0) * good
-        out[sel] = th.zeros(len(sel), dtype=X.dtype, device=X.device).index_add_(0, line, mass)
+        out.append((lo, hi, sel[line], c @ Wo.T, d @ Wo.T))
+    lo, hi, line, Lc, Ld = (th.cat(z) for z in zip(*out))
+    return lo, hi, line, Lc, Ld, ops
+
+
+def gaps(Lc, Ld, q):
+    """Each piece's l_k - l_q = a + b S, with the label's own entry at a = -inf."""
+    a, b = Lc - Lc.gather(1, q[:, None]), Ld - Ld.gather(1, q[:, None])
+    return a.scatter(1, q[:, None], -th.inf), b.scatter(1, q[:, None], 0.0)
+
+
+def sline(Wi, Wh, Wo, X, q, T, M):
+    """Exact P(correct) on each line where x_q = S runs over (T, M) with law N(0,1) restricted there; ops per line."""
+    lo, hi, line, Lc, Ld, ops = pieces(Wi, Wh, Wo, X, q, T, M)
+    ops += NODE
+    ops.index_add_(0, line, th.full_like(lo, PIECE_READ))
+    a, b = gaps(Lc, Ld, q[line])  # correct where a + b S < 0 for every other logit
+    root = -a / b
+    lo = th.maximum(lo, th.where(b < 0, root, -th.inf).max(1).values)
+    hi = th.minimum(hi, th.where(b > 0, root, th.inf).min(1).values)
+    good = ~((b == 0) & (a >= 0)).any(1)
+    mass = (th.special.ndtr(hi) - th.special.ndtr(lo)).clamp(min=0) * good
+    out = th.zeros(len(X), dtype=X.dtype, device=X.device).index_add_(0, line, mass)
     return out / (th.special.ndtr(M) - th.special.ndtr(T)), ops
+
+
+def ndtr_diff(a, b):
+    """Phi(b) - Phi(a) for a <= b, accurate in both tails."""
+    return th.where(a > 0, th.special.ndtr(-a) - th.special.ndtr(-b), th.special.ndtr(b) - th.special.ndtr(a))
+
+
+def level_mass(Wi, Wh, Wo, X, q, T, M, levels):
+    """int_T^M phi(s) 1{max_k l_k - l_q >= c |x|} ds on each line, per level c (lines, L), and ops per line; x_q's own
+    entry in X is ignored. On a piece l_k - l_q = a + b s, and a + b s - c sqrt(s^2 + rho^2) is concave in s, so each
+    logit's event set is one interval: the roots of (b^2 - c^2) s^2 + 2ab s + a^2 - c^2 rho^2, or a half-line where
+    |b| > c. The event is their union, measured by sorting the intervals."""
+    lo, hi, line, Lc, Ld, ops = pieces(Wi, Wh, Wo, X, q, T, M)
+    a, b = (v[:, None] for v in gaps(Lc, Ld, q[line]))  # (P, 1, 10)
+    rho2 = ((X**2).sum(1) - X.gather(1, q[:, None])[:, 0] ** 2)[line, None, None]
+    c = levels.view(1, -1, 1)
+    top = th.maximum(a + b * lo[:, None, None], a + b * hi[:, None, None]).amax((1, 2))
+    live = top[:, None] >= levels * rho2[:, 0, 0].sqrt()[:, None]  # (P, L): |x| >= rho, so below this no event
+    ops.index_add_(0, line, SCREEN + live.sum(1).to(X.dtype) * LEVEL_READ)
+    D = a**2 + rho2 * (b**2 - c**2)
+    qd = -(a * b + th.where(a * b >= 0, 1.0, -1.0) * c * D.clamp(min=0).sqrt())  # stable roots
+    ra, rb = qd / (b**2 - c**2), (a**2 - c**2 * rho2) / qd
+    r1, r2 = th.minimum(ra, rb), th.maximum(ra, rb)
+    inside, lin = b.abs() < c, c == 0
+    st = th.where(inside, r1, th.where(b > 0, r2, -th.inf))
+    en = th.where(inside, r2, th.where(b > 0, th.inf, r1))
+    empty = inside & ((a < 0) | (D < 0))
+    z0 = -a / b  # c = 0: the half-line a + b s >= 0
+    st = th.where(lin, th.where(b > 0, z0, th.where((b < 0) | (a >= 0), -th.inf, th.inf)), st)
+    en = th.where(lin, th.where(b < 0, z0, th.where((b > 0) | (a >= 0), th.inf, -th.inf)), en)
+    empty = (empty & ~lin) | th.isinf(a) | st.isnan() | en.isnan()
+    st, en = th.maximum(st, lo[:, None, None]), th.minimum(en, hi[:, None, None])
+    st = th.where(empty | (en <= st), th.inf, st)
+    st, o = st.sort(-1)
+    en = th.where(st == th.inf, th.inf, en.gather(-1, o))
+    prev = th.cat([th.full_like(en[..., :1], -th.inf), en[..., :-1].cummax(-1).values], -1)
+    s0 = th.maximum(st, prev)
+    ok = (en > s0) & en.isfinite()
+    mass = th.where(ok, ndtr_diff(th.where(ok, s0, 0.0), th.where(ok, en, 0.0)), 0.0).sum(-1) * live
+    return th.zeros(len(X), len(levels), dtype=X.dtype, device=X.device).index_add_(0, line, mass), ops
 
 
 def strata(budget):

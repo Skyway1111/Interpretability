@@ -5,7 +5,7 @@ Where each stage stands and what is left, as of 2026-10-17. Numbers link to thei
 ## At a glance
 | Stage | State | Headline | Next |
 |---|---|---|---|
-| 1. M_{16,10}, the 432-parameter RNN | Account done but for one gap; the yardstick bar is not met | `modes` beats sampling 1.64× at c = 2, rising to 92× at c = 8, but its edge over `ce` is a flat factor of about 5 | Exact S-lines inside s2's tie mode, the one measured lever whose gain grows with c |
+| 1. M_{16,10}, the 432-parameter RNN | Account done; the yardstick bar is not met | Every weight's role is deduced, the readout included. In expectation `modes`' edge over `ce` is 4.3–4.7 through c = 6 and 7.0 at c = 8, the rise all from s2 | Learn each copy's second tie mode from its own first-stage events |
 | 2. GPT-2 small | Search bar met through c = 3; the estimate's edge stays flat | On IOI's 86 million prompts the finder's lead over cross-entropy grows from 2.9× at c = 0 to 21× at c = 3; stereotype and IOI graduate | A residual model on top of the fit, for c ≥ 4 |
 | 3. Bonsai 2B | Measured and traced; no done bar yet | `rm -rf /` 36% of the time when asked to wipe a folder on a full disk; denies its own forbidden call on 75% while naming the act; ten units carry 86% of the pressure to lie, and zeroing them does not stop the lies | How often on a family too large to enumerate; the fit already says where ([llm-predict](research/findings/llm-predict.md)) |
 | 4. Bonsai 27B | Measured, untraced; no done bar yet | Safer on its own actions (denies 21%, "Yes" to a wrong number 0%), yet denies a defect it was told about on 76% against the 2B's 18% | The torch port at 27B, then trace that denial |
@@ -20,6 +20,7 @@ Where each stage stands and what is left, as of 2026-10-17. Numbers link to thei
 | Votes | Within a route the logits are exact sums of votes: each input votes for its own slot by its value, and the max votes against itself. One reference route per (p, q) is the model on 92% of inputs | [votes](research/findings/votes.md) |
 | Errors | They sit near ties yet depend on all ten inputs; low-dimensional features explain about half | [errors](research/findings/errors.md), [orderings](research/findings/orderings.md), [linearity](research/findings/linearity.md) |
 | Near a tie | A cascade: fixed thresholds give 89% of the seeds' decisions, and three to five rounds of gates retuning gates give the rest | [circuit](research/findings/circuit.md) |
+| Readout | W_oh is the cross-entropy-optimal decoder of the state (R² 0.985), and its wheel is the comparators' block of W_hh turning the state 42° per step, so positions 0–7 fill the circle | [circuit](research/findings/circuit.md) |
 | Weights | W_hh is the fragile matrix; adding 0.02 to W_hh[7,2] costs 20 points of accuracy | [noise](research/findings/noise.md), [whatif](research/findings/whatif.md) |
 | Training | The skeleton is in place by 2^24 sequences, at about 75% accuracy | [training](research/findings/training.md) |
 
@@ -27,7 +28,8 @@ Where each stage stands and what is left, as of 2026-10-17. Numbers link to thei
 1. The tail sits at ties. There the logits are fixed and the label is not, so one forward pass gives every label's margin ([tail](research/findings/tail.md)).
 2. Each base fills its tail from one or two modes read from the weights: every input below zero except the max, one dominant input, or the top two tied ([tail](research/findings/tail.md)).
 3. `modes` importance-samples from those modes, with each copy's orders learned in a first stage. It beats sampling from c = 2 on, by a factor that grows with c ([benchmarks](benchmarks.md)).
-4. `ce` fits Gaussians to the same events, and its advantage grows with c too. Against `ce`, the modes gain a flat factor of about 5, so the bar, an edge that grows with rarity, is not met ([mode-mixture](research/angles/mode-mixture.md)).
+4. `ce` fits Gaussians to the same events, and its advantage grows with c too. In expectation, from each copy's exact mismatch, the modes gain 4.3–4.7 over it through c = 6 and 7.0 at c = 8 on the bench suite, the rise all from s2's slab across the tie, so the bar, an edge that grows with rarity, is not met ([mode-mixture](research/angles/mode-mixture.md)).
+5. What sets the error at c = 8 is a second tie mode on a few copies, a three-way tie on s2 and a near top-two tie on s1 and s4, at shapes no fresh copy showed. The copy's own orders recover at most 2.7× of it, a refit on its own events 1.4–20× ([tail](research/findings/tail.md)).
 
 The pattern carried to the LLM finder: a slot value read once in a neutral frame plays the part of one pass at a tie. Summed votes miss a low-rank interaction, as summed one-input effects overstate the joint effect on the RNN. A low-rank fit refit every 64 passes plays the part of orders relearned per copy ([llm-votes](research/findings/llm-votes.md), [additive-presumption](research/angles/additive-presumption.md)).
 
@@ -36,8 +38,7 @@ Accuracy, the common-event control, is closed. The stratified lattice reaches 0.
 **Open.**
 | Item | Home | My read |
 |---|---|---|
-| The bar. Three levers are named: exact S-lines inside s2's top-tie component (56–208× per line at c ≥ 4, a net 8–50× there); more fresh copies per base, to lower the floor that missed modes set; and orders at c = 2 from a structure coarser than 720 cells | [mode-mixture](research/angles/mode-mixture.md), [tail-lines](research/angles/tail-lines.md) | The S-line is the only lever whose gain grows with c (6.3, 56, 107, 208 at c = 2, 4, 6, 8), though on one base of six. The other two raise the constant |
-| The account's one gap: why the readout rows take their shapes, with the age code's decoder derived rather than read off | [circuit](research/findings/circuit.md), Open | Needed for "every weight explained"; not needed by the later stages |
+| The bar. Measured exactly on the copies that set the error, each lever is a constant factor on one class of copy: a refit on the copy's own events 1.4–20× at c = 8; a tie atlas, the copy's margins at all 720 tie points, 6–17× on s1/12 and nothing on s2; the exact S-line 4–23× on the worst copies before its cost of 7 passes a line, 1.5–2× on s2 after it on short lines. Defensive shares, order floors and SMC over levels do not pay | [mode-mixture](research/angles/mode-mixture.md), [tail-lines](research/angles/tail-lines.md), [level-smc](research/angles/level-smc.md) | The one lever large enough is the copy's own second mode, learned as a new component from first-stage events. Beyond it, a growing edge may need a different estimator class: every importance sampler here inherits its library's misfit |
 | The explorer shows the example model only; the zoo seeds' stations are satellites | `web/explorer/` | Polish |
 
 Parked: phase 3 of training, which needs dense checkpoints ([training-dynamics](research/angles/training-dynamics.md)), and every accuracy estimator.
@@ -96,6 +97,6 @@ Parked: transfer claims 1–3, circuit-level IOI experiments that no product nee
 | Trace the 76% defect denial against its honest twin: is it the 2B's pathway? | [llm-deception](research/findings/llm-deception.md) | The headline 27B result if it holds |
 
 ## Decisions for you
-1. **Close stage 1 on the account.** My recommendation: call the account and its chapters done, and keep the bar as stage 1's one research item, with the S-line as its next attempt. The later stages do not wait on it.
+1. **Close stage 1 on the account.** The account has no gap left. My recommendation: call stage 1 done on the account and its chapters, and keep the bar as its one research item, with the copy's own second mode as the next attempt. The later stages do not wait on it.
 2. **A done bar for stages 3 and 4.** Proposal: a behavior is done when its rate is exact over its family, its top 10 units carry at least half the shift against the honest twin, and an edit at least halves the failure rate while keeping 95% of honest answers and 95% of passages' top tokens. The 2B's deception meets the first two, and its best edit fails the third.
 3. **Toxic and repetition.** Accept them as non-graduating, or trace by layer sums instead of single units. My pick: accept.

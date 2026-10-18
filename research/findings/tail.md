@@ -3,6 +3,7 @@
 > The tail sits at ties: where inputs tie, the logits are fixed but the label is not, so one forward pass gives every label's margin.
 > Each base fills its tail from one or two modes, each read from the weights: all inputs below zero but the max with the last one 2nd (example, s3), one dominant input (s0, s1, s4), the top two tied (s2). At c = 2 the tail is the near-tie wedges at both ends.
 > Weight noise keeps each mode's shape and moves it between orders (p, q, r): re-estimating only the orders on a copy turns a 0.6–6.2× proposal into 3.0–7.6× at c = 2. The copy's margin at one point per order predicts about a third of that move.
+> At c = 8 the copies that set the error hold a second tie mode the fresh copies never showed: a three-way tie on s2, a near top-two tie under s1's and s4's dominant input. Its shape, not its order, is what a library misses.
 
 ## Ties fix the margin
 The model is continuous in its input and the label is not. At a point where inputs tie, every way of breaking the tie keeps the same logits, so the model is wrong for all but one of them, and its margin there, max_{j≠q} l_j − l_q over |x|, is a property of the weights. One forward pass at the tie gives it for every label the tie allows. As c rises the events move toward such points: their median distance to the nearest direction whose inputs take only two values falls from the nominal 0.49 to 0.25–0.36 at c = 8 on example, s3 and s4 ([tail_modes](../../results/experiments/tail_modes.txt)). On s0, s1 and s2 the event regions stay broad at c = 8 (0.41–0.47); their modes are a dominant input or a tie of two, with the other inputs free.
@@ -48,6 +49,20 @@ The copy's own margin says where its tail went, but one point per order says onl
 | oracle orders, from 20,000 of the copy's events | 1.71–4.57 | 1.96–11.5 |
 
 The tie point does no better than the mean point, and the fresh copies' failure points do no better than the library: the copy's events sit at orders where the pool holds few points. The margin at a tie depends on the lower inputs, so the event mass at an order takes many evaluations to see, and one evaluation per order already costs 720 passes per component: for the eight c = 2 components, 40% of the c = 2 budget at its 10% crossing. Inside the estimator the prediction lifts only c = 6. Learning the orders from the estimator's own first stage does better and costs no passes ([mode-mixture](../angles/mode-mixture.md)).
+
+## What a library misses at c = 8
+The modes library's exact mismatch m = E_{p|A}[p / q] / P(A) is its relative variance per point plus one, read from a copy's own events among 2^31 inputs. On six held-out copies, four of them the ones whose realized errors are largest, m at c = 8 runs from 224 (example/0) to 14,968 (s2/28), where a proposal matching the copy would sit near 10. The heaviest tenth of the events carries 59–96% of it, in a tie mode beside the base's main one ([heavy_modes](../../results/experiments/heavy_modes.txt)):
+
+| Copies | Heaviest tenth of the events at c = 8 | The bulk |
+|---|---|---|
+| s2/15, s2/28 | a three-way tie at orders (8, 5, ·): M − S 0.005–0.008, S − T 0.008–0.010 | the top-two tie, S − T 0.12–0.33 |
+| s1/12, s1/16, s4/3 | a near top-two tie: M − S 0.024–0.052 | one dominant input: M − S 0.70–0.80 |
+
+Giving every component the copy's own order law lowers m at c = 8 at most 2.7× (s1/12) and raises it on s1/16 and s4/3; refitting four components per level on half the copy's events lowers it 1.4–20×, to 160–1,628. So the shapes carry most of the miss, and only the copy's own events show them. Defensive changes move m by at most 31% ([heavy_modes](../../results/experiments/heavy_modes.txt), part 3).
+
+The local geometry says why a fitted shape misses. On s2 every event of an order shares one route gradient (cosine 1.000) of norm 1,444, so the margin falls a thousand times faster across the top-two tie than along it, a slab 0.005 wide whose depth the other inputs set; at the three-way tie (8, 5, 0) the gradient takes two opposite directions. On example's all-negative mode the margin is one linear map of norm 61.7, the deduced D = 62.2, within 2%.
+
+The weights find one of the two second modes. A tie atlas, each tie type's order law set by the copy's margins at its 720 tie points (2,880 passes per type), ranks s1/12's commonest c = 6 orders (5, 0, 9) and (5, 0, 7) first and second of 720 and lowers its m 17× at c = 6 and 6× at c = 8. On s2 the margin at a three-way tie depends on how the lower inputs are placed, the atlas misses (8, 5, ·), and m moves by −9% to +19%.
 
 ## Evidence
 | Fact | Number | Raw output |

@@ -25,13 +25,14 @@
 | [mode-strata](angles/mode-strata.md) | parked | Stratify on the modes' features with model-free masses, or sample one mode's exact stratum: a gain capped by the stratum's mass. |
 | [order-exact-magnitude-quadrature](angles/order-exact-magnitude-quadrature.md) | parked | Accuracy = E over magnitude sets y of acc(y): orderings combinatorially, magnitudes by quadrature; acc(y) ≈ 1 off near-ties. |
 | [quantization-tree](angles/quantization-tree.md) | parked | K deterministic atoms for the state, each new input integrated exactly in 1-D: error falls like K^(-1/t), not K^(-1/2). |
-| [tail-lines](angles/tail-lines.md) | parked | Integrate S exactly over (T, M) at each draw, so the tie wedges are exact: 2.8–17.5× per line at c = 2–8, against 4–7 passes. |
+| [tail-lines](angles/tail-lines.md) | parked | Integrate S exactly over (T, M) at each draw: inside the modes mixture the exact tie wedges cut the worst copies' variance 4–23×. |
 | [training-dynamics](angles/training-dynamics.md) | parked | Watch structure form across the zoo's checkpoints, so each part of the explanation is tied to when and why training added it. |
 | [verification-bnb](angles/verification-bnb.md) | parked | Certify input boxes correct by bound propagation, split the rest: boxes straddling the 9-D boundary shrink like N^(-1/9). |
 | [additive-presumption](angles/additive-presumption.md) | dead | Each lower input's exact 1-D effect on the tie margin, summed: the margin's law would be a convolution of seven exact laws. |
 | [adf](angles/adf.md) | dead | Gaussian projections of the state smear exact zeros and exact linear relations, and the error compounds over 10 steps. |
 | [advice-noise-kernel](angles/advice-noise-kernel.md) | dead | Reuse work done on a copy's base model and pay per copy only for the noise's effect: no cheap per-copy form follows the copy. |
 | [exact-suffix](angles/exact-suffix.md) | dead | Correctness is piecewise constant along any line; integrating the last inputs or a great circle exactly is cheap, but what is left is not. |
+| [level-smc](angles/level-smc.md) | dead | Subset simulation needs no proposal density, but random-walk moves fall out of the thin tie wedges: worse than sampling at every level. |
 | [low-dim-surrogates](angles/low-dim-surrogates.md) | dead | Every surrogate in natural low-dimensional coordinates misses accuracy by 2–5 points, exactly on the error set. |
 | [region-enumeration](angles/region-enumeration.md) | dead | Linear regions are too many and too evenly weighted: the top 10^5 activation patterns cover only 56% of the mass. |
 | [route-mixture](angles/route-mixture.md) | dead | Label splits alone give 3^10 components; with ReLU splits the mixture passes 2×10^5 components by step 3. |

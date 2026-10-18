@@ -22,4 +22,5 @@
 | mode | a region of the confident-error tail named by its mechanism: a tie wedge, the all-negative inputs, a dominant input ([tail.md](findings/tail.md)) |
 | gap proposal | a law on directions: orders (p, q, r), the 2nd largest S, and half-normal gaps to M, to T and below T, with exact angular density ([az/osp.py](../az/osp.py)) |
 | ops to 10% | ops an estimator needs for 10% relative RMSE on a level; its advantage is sampling's ops to 10% over its own |
+| mismatch m | E_{u ~ p\|A}[p(u) / q(u)] / P(A) of a proposal q at a level: an importance sampler's relative variance per point plus one, exact from a copy's own events ([expected_score](../experiments/expected_score.py)) |
 | mechanistic | deduced from the weights and the circuit, not read off samples; an estimator's mechanism is the structure it reads, named in its benchmarks.md row |

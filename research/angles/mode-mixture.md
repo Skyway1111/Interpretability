@@ -2,7 +2,7 @@
 
 > Gap proposals per base and level with exact angular densities, orders learned in a first stage: above sampling from c = 2, rising with c.
 > `az/estimators/modes.py` on `az/osp.py`. Each component is a mode of [tail.md](../findings/tail.md): orders (p, q, r), the 2nd largest's law, and the gaps to the max, to T and below T. Bench advantage over five realizations: 1.64 at c = 2, 92 at c = 8. The T gap carries most of it.
-> Gaussians fitted to the same events gain with c too: the structure's own share is a flat factor of about 5, not one that grows with rarity.
+> Gaussians fitted to the same events gain with c too: in expectation, from each copy's exact mismatch, the structure's share is 4.3–4.7 through c = 6 and 7.0 at c = 8 on the bench suite, the rise all from s2's slab. Not an edge that grows with rarity.
 
 **Status:** active
 
@@ -57,14 +57,24 @@ The T gap is the T-end wedge and the all-negative mode, where the lower inputs h
 | held-out, geometric mean; range | 1.59; 1.10–1.96 | 3.71; 3.12–4.28 | 4.63; 3.79–5.28 | 5.02; 3.32–7.83 | 3.95; 1.79–10.3 |
 | bench, geometric mean; range | 1.57; 1.36–1.82 | 3.67; 2.93–4.75 | 5.20; 4.57–5.92 | 5.29; 4.03–9.26 | 5.36; 3.31–8.27 |
 
-ce's own advantage grows from 0.45 at c = 2 to 17 at c = 8 on the bench suite ([benchmarks.md](../../benchmarks.md)), so most of modes' growth with c is importance sampling's. The structure adds a flat factor of about 5 from c = 4 on: per salt, the slope of the log ratio over c falls on both sides of zero. At c = 2 the factor of 3.7 is the difference between losing to sampling and beating it. More Gaussian components help at c = 8 and hurt at c = 2, where each component's density costs more per point than it covers.
+ce's own advantage grows from 0.45 at c = 2 to 17 at c = 8 on the bench suite ([benchmarks.md](../../benchmarks.md)), so most of modes' growth with c is importance sampling's. At c = 2 the factor of 3.7 is the difference between losing to sampling and beating it. More Gaussian components help at c = 8 and hurt at c = 2, where each component's density costs more per point than it covers.
+
+A realization's score at c = 8 is set by single heavy draws on a few copies, so the ratio above is noisy there. The expectation has no such luck: each copy's exact mismatch with each estimator's library and learned mixtures, first stages included, gives its expected relative variance per point ([expected_score](../../results/experiments/expected_score.txt), within a factor of 1.8 of the errors realized over 64 salts). Expected ops to 10%, ce's over modes':
+
+| Suite | c = 2 | c = 4 | c = 6 | c = 8 | s2's share of ce's expected error at c = 8 |
+|---|---|---|---|---|---|
+| held-out | 4.22 | 5.18 | 4.97 | 7.45 | 0.78 |
+| bench | 4.25 | 4.70 | 4.45 | 6.97 | 0.70 |
+
+The structure's share is flat through c = 6. It rises at c = 8 only on s2, whose tail is a slab across the top-two tie ([tail.md](../findings/tail.md)): a gap proposal follows the tie at every order, while a coordinate Gaussian must hold a thin axis per order. Averaged over 32 salts on the held-out suite, the realized ratio is 4.48, 5.14, 4.52, 5.75 at c = 2 to 8, and its c = 8 rests on single draws: the largest squared relative error of one copy in one realization is 99 for modes and 291 for ce.
 
 ## Limits
 - **c = 2 is modest.** There the tail is the near-tie wedges at both ends, whose depth the lower inputs set through the margin at the tie. Noise moves them between orders, and the c = 2 budget, about 11,000 points at its 10% crossing, holds too few events to learn 720 orders.
-- **The missed modes set a floor.** Events the components miss reach the estimate only through the nominal share, with weight up to 1/0.2. That is the heavy tail behind the spread of realizations, and past the 10% crossing it slows the decay of the relative RMSE at c = 6 and 8.
+- **A second tie mode sets the error at c = 8.** On the copies that dominate it, the heaviest tenth of the events, in a three-way tie (s2) or a near top-two tie (s1, s4) that no fresh copy showed, carries 59–96% of the variance. The copy's own orders lower it at most 2.7×, a refit on the copy's events 1.4–20×, and defensive changes at most 31% ([tail.md](../findings/tail.md), What a library misses).
 - **Its gain is a property of the base's library.** A noise-created mode that no fresh copy showed is covered only by the nominal share.
 
 ## Next
-1. The exact S-line inside s2's top-tie component, 56–208× per line at four to seven passes ([tail-lines](tail-lines.md)).
-2. More fresh copies per base, to cover more of the modes noise creates and lower the floor.
-3. Orders at c = 2 from a structure coarser than 720 cells, which the first stage's few events could learn.
+The levers measured on the copies that set the error, each a constant factor on one class of copy ([heavy_modes](../../results/experiments/heavy_modes.txt)):
+1. Learn the second mode's shape from the copy's own first-stage events, as a new component beside the library's rather than a refit of them, which collapses. A refit on the copy's events is worth 1.4–20× at c = 8.
+2. A tie atlas, the copy's margins at every order's tie point, for the second modes it can see: 6–17× on s1/12, nothing on s2.
+3. The exact S-line on short lines, a rule on the other inputs alone: 1.5–2× on s2 at c = 8 after its cost ([tail-lines](tail-lines.md)).

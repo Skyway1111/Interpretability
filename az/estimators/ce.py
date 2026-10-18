@@ -105,7 +105,8 @@ def mixture(b: int):
     return Gauss(th.cat(ms), th.cat(covs)), (1 - BETA) * share[lvl] * lib, lvl, lib
 
 
-def tail(w, budget):
+def tail(w, budget, learned=False):
+    """Estimates per level and ops; with learned, also the second stage's mixture (components, weights)."""
     comps, alphas, lvl, lib = mixture(base_of(w))
     W = [th.tensor(a, dtype=th.float32, device=DEV) for a in w]
     per = TAIL_OPS + DRAW_OPS + FINAL_OPS + COMP_OPS * len(comps) + LEARN_OPS * len(comps) * ADAPT
@@ -141,7 +142,8 @@ def tail(w, budget):
 
     cnt = counts(th.cat([beta, alphas]), n)
     if not ADAPT:
-        return (stage(th.zeros_like(cnt), cnt, False)[0] / n).cpu().numpy(), n * per + 6 * 432
+        out = (stage(th.zeros_like(cnt), cnt, False)[0] / n).cpu().numpy(), n * per + 6 * 432
+        return (*out, (comps, alphas)) if learned else out
     first = (cnt * ADAPT).round().long()
     s, mass = stage(th.zeros_like(cnt), first, True)
     # each level's weights from its soft mass plus PRIOR times that mass of the library's; levels keep their share
@@ -150,4 +152,5 @@ def tail(w, budget):
     norm = th.zeros(len(LEVELS), dtype=th.float64, device=DEV).index_add_(0, lvl, new)
     al2 = th.where(tot[lvl] > 0, new / norm[lvl] * alphas / lib, alphas)
     s2, _ = stage(first, counts(th.cat([beta, al2]), n - int(first.sum())), False)
-    return ((s + s2) / n).cpu().numpy(), n * per + 6 * 432
+    out = ((s + s2) / n).cpu().numpy(), n * per + 6 * 432
+    return (*out, (comps, al2)) if learned else out
