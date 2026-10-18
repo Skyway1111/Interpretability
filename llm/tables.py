@@ -402,6 +402,7 @@ def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens
         return idx[keep], th.tensor([fingerprint(c) for c in cases], dtype=th.long), plan(cases, encode, tries=tries), len(cases)
 
     def save():
+        path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         th.save(s, tmp)
         tmp.replace(path)
