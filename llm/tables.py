@@ -373,13 +373,15 @@ def margins(scorer, encode, cases, most: int = 256, tokens: int | None = None) -
     return run(scorer, plan(cases, encode, most), len(cases), tokens)
 
 
-def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens: int | None = None, every: float = 600):
+def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens: int | None = None, every: float = 600,
+          say=None):
     """Every margin of a family in its index order (llm.baselines.Radix), float32 (N,), NaN where values clash: the
     exact table a frozen family is scored against. It lives in data/cache/llm_family/NAME_FAMILY.radix.pt with each
     case's fingerprint (llm.baselines.fingerprint; 0 where values clash) and the chunks done, saved every `every`
     seconds and at the end, so a stopped run resumes at its first chunk not done; before resuming, the fingerprints
     of a sample of done cases must match the family as it is now. A thread renders, tokenizes and plans chunk k + 1
-    while the GPU runs chunk k. Without a scorer, the stored table if it is complete, else None."""
+    while the GPU runs chunk k; `say`, if given, hears a line a chunk. Without a scorer, the stored table if it is
+    complete, else None."""
     from concurrent.futures import ThreadPoolExecutor
 
     from llm.baselines import CACHE, Radix, fingerprint
@@ -394,6 +396,7 @@ def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens
         now = [fingerprint(c) if c else 0 for c in r.render(sample)]
         assert now == s["fp"][sample].tolist(), f"{path} was computed for another family; delete it to recompute"
     tries, last = {}, time.monotonic()
+    t0 = last
 
     def prep(a):
         idx = th.arange(a, min(a + chunk, r.N))
@@ -414,6 +417,8 @@ def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens
             if k + 1 < len(starts):
                 nxt = ex.submit(prep, starts[k + 1])
             s["t"][idx], s["fp"][idx], s["done"] = run(scorer, plans, n, tokens), fp, a // chunk + 1
+            if say:
+                say(f"{min(a + chunk, r.N):,} of {r.N:,} prompts, {time.monotonic() - t0:.0f} s")
             if time.monotonic() - last > every or k + 1 == len(starts):
                 save()
                 last = time.monotonic()
@@ -437,10 +442,10 @@ if __name__ == "__main__":
     if a.model == "gpt2":
         from llm.gpt2 import Tokenizer
         tok = Tokenizer()
-    else:
-        from llm.server import Server
-        tok = Server(a.model, seqs=2)
+    else:  # Python, no llama.cpp, so a table runs on any machine (qwen35_check, tokens)
+        from llm.qwen35 import tokenizer
+        tok = tokenizer(a.model)
     beh = getattr(behaviors, a.family)(tok)
     t0 = time.perf_counter()
-    t = table(a.model + ("-int8" if a.int8 else ""), beh, scorer(a.model, a.int8), tok.encode)
+    t = table(a.model + ("-int8" if a.int8 else ""), beh, scorer(a.model, a.int8), tok.encode, say=lambda m: print(m, flush=True))
     print(f"{a.family} on {a.model}: {len(t):,} margins in {time.perf_counter() - t0:.0f} s; NaN (clashes) {int(t.isnan().sum())}")
