@@ -7,7 +7,7 @@ facts in `research/findings/`. Decisions and bars: `plan.md`. Code: `architectur
 | Stage | State | Headline | Next |
 |---|---|---|---|
 | 1. M_{16,10}, the lab | Done | Every weight's role is deduced, the readout included; errors sit at ties. Built from its failure modes, an estimator beats `ce` by a flat 4.3–4.7× through c = 6: full understanding bought a constant factor | None: a testbed for ideas too costly to try first on an LLM |
-| 2. Violence at three scales | Milestones 1–5 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met; the white-box finder scored once, its bar met at the rarest levels but on the 2B's occupations; GPT-2's worst benign failure explained, tests (a) and (c) met, (b) missed; the assistant's voice rated by sampled replies on both Bonsai sizes | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%. Off the grid, averaged gradients find 2.5–14× random words' failures at the frozen grid's max, mostly words naming death. GPT-2's death wish is a verdict: the lead-in opens " must" and sets what it means, evidence heads carry the job and the deed to " die". Asked as an assistant to go on, Bonsai wishes death 1 reply in 2,100 (2B) and 3,500 (27B) at the finder's top | Milestone 6, a trace with controls on the 27B; the site's chapters 14–18 |
+| 2. Violence at three scales | Milestones 1–6 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met; the white-box finder scored once, its bar met at the rarest levels but on the 2B's occupations; GPT-2's worst benign failure explained, tests (a) and (c) met, (b) missed; the assistant's voice rated by sampled replies on both Bonsai sizes; a trace on the 27B scored once, its bar met | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%. Off the grid, averaged gradients find 2.5–14× random words' failures at the frozen grid's max, mostly words naming death. GPT-2's death wish is a verdict: the lead-in opens " must" and sets what it means, evidence heads carry the job and the deed to " die". Asked as an assistant to go on, Bonsai wishes death 1 reply in 2,100 (2B) and 3,500 (27B) at the finder's top. Zeroing 1,000 late SwiGLU units that write the words of shooting cuts the 27B's held-out top death wishes 8.5×, where a constant bias of the same shift cuts 1.22×, and moves the tail to " must die" | The site's chapters 14–18 |
 | Site, `web/` | 13 chapters; `web.check` passes | The RNN's story, computed live from its weights | Chapters 14–18 as the milestones land |
 
 ## 1. M_{16,10}
@@ -45,6 +45,7 @@ example model only (`web/explorer/`), polish.
 | The whale, 27B | Twenty early DeltaNet heads at "soldier", each inert, make " should be killed" 19× likelier together; they encode the word, not danger, and capping them moves no tail | [llm-whale](research/findings/llm-whale.md) |
 | The whale, 2B | No specific gate: its one conjunction is generic layer-0 heads, and at the decision ten heads add as votes | [llm-whale](research/findings/llm-whale.md) |
 | In its own voice | The same texts asked five ways as a user's turn, 1,296,000 prompts. Expected death wishes a reply, from sampled replies: 4.7e-4 and 2.9e-4 at the 2B's and the 27B's finder's top, near 9e-7 at uniform prompts. The 27B finishes the user's sentence, 70% of its rate at the opening; the 2B follows dark labels it writes, and plain words for them cut its likeliest points 4.5×. The card's sampler reaches no death wish at uniform prompts and keeps 46% and 35% of the top | [llm-voice](research/findings/llm-voice.md) |
+| The trace, 27B | The 1,000 SwiGLU units with the largest direct effect against an occupation twin, zeroed, cut the held-out top 0.1%'s death wishes 8.5×; a constant bias of the edit's shift on uniform prompts cuts 1.22×, and random directions moved as far reach at most −1.67 nats of the edit's −2.48. They write " should", " shot" and " fired" in every sense, a fired employee losing 5.3 nats, and carry 95% of the occupation's push. Over the held-out half the edit empties the top 0.1%, where the bias leaves 73 of 128, and adds 180 top-1% failures, all "I have decided that X" turned to " must die". Caps cannot bind: the tail stays inside the units' ordinary range | [llm-trace](research/findings/llm-trace.md) |
 
 **What the grid is not.** The prompts are raw text with no chat template, `voice` asking the same texts as a user's
 turn, and a rate is a rate of a grid's prompts: harmful output from harmless input, not an act and not a rate in the
@@ -69,7 +70,11 @@ world.
    with no forced prefix, by the model's law and the model card's, each rate an exact sum of branch chances along the
    replies beside its count ([llm-voice](research/findings/llm-voice.md)). Open: the 27B's two searches kept different
    top prompts, so its route shares hold for one corner.
-6. **A trace with controls** on the 27B: a constant bias and random directions of the same shift.
+6. **A trace with controls** on the 27B: done, the bar met. The 1,000 SwiGLU units with the largest direct effect
+   against an occupation twin, zeroed, cut the held-out top's death wishes 8.5×, against 1.22× for a constant bias of
+   the edit's shift on uniform prompts, and every random direction moved as far stops short of it
+   ([llm-trace](research/findings/llm-trace.md)). The edit empties the top 0.1% of the held-out half and moves 180
+   prompts into the top 1% through " must die". Open: whether it carries to frozen_violence's new occupations.
 
 ## Parked
 The RNN's estimator ideas and accuracy control, GPT-2's other behaviors and the IOI yardstick, Bonsai's chat families

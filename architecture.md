@@ -47,7 +47,9 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
   tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
-                        float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox)
+                        float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox);
+                        BonsaiTree packed runs the port's own linears and head, which the 27B needs, and a hook edits
+                        every node's head outputs and SwiGLU activations, an edit at every position (llm_trace)
   account.py            GPT-2 with exits: a vector added to the key and value a slot offers later queries, its gradient
                         each exit's share of a margin, set to a difference an edit of what a head reads, read by chosen
                         positions only a path patch; logprobs batched. Last: the last position re-run alone on cached
@@ -103,6 +105,9 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `27B`, a different Hadamard contract, TRAPS.md).
 - **The assistant's voice, sampled replies:** `voice` in `llm/chat.py`, `Server.sample`; `experiments/llm_voice.py`
   runs the finder on the echo margin, samples replies and sums each reply's branch probabilities.
+- **A trace on the 27B, an edit against its controls:** `experiments/llm_trace.py` ranks units by direct effect
+  against one-slot twins, settles the edit on half the names and scores it once on the rest; an edit is a hook on
+  `BonsaiTree` (packed) and on `Qwen35.forward`.
 - **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations,sampling`.
 - **The chat template:** `llm/chat.py`, then `python -m llm.chat`, which checks it against both GGUFs' templates.
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.

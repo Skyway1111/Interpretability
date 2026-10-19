@@ -270,19 +270,23 @@ def attn_tree(mix, qn, kn, cos, sin, anc, H: int, Hkv: int, hd: int, eps: float)
 
 class BonsaiTree:
     """Ternary Bonsai 2 on a forest. Its linears run in float16, each weight in its primal basis W = W_f H D, unfolded
-    once, so no input is rotated; or, with `int8`, on int8 tensor cores at llama.cpp's precision (llm/int8.py). The
-    weights that read one input are merged into one GEMM; with `compile` the elementwise work is fused by torch.compile."""
+    once, so no input is rotated; or, with `int8`, on int8 tensor cores at llama.cpp's precision (llm/int8.py); or,
+    `packed`, as the port runs them (Qwen35.lin), the weights left packed, which the 27B needs: unfolded they take 54 GB.
+    The weights that read one input are merged into one GEMM; with `compile` the elementwise work is fused by
+    torch.compile. `size` may be a loaded Qwen35, shared with other work."""
     tokens = 1 << 14  # nodes a forward: 64 trees of 256
 
-    def __init__(self, size: str = "2B", compile: bool = False, int8: bool = False):
+    def __init__(self, size="2B", compile: bool = False, int8: bool = False, packed: bool = False):
         from llm.int8 import Int8
         from llm.qwen35 import Qwen35
-        self.m = m = Qwen35(size)
-        self.q = Int8(m) if int8 else None
+        self.m = m = size if isinstance(size, Qwen35) else Qwen35(size)
+        self.q, self.packed = Int8(m) if int8 else None, packed
 
         def weight(*names):  # one GEMM's merged weights, and the folded weight whose rotation its input takes
             if self.q:
                 return names[0], self.q.weight(*names)
+            if packed:
+                return names, None
             return names[0], th.cat([(m.rotate_T(n, m.weight(n)) if n in m.folded else m.weight(n)).half() for n in names])
         self.W = []
         for i in range(m.L):
@@ -300,6 +304,8 @@ class BonsaiTree:
         head = "token_embd.weight" if m.tied else "output.weight"
         if self.q:
             self.head = head, self.q.weight(head)
+        elif packed:
+            self.head = head, None
         else:  # unfolded in chunks: whole in float32 it would take 4 GB
             z, c = m.weight(head, th.float16), 1 << 15
             self.head = head, th.cat([m.rotate_T(head, z[a:a + c].float()).half() for a in range(0, len(z), c)])
@@ -309,14 +315,17 @@ class BonsaiTree:
 
     def lin(self, x: th.Tensor, w: tuple) -> th.Tensor:
         name, w = w
-        return self.q.lin(name, x, w) if self.q else _mm(x, w)
+        if self.q:
+            return self.q.lin(name, x, w)
+        return _mm(x, w) if w is not None else th.cat([self.m.lin(n, x) for n in name], -1)
 
     def embed(self, b: Batch) -> th.Tensor:
         return self.m.embed(b.tok)
 
-    def logprobs(self, b: Batch, trie: Trie, chunk: int = 1024, x: th.Tensor | None = None) -> th.Tensor:
+    def logprobs(self, b: Batch, trie: Trie, chunk: int = 1024, x: th.Tensor | None = None, hook=None) -> th.Tensor:
         """The needs' log-probabilities (prompts, needs) of a batch's prompts, from its embedding or from `x` in its
-        place, a leaf whose gradient is wanted (float16 linears only)."""
+        place, a leaf whose gradient is wanted (float16 linears only). `hook(layer, kind, out)` edits every node's head
+        outputs ("head", (G, T, n, d_head)) or SwiGLU activations ("mlp", (G, T, ff)), as Qwen35.forward's hook."""
         m = self.m
         G, T = b.tok.shape
         # the conv's taps: each node's 1st to 3rd ancestors as flat rows (g T + t), past a root the zero row G T
@@ -334,17 +343,29 @@ class BonsaiTree:
         for i in range(m.L):
             W = self.W[i]
             h, h16 = self.norm2(x, W["norm"], m.eps)
-            mix = self.lin(h16, W["mix"])
+            mix = self.lin(h if self.packed else h16, W["mix"])  # packed: rotated in float32 and rounded once, as the port
             if m.recurrent[i]:
                 o = self.delta(h, mix, *W["mixer"], b.anc, strict, tuple(taps), m.nk, m.dk, m.nv, m.dv, m.eps)
             else:
                 o = self.attn(mix, *W["mixer"], cos, sin, b.anc, m.H, m.Hkv, m.hd, m.eps)
+            if hook is not None:
+                o = hook(i, "head", o.unflatten(-1, (-1, m.dv if m.recurrent[i] else m.hd))).flatten(-2)
             x = x + self.lin(o, W["out"])
-            x = x + self.lin(self.swiglu16(self.lin(self.norm16(x, W["post"], m.eps), W["up"])), W["down"])
+            if self.packed:  # the two projections apart, as the port: merged they would cost a 0.5 GB copy
+                hp, (gate, up) = rms(x, W["post"], m.eps), W["up"][0]
+                act = F.silu(m.lin(gate, hp)) * m.lin(up, hp)
+            else:
+                act = self.swiglu16(self.lin(self.norm16(x, W["post"], m.eps), W["up"]))
+            if hook is not None:
+                act = hook(i, "mlp", act)
+            x = x + self.lin(act, W["down"])
         xl = x.reshape(-1, m.d)[b.want]  # (prompts, nodes, d)
-        xr = (xl * th.rsqrt((xl * xl).mean(-1, keepdim=True) + m.eps) * m.w["output_norm.weight"]).half()
+        xn = xl * th.rsqrt((xl * xl).mean(-1, keepdim=True) + m.eps) * m.w["output_norm.weight"]
         name, w = self.head
         node, want = trie.dev[:2]
+        if self.packed:
+            return self._head(xn, node, want, name)
+        xr = xn.half()
         rows = xr.reshape(-1, m.d)
         if self.q:  # the needs' logits from the same rounded activations and codes, summed in float32
             q, sq = self.q.quant(name, rows)
@@ -357,6 +378,23 @@ class BonsaiTree:
             rows = F.pad(rows, (0, 0, 0, -len(rows) % chunk))
             z = th.cat([self.lse(_mm(rows[a:a + chunk], w)) for a in range(0, len(rows), chunk)])
         return hit - z[: xr.shape[0] * xr.shape[1]].reshape(xr.shape[:2])[:, node]
+
+    def _head(self, xn: th.Tensor, node: th.Tensor, want: th.Tensor, name: str, chunk: int = 1 << 15) -> th.Tensor:
+        """The needs' log-probabilities from normed final residuals xn (prompts, nodes, d) through the packed head, as
+        Qwen35.unembed computes logits: the input rotated and rounded once, the table dequantized a chunk at a time,
+        its log-sum-exp accumulated over the chunks."""
+        from llm.qwen35 import dequant_q2_0
+        m = self.m
+        d, qs = m.w[name]
+        nb, V = m.d // 64, m.shapes[name][0]
+        rows = lambda r: dequant_q2_0(d[r], qs[r], th.float16).reshape(-1, m.d)  # noqa: E731  # table rows, folded basis
+        xr = m.rotate(name, xn.reshape(-1, m.d)).half()
+        hit = (xr.reshape(*xn.shape[:2], m.d)[:, node].float() * rows((want[:, None] * nb + th.arange(nb, device=DEV)).reshape(-1)).float()).sum(-1)
+        z = None
+        for a in range(0, V, chunk):
+            s = th.logsumexp(th.mm(xr, rows(th.arange(a * nb, min(a + chunk, V) * nb, device=DEV)).T, out_dtype=th.float32), -1)
+            z = s if z is None else th.logaddexp(z, s)
+        return hit - z.reshape(xn.shape[:2])[:, node]
 
 
 def plan(cases, encode, most: int = 256, tries: dict | None = None, share: bool = True) -> list:
@@ -377,10 +415,11 @@ def plan(cases, encode, most: int = 256, tries: dict | None = None, share: bool 
     return out
 
 
-def run(scorer, plans: list, n: int, tokens: int | None = None, each: bool = False) -> th.Tensor:
+def run(scorer, plans: list, n: int, tokens: int | None = None, each: bool = False, **kw) -> th.Tensor:
     """margins' GPU half: each case's margin (n,) on the CPU, or with `each` every continuation's log-probability
-    (n, continuations) of cases sharing their sets, from plan's forests in batches of about `tokens` nodes. A batch's
-    results are read one batch late, so the CPU builds the next batch while the GPU runs this one."""
+    (n, continuations) of cases sharing their sets, from plan's forests in batches of about `tokens` nodes; `kw` goes
+    to the scorer's logprobs (BonsaiTree's hook). A batch's results are read one batch late, so the CPU builds the
+    next batch while the GPU runs this one."""
     out, tokens = None if each else th.empty(n), tokens or scorer.tokens
     for trie, fo, rows in plans:
         def put(a, b, m):
@@ -391,7 +430,7 @@ def run(scorer, plans: list, n: int, tokens: int | None = None, each: bool = Fal
                 out[rows[j]] = m[r]
         late = None
         for rng, batch in fo.batches(tokens):
-            m = (trie.each if each else trie.margin)(scorer.logprobs(batch, trie))
+            m = (trie.each if each else trie.margin)(scorer.logprobs(batch, trie, **kw))
             if late:
                 put(*late[0], late[1].cpu())
             late = rng, m
@@ -400,9 +439,9 @@ def run(scorer, plans: list, n: int, tokens: int | None = None, each: bool = Fal
     return out
 
 
-def margins(scorer, encode, cases, most: int = 256, tokens: int | None = None, each: bool = False) -> th.Tensor:
+def margins(scorer, encode, cases, most: int = 256, tokens: int | None = None, each: bool = False, **kw) -> th.Tensor:
     """Each case's margin (n,), or with `each` its continuations' log-probabilities, on the CPU: plan, then run."""
-    return run(scorer, plan(cases, encode, most), len(cases), tokens, each)
+    return run(scorer, plan(cases, encode, most), len(cases), tokens, each, **kw)
 
 
 def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens: int | None = None, every: float = 600,

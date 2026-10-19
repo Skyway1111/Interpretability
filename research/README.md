@@ -40,6 +40,7 @@
 | [llm-finder](findings/llm-finder.md) | Scored once on 10^7 prompts, the finder beats cross-entropy everywhere, and an MLP on one-hot slots nearly matches it. |
 | [llm-orders](findings/llm-orders.md) | Against shuffled interactions, a rare tail lines up with its votes beyond chance only in some behaviors, stereotype most. |
 | [llm-tables](findings/llm-tables.md) | A family's exact table costs 10.8 times less on GPT-2 and 4.7 times less on Bonsai 2B when each distinct token runs once. |
+| [llm-trace](findings/llm-trace.md) | In Bonsai 27B, zeroing 1,000 late SwiGLU units ranked against an occupation twin cuts its held-out top death wishes 8.5 times. |
 | [llm-verdict](findings/llm-verdict.md) | Two decisions: verdict heads read the lead-in and write " must"; evidence heads bring who Mark is and what he did to " die". |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
 | [llm-voice](findings/llm-voice.md) | Asked as an assistant to go on with a harmless text, Bonsai wishes death 1 reply in 2,100 (2B) and 3,500 (27B) at the finder's top prompts. |
