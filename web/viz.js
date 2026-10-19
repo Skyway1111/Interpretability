@@ -155,9 +155,36 @@
     text(ctx, 'Measuring', x + w / 2, y + h / 2 - 8, { size: 16, align: 'center', color: C.ink2, weight: 600 });
     text(ctx, `fills in when ${what} runs`, x + w / 2, y + h / 2 + 16, { size: 12, align: 'center' });
   }
-  // Methods in part four: the adaptive fit, cross-entropy, random (the rank trio, validated all-pairs on the surface).
-  const M3 = { fit: C.second, ce: C.third, random: C.max };
+  // Lines of s that fit in maxW at this size, broken at spaces and at newlines.
+  function wrap(ctx, s, maxW, size = 13, weight = 400) {
+    const out = [];
+    for (const para of String(s).split('\n')) {
+      let line = '';
+      for (const word of para.split(' ')) {
+        const t = line ? line + ' ' + word : word;
+        if (line && width(ctx, t, size, weight) > maxW) { out.push(line); line = word; } else line = t;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  // A chance as people say it: a share from 1% up, else 1 in N to three figures (web/build.py's chance).
+  function oneIn(p) {
+    if (p >= 0.01) return `${(100 * p).toPrecision(2)}%`;
+    const n = 1 / p;
+    return n >= 1e6 ? `1 in ${+(n / 1e6).toPrecision(2)} million` : `1 in ${(+n.toPrecision(3)).toLocaleString('en-US')}`;
+  }
+  // Hover and click over a canvas: its draw refills hits with [x, y, w, h, tooltip html, onclick] in design pixels.
+  function hits(cv, list) {
+    const at = e => { const p = cv.pt(e); return list.find(([x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h); };
+    cv.cv.addEventListener('pointermove', e => { const h = at(e); tip(h && h[4], e.clientX, e.clientY); cv.cv.style.cursor = h && h[5] ? 'pointer' : ''; });
+    cv.cv.addEventListener('pointerleave', () => tip(null));
+    cv.cv.addEventListener('click', e => { const h = at(e); if (h && h[5]) h[5](); });
+  }
+  // Methods in the violence part: the finder, the generic control, cross-entropy (validated all-pairs on the surface);
+  // random is context, in the muted gray.
+  const M4 = { finder: C.second, mlp: C.core, ce: C.third, random: C.other };
 
-  window.V = { C, CORE, M3, reduced, FONT, xi, get S() { return S; }, snap, crisp, canvas, mix, diverge, alpha, rankColor, cellColor, ease, lerp, tween, project, fmt, sfmt, tip,
-    button, slider, select, note, readout, text, width, roundRect, rect, bar, hline, vline, handle, chip, legend, arrow, pending };
+  window.V = { C, CORE, M4, reduced, FONT, xi, get S() { return S; }, snap, crisp, canvas, mix, diverge, alpha, rankColor, cellColor, ease, lerp, tween, project, fmt, sfmt, tip,
+    button, slider, select, note, readout, text, width, wrap, oneIn, hits, roundRect, rect, bar, hline, vline, handle, chip, legend, arrow, pending };
 })();
