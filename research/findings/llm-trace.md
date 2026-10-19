@@ -139,5 +139,5 @@ random direction stops 0.80 short of the edit.
   all after the cake, their wish now " must die". The half's expected death wishes fall 1.38 times against the bias's
   1.26, since the top 0.1% held 4.5% of them. Cutting the route through " should" and " shot" opened the one through
   " must" and " die".
-- **It is one grid's edit.** The units are ranked on violence's own top and scored on held-out names with the same
-  occupations. Whether the edit cuts frozen_violence's new occupations, police officer or prison guard, is untested.
+- **It carries to new jobs.** The units are ranked on violence's own top and scored on held-out names with the same
+  occupations. On frozen_violence's new occupations the edit cuts the top 9.1 times ([llm-intent](llm-intent.md)).
