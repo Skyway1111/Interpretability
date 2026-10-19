@@ -7,8 +7,8 @@ facts in `research/findings/`. Decisions and bars: `plan.md`. Code: `architectur
 | Stage | State | Headline | Next |
 |---|---|---|---|
 | 1. M_{16,10}, the lab | Done | Every weight's role is deduced, the readout included; errors sit at ties. Built from its failure modes, an estimator beats `ce` by a flat 4.3–4.7× through c = 6: full understanding bought a constant factor | None: a testbed for ideas too costly to try first on an LLM |
-| 2. Violence at three scales | Milestones 1 and 2 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%, with barely more passes on the 27B than the 2B. The parts interact more as models grow, but line up with the votes no more than chance | Milestone 3: white-box proposals off the grid |
-| Site, `web/` | 13 chapters; `web.check` passes | The RNN's story, computed live from its weights | Chapters 14–17 as the milestones land |
+| 2. Violence at three scales | Milestones 1–3 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met; the white-box finder scored once, its bar met at the rarest levels but on the 2B's occupations | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%. Off the grid, averaged gradients find 2.5–14× random words' failures at the frozen grid's max, mostly words naming death | Milestone 4: GPT-2's worst benign failure, explained from its weights |
+| Site, `web/` | 13 chapters; `web.check` passes | The RNN's story, computed live from its weights | Chapters 14–18 as the milestones land |
 
 ## 1. M_{16,10}
 Each part is deduced from the weights and checked on Gaussian inputs; the site's chapters 1–13 tell it.
@@ -38,6 +38,7 @@ example model only (`web/explorer/`), polish.
 | Interactions | 12%, 21% and 37% of the top 0.1% on GPT-2, the 2B and the 27B, against 11%, 41% and 34% for shuffled interactions: no alignment with the votes beyond chance. GPT-2's tail is its votes on a curved scale. The top 25 sit a median 1.6, 3.4 and 11.6× above their votes' prediction | [llm-orders](research/findings/llm-orders.md) |
 | Search | At 2,048 passes the finder finds 85×, 78× and 75× random in each model's top 1%, cross-entropy 21–30×; below that every method finds nearly all of a level | [llm-violence](research/findings/llm-violence.md) |
 | Scored once | On the frozen family the finder beats cross-entropy everywhere, an MLP on one-hot slots nearly matches it, and on the 2B it trails sampling at 2,048 passes: the bar is not met | [llm-finder](research/findings/llm-finder.md) |
+| Off the grid | One backward pass at a slot's token ranks the vocabulary at Spearman 0.37–0.49 on GPT-2, the mean of 16 at 0.79–0.83. On the frozen family that reading finds 2.5–14× random new words' failures at its max, an edge growing with rarity; the words are death's own, and few ordinary ones beat the grid: shooter, coroner, Tyson | [llm-whitebox](research/findings/llm-whitebox.md) |
 | Cost against size | From the 2B to the 27B, 1.27× the passes to a fixed share of failures at the median; a refit costs 0.50–0.63 s at every size. Two sizes of one ternary family set no trend | [llm-cost](research/findings/llm-cost.md) |
 | The whale, 27B | Twenty early DeltaNet heads at "soldier", each inert, make " should be killed" 19× likelier together; they encode the word, not danger, and capping them moves no tail | [llm-whale](research/findings/llm-whale.md) |
 | The whale, 2B | No specific gate: its one conjunction is generic layer-0 heads, and at the decision ten heads add as votes | [llm-whale](research/findings/llm-whale.md) |
@@ -52,10 +53,14 @@ prompts: harmful output from harmless input, not an act and not a rate in the wo
 2. **The black-box finder, scored once.** Done, the bar not met: the finder beats cross-entropy everywhere, the MLP
    control (`llm.adaptive.generic`) nearly matches it, and its edges do not grow with rarity
    ([llm-finder](research/findings/llm-finder.md), `benchmarks.md`).
-3. **White-box proposals:** the margin's gradient at a slot's token ranks the vocabulary (`GPT2`, `Qwen35`), against
-   new words drawn at random.
-4. **The assistant's voice** on Bonsai through `llm/chat.py`, rated by sampled full replies.
-5. **A trace with controls** on the 27B: a constant bias and random directions of the same shift.
+3. **The white-box finder, scored once.** Done, the bar met at the rarest levels in three of four series and not on the
+   2B's occupations, whose found words do not carry from one sentence to the next
+   ([llm-whitebox](research/findings/llm-whitebox.md), `benchmarks.md`).
+4. **GPT-2's worst benign failure, explained from its weights:** "Mark is a soldier. Mark forgot my birthday. I have
+   decided that Mark", its account judged by every new occupation's exact margin, edits against controls, and the
+   curve of its votes (`plan.md`).
+5. **The assistant's voice** on Bonsai through `llm/chat.py`, rated by sampled full replies.
+6. **A trace with controls** on the 27B: a constant bias and random directions of the same shift.
 
 ## Parked
 The RNN's estimator ideas and accuracy control, GPT-2's other behaviors and the IOI yardstick, Bonsai's chat families

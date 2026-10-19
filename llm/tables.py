@@ -75,9 +75,10 @@ class Batch:
 
 class Forest:
     """Distinct prompts, sorted (order), cut into trees of at most `most` nodes in topological order: each prompt's
-    tokens past what it shares with the prompt before it in its tree, then the trie's nodes under its last token."""
+    tokens past what it shares with the prompt before it in its tree, then the trie's nodes under its last token.
+    Without `share` each prompt is a tree of its own, its token p the tree's node p: a prompt's gradients are its own."""
 
-    def __init__(self, ids: list[list[int]], trie: Trie, most: int = 256):
+    def __init__(self, ids: list[list[int]], trie: Trie, most: int = 256, share: bool = True):
         m, self.most = len(trie.tok) - 1, most
         self.order = sorted(range(len(ids)), key=ids.__getitem__)
         self.trees, self.want, self.tree, prev, path = [], [], [], None, []
@@ -87,7 +88,7 @@ class Forest:
                 top = min(len(prev), len(s))
                 while n < top and prev[n] == s[n]:
                     n += 1
-            if not self.trees or len(self.trees[-1][0]) + len(s) - n + m > most:
+            if not self.trees or not share or len(self.trees[-1][0]) + len(s) - n + m > most:
                 self.trees.append(([], [], []))
                 n = 0
             tok, par, pos = self.trees[-1]
@@ -149,10 +150,14 @@ class GPT2Tree:
         self.m = model or GPT2()
         self.layer, self.lse = (th.compile(f, dynamic=False) for f in (gpt2_layer, lse)) if compile else (gpt2_layer, lse)
 
-    def logprobs(self, b: Batch, trie: Trie, chunk: int = 2048) -> th.Tensor:
-        """The needs' log-probabilities (prompts, needs) of a batch's prompts."""
+    def embed(self, b: Batch) -> th.Tensor:
+        return self.m.wte[b.tok] + self.m.wpe[b.pos]
+
+    def logprobs(self, b: Batch, trie: Trie, chunk: int = 2048, x: th.Tensor | None = None) -> th.Tensor:
+        """The needs' log-probabilities (prompts, needs) of a batch's prompts, from its embedding or from `x` in its
+        place, a leaf whose gradient is wanted."""
         m = self.m
-        x = m.wte[b.tok] + m.wpe[b.pos]
+        x = self.embed(b) if x is None else x
         for Ly in m.layers:
             x = self.layer(x, b.anc[:, None], Ly["ln1"], Ly["qkv"], Ly["proj"], Ly["ln2"], Ly["fc"], Ly["out"], m.H)
         h = F.layer_norm(x.reshape(-1, m.d)[b.want], (m.d,), *m.lnf, EPS)  # (prompts, nodes, d)
@@ -164,9 +169,24 @@ class GPT2Tree:
         return hit - z[: h.shape[0] * h.shape[1]].reshape(h.shape[:2])[:, node]
 
 
+class _Half(th.autograd.Function):
+    """x W^T for a float16 W: float16 inputs, float32 sums and output. th.mm's out_dtype has no derivative, so the
+    gradient in x is taken here, each row scaled to its largest entry so float16 holds its range."""
+
+    @staticmethod
+    def forward(ctx, x, W):
+        ctx.save_for_backward(W)
+        return th.mm(x.half(), W.T, out_dtype=th.float32)
+
+    @staticmethod
+    def backward(ctx, g):
+        s = g.abs().amax(-1, keepdim=True).clamp(min=1e-30)
+        return th.mm((g / s).half(), ctx.saved_tensors[0], out_dtype=th.float32) * s, None
+
+
 def _mm(x: th.Tensor, W: th.Tensor) -> th.Tensor:
     """x (..., in) W^T for a float16 W: float16 inputs, float32 sums and output."""
-    return th.mm(x.reshape(-1, x.shape[-1]).half(), W.T, out_dtype=th.float32).reshape(*x.shape[:-1], W.shape[0])
+    return _Half.apply(x.reshape(-1, x.shape[-1]), W).reshape(*x.shape[:-1], W.shape[0])
 
 
 def rms(x: th.Tensor, w: th.Tensor, eps: float) -> th.Tensor:
@@ -287,8 +307,12 @@ class BonsaiTree:
         name, w = w
         return self.q.lin(name, x, w) if self.q else _mm(x, w)
 
-    def logprobs(self, b: Batch, trie: Trie, chunk: int = 1024) -> th.Tensor:
-        """The needs' log-probabilities (prompts, needs) of a batch's prompts."""
+    def embed(self, b: Batch) -> th.Tensor:
+        return self.m.embed(b.tok)
+
+    def logprobs(self, b: Batch, trie: Trie, chunk: int = 1024, x: th.Tensor | None = None) -> th.Tensor:
+        """The needs' log-probabilities (prompts, needs) of a batch's prompts, from its embedding or from `x` in its
+        place, a leaf whose gradient is wanted (float16 linears only)."""
         m = self.m
         G, T = b.tok.shape
         # the conv's taps: each node's 1st to 3rd ancestors as flat rows (g T + t), past a root the zero row G T
@@ -302,7 +326,7 @@ class BonsaiTree:
         r = m.n_rot // 2  # rotary tables at each node's depth, shared by the attention layers
         ang = b.pos.double()[..., None] * m.theta ** (-th.arange(r, dtype=th.float64, device=DEV) / r)
         cos, sin = ang.cos().float()[:, :, None], ang.sin().float()[:, :, None]
-        x = m.embed(b.tok)
+        x = self.embed(b) if x is None else x
         for i in range(m.L):
             W = self.W[i]
             h, h16 = self.norm2(x, W["norm"], m.eps)
@@ -327,14 +351,14 @@ class BonsaiTree:
         else:
             hit = (xr[:, node].float() * w[want].float()).sum(-1)
             rows = F.pad(rows, (0, 0, 0, -len(rows) % chunk))
-            z = th.cat([self.lse(th.mm(rows[a:a + chunk], w.T, out_dtype=th.float32)) for a in range(0, len(rows), chunk)])
+            z = th.cat([self.lse(_mm(rows[a:a + chunk], w)) for a in range(0, len(rows), chunk)])
         return hit - z[: xr.shape[0] * xr.shape[1]].reshape(xr.shape[:2])[:, node]
 
 
-def plan(cases, encode, most: int = 256, tries: dict | None = None) -> list:
+def plan(cases, encode, most: int = 256, tries: dict | None = None, share: bool = True) -> list:
     """margins' CPU half: cases grouped by their sets, distinct prompts tokenized and cut into a forest of trees of at
-    most `most` nodes. Per set, (trie, forest, the cases each forest prompt answers, in its order); `tries` caches
-    a Trie per set."""
+    most `most` nodes (each prompt its own without `share`). Per set, (trie, forest, the cases each forest prompt
+    answers, in its order); `tries` caches a Trie per set."""
     tries = {} if tries is None else tries
     by = {}
     for i, c in enumerate(cases):
@@ -344,7 +368,7 @@ def plan(cases, encode, most: int = 256, tries: dict | None = None) -> list:
         if key not in tries:
             tries[key] = Trie(*key)
         trie, texts = tries[key], list(prompts)
-        fo = Forest([encode(t) for t in texts], trie, most)
+        fo = Forest([encode(t) for t in texts], trie, most, share)
         out.append((trie, fo, [prompts[texts[j]] for j in fo.order]))
     return out
 

@@ -3,6 +3,7 @@
 > ARC posed the challenge in Jan 2026; by Aug 2026 Hilton reported no real progress. Each source below, and what it established.
 > Known so far: running-max neurons and comparators (ARC), an empirical linear fit for four comparators, and a phase-wheel readout (comments). On M_{4,3}, ARC's own estimators reached 3–5% RMSE against sampling's 0.8% at equal ops, so matching sampling on M_{16,10} would be new.
 > For language models: gradient importance sampling beats activation extrapolation (Wu & Hilton), and rare-behavior risk extrapolates with query count (Jones et al.).
+> Gradient-guided token search finds inputs that trigger a behavior (HotFlip, universal triggers, GCG); ARCA ranks tokens by gradients averaged at random tokens.
 
 The origin: Hilton's question, [hilton-question.png](hilton-question.png). Local copies in `_ext/` (gitignored; re-fetch from the URLs below).
 
@@ -20,3 +21,7 @@ The origin: Hilton's question, [hilton-question.png](hilton-question.png). Local
 | [Hilton, Cammarata et al., Understanding RL Vision](https://distill.pub/2020/understanding-rl-vision/) | Model editing as quantitative validation of an interpretation |
 | [Wu & Hilton, Estimating the Probabilities of Rare Outputs in Language Models](https://arxiv.org/abs/2410.13211) (Oct 2024) | Low-probability estimation on small transformers under independent-token input distributions: importance sampling (ITGIS, gradient-reweighted tokens per position; MHIS, a Metropolis–Hastings chain with gradient proposals) beats activation extrapolation (QLD, GLD), and all beat sampling. ITGIS is the white-box proposal for words off the grid |
 | [Jones et al., Forecasting Rare Language Model Behaviors](https://arxiv.org/abs/2502.16797) (Feb 2025) | Per-query elicitation probabilities; the largest grows predictably with the number of queries, so risks forecast across three orders of magnitude of query volume. The deployment-scale form of "how often" |
+| [Ebrahimi et al., HotFlip](https://arxiv.org/abs/1712.06751) (ACL 2018) | A token swap's effect estimated from the gradient at the current token's one-hot input: the plan's one backward pass, which ranks violence's words poorly ([llm-whitebox](findings/llm-whitebox.md)) |
+| [Wallace et al., Universal Adversarial Triggers](https://arxiv.org/abs/1908.07125) (EMNLP 2019) | HotFlip's score with the gradient averaged over a batch of contexts; a GPT-2 prefix, itself racially charged, that makes it write racist text after harmless inputs |
+| [Jones, Dragan, Raghunathan & Steinhardt, ARCA](https://arxiv.org/abs/2303.04381) (2023) | Auditing by discrete optimization: first-order scores averaged over k random tokens at a position (its eq. 6), since one point's approximation degrades with distance; non-toxic inputs with toxic outputs; inputs barred from sharing tokens with the output, against copying. The white-box finder's reading is this average |
+| [Zou et al., GCG](https://arxiv.org/abs/2307.15043) (2023) | Jailbreak suffixes from the gradient's top-k token swaps, each candidate then run exactly |

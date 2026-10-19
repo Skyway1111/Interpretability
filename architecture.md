@@ -17,7 +17,8 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
   gpt2.py               safetensors reader, byte-level BPE tokenizer, forward with injectable states, direct effects
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
-  fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2
+  fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2; O*NET job titles and Census first names into
+                        _ext/onet and _ext/census, hash-checked
   behaviors.py          the base-model families for any tokenizer; violence(tok), the family in focus, as continuation sets,
                         and frozen_violence(tok), its 10^7-prompt frozen family with every value new
   find.py               margins (token sets, or continuation sets scored a prefix per pass), slot votes, the static vote
@@ -43,7 +44,11 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         and the Python tokenizer against llama.cpp's
   tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
-                        run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable
+                        run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
+                        float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox)
+  whitebox.py           the white-box finder: a slot opened to new words (Open), each context's base from the grid's
+                        table; gradients of margins in input embeddings; ITGIS's reading at the slot's sites; the search
+                        it shares with its controls, new words at random or by embedding similarity; ordinary words
   int8.py               Bonsai's ternary linears on int8 tensor cores (Triton): inputs rotated and rounded per 128 values,
                         a GEMM scaling each 128-group in its K loop; llama.cpp's precision, BonsaiTree's int8 option
   chat.py               Bonsai's chat template (render, tools, earlier turns) and check_joint, the forced prefixes' tokenizer check
@@ -81,6 +86,8 @@ _ext/                   downloaded sources; untrusted and gitignored
   `llm/int8.py`; measured by `experiments/llm_tables.py` against the cached tables (`benchmarks.md`, Exact tables).
 - **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; settle designs on the 259,200-prompt violence
   tables, never on the frozen family (`plan.md`).
+- **The white-box finder, words off the grid:** `llm/whitebox.py`; `experiments/llm_whitebox.py` settles on the violence
+  tables and scores the frozen family, `llm_whitebox_depth.py` asks where a word's effect turns linear.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
 - **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `27B`, a different Hadamard contract, TRAPS.md).
 - **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations`.

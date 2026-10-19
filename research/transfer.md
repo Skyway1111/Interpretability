@@ -1,9 +1,9 @@
 # What the RNN taught, and what carried to the language models
 
-> Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, two hold in part, one fails, one is open.
+> Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, three hold in part, one fails.
 > Hold: the target's own passes beat a related model's prior, and a heavy-tailed estimator's realized score is a draw.
-> In part: one read per slot value ranks unseen prompts but misses their rate; summed votes miss interactions, which line up with them in some behaviors only.
-> Fails on violence: errors at ties need an answer that jumps. Open: whether reading weights buys more than the constant factor it bought on the RNN.
+> In part: one read per slot value ranks unseen prompts but misses their rate; summed votes miss interactions; a gradient's reading leads random words more as failures get rarer.
+> Fails on violence: errors at ties need an answer that jumps. Open: whether a mechanism buys more than the gradient's slope (milestone 4).
 
 ## 1. Errors sit where the answer jumps
 **RNN.** The 2nd argmax jumps at every tie between two inputs, and a smooth network must err next to each one: the
@@ -37,8 +37,11 @@ c = 8; but `ce`, Gaussians fitted to the same events, rises too, and the edge be
 c = 6 ([benchmarks](../benchmarks.md), [mode-mixture](angles/mode-mixture.md)). Full understanding bought a constant factor.
 **Language models.** On IOI the finder's search lead over per-slot cross-entropy grows from 3.2× to 24× with rarity
 ([parked benchmarks](../parked/benchmarks.md)), but the finder reads margins, not weights; IOI chose its model class;
-and per-slot cross-entropy cannot represent a conjunction. No finder that reads weights has run.
-**Status:** open; milestones 2 and 3 of `plan.md` test it.
+and per-slot cross-entropy cannot represent a conjunction. Off the violence grid a reading of the weights, gradients
+averaged at 16 random words, finds 1× random new words' failures at the frozen grid's top 1e-3 and 2.5–14× at its max,
+and beats a prior from embedding similarity alike ([llm-whitebox](findings/llm-whitebox.md)); but it reads the
+margin's slope, not a mechanism, and its lead is bounded by how far a found word carries to other sentences.
+**Status:** holds in part for a reading of the gradient; whether a mechanism adds to it, milestone 4 of `plan.md` tests.
 
 ## 5. The target's own passes beat a prior from related models
 **RNN.** A library of failure modes fitted on fresh noisy copies is a constant factor on a held-out copy; refitting on

@@ -41,11 +41,12 @@
 | [llm-tables](findings/llm-tables.md) | A family's exact table costs 10.8 times less on GPT-2 and 4.7 times less on Bonsai 2B when each distinct token runs once. |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
 | [llm-whale](findings/llm-whale.md) | In Bonsai 27B, 20 early DeltaNet heads at the word "soldier" are each inert and together make " should be killed" 19 times likelier. |
+| [llm-whitebox](findings/llm-whitebox.md) | Off the frozen grid, gradients averaged at 16 random words find 2.5 to 14 times random words' failures per pass at its maximum. |
 
 ### Notes
 | Doc | Summary |
 |---|---|
 | [notation](notation.md) | Symbols and terms every research file uses without redefining them. |
 | [prior-work](prior-work.md) | ARC posed the challenge in Jan 2026; by Aug 2026 Hilton reported no real progress. Each source below, and what it established. |
-| [transfer](transfer.md) | Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, two hold in part, one fails, one is open. |
+| [transfer](transfer.md) | Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, three hold in part, one fails. |
 <!-- index:end -->

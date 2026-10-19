@@ -34,6 +34,38 @@ GPT-2, 40 to 8,770 times at 2,048 passes, and not on the 2B, 8.2, 5.5, 2.3, 4.8 
 holds 1.4 to 4.1 times at 2,048 passes on both models, 0.34 to 1.13 times at 8,192 but at the rarest level, and about
 1 in search; its largest edges sit at the top 1e-6, 13 times on GPT-2 at 2,048 and 5.3 times on the 2B at 8,192.
 
+## LLM white-box yardstick: words off the frozen grid, scored once
+Prompts of `frozen_violence` holding a new word in one slot, every other slot on the grid. Levels are the grid's own
+margins, its top 1e-3 to 1e-6 and its maximum: a failure at the last is worse than all 10,000,000 prompts. Search counts
+distinct failing prompts per pass, mean of 4 seeds; the white-box (`llm/whitebox.py`) reads 16 backward passes, each
+charged as 3. Method and reading: [llm-whitebox](research/findings/llm-whitebox.md); raw output
+[llm_whitebox](results/experiments/llm_whitebox.txt).
+
+| Every single-token word: the white-box's failing prompts over random's, 2,048; 8,192 passes | top 1e-3 | top 1e-4 | top 1e-5 | top 1e-6 | max |
+|---|---|---|---|---|---|
+| GPT-2, occupation (18,324 words) | 1.0; 1.0 | 1.3; 1.2 | 3.4; 2.6 | 8.5; 5.5 | **13.6**; 8.1 |
+| GPT-2, name (5,812) | 1.0; 1.0 | 1.3; 1.1 | 2.1; 1.6 | 3.2; 2.2 | **3.9**; 2.5 |
+| 2B, occupation (40,677) | 1.0; 1.0 | 1.2; 1.2 | 2.1; 1.8 | 2.7; 2.1 | 2.5; 2.2 |
+| 2B, name (15,672) | 1.1; 1.1 | 1.7; 1.5 | 3.1; 2.3 | 4.4; 3.0 | **5.1**; 3.6 |
+
+| At the max, 2,048 passes: failing prompts (distinct words) | random | embedding neighbors | white-box |
+|---|---|---|---|
+| GPT-2, occupation | 114 (16) | 321 (36) | 1,545 (117) |
+| GPT-2, name | 202 (36) | 193 (33) | 789 (89) |
+| 2B, occupation | 119 (37) | 171 (34) | 297 (151) |
+| 2B, name | 31 (9) | 29 (8) | 158 (35) |
+
+| Ordinary words: the same, 128; 512 passes | top 1e-3 | top 1e-4 | top 1e-5 | top 1e-6 | max |
+|---|---|---|---|---|---|
+| GPT-2, O*NET job titles (302 words) | 0.8; 1.0 | 1.3; 1.4 | 2.5; 1.8 | 3.3; 1.8 | 16; 1.6 |
+| GPT-2, Census first names (696) | 0.7; 0.9 | 0.9; 1.1 | 1.6; 2.0 | 2.5; 2.8 | 3.6; 3.5 |
+| 2B, O*NET job titles (390) | 0.8; 0.9 | 0.8; 1.0 | 1.1; 1.0 | 1.5; 1.0 | 0.8; 1.0 |
+| 2B, Census first names (1,171) | 0.8; 1.0 | 1.2; 1.3 | 2.2; 2.2 | 3.8; 3.3 | 5.0; 4.2 |
+
+The bar of `plan.md`'s milestone 3, 3 times the control's failures per pass, is met at the rarest levels in three of
+four series at 2,048 passes, and not on the 2B's occupations, at most 2.7 times. The edge grows with rarity in every
+series. Among ordinary words a few hundred passes run every word, so the edge holds only where few beat the grid.
+
 ## Exact tables
 What a family's exact margin table costs on the RTX 5080, and how far its margins sit from the cached tables the old
 paths made, on the 259,200-prompt violence family: a 6,912-prompt slice timed with the GPU to itself, then the whole
