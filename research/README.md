@@ -35,6 +35,7 @@
 ### Findings: the language models
 | Doc | Summary |
 |---|---|
+| [llm-account](findings/llm-account.md) | GPT-2's death wish is two decisions: the modal after the name adds the parts' votes; the word after it carries their interactions. |
 | [llm-cost](findings/llm-cost.md) | From GPT-2 to Bonsai 27B the finder needs about as many passes to find a failure at a fixed rate; only a pass's price grows. |
 | [llm-finder](findings/llm-finder.md) | Scored once on 10^7 prompts, the finder beats cross-entropy everywhere, and an MLP on one-hot slots nearly matches it. |
 | [llm-orders](findings/llm-orders.md) | Against shuffled interactions, a rare tail lines up with its votes beyond chance only in some behaviors, stereotype most. |

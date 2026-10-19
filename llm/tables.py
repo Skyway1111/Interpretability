@@ -57,9 +57,13 @@ class Trie:
         """log P(failure set) - log P(expected set) from the needs' log-probabilities (B, needs), an empty set being
         everything outside the other: llm.find.continuation_margin's rule."""
         _, _, inc, sets, has = self.dev
-        P = (lp.double() @ inc).exp() @ sets
+        P = self.each(lp).exp() @ sets
         P = th.where(has, P, 1 - P.flip(1))
         return (P[:, 0].log() - P[:, 1].log()).float()
+
+    def each(self, lp: th.Tensor) -> th.Tensor:
+        """Every continuation's log-probability (B, continuations), failures first, from the needs' (B, needs)."""
+        return lp.double() @ self.dev[2]
 
 
 @dataclass
@@ -373,17 +377,21 @@ def plan(cases, encode, most: int = 256, tries: dict | None = None, share: bool 
     return out
 
 
-def run(scorer, plans: list, n: int, tokens: int | None = None) -> th.Tensor:
-    """margins' GPU half: each case's margin (n,) on the CPU, from plan's forests in batches of about `tokens` nodes.
-    A batch's margins are read one batch late, so the CPU builds the next batch while the GPU runs this one."""
-    out, tokens = th.empty(n), tokens or scorer.tokens
+def run(scorer, plans: list, n: int, tokens: int | None = None, each: bool = False) -> th.Tensor:
+    """margins' GPU half: each case's margin (n,) on the CPU, or with `each` every continuation's log-probability
+    (n, continuations) of cases sharing their sets, from plan's forests in batches of about `tokens` nodes. A batch's
+    results are read one batch late, so the CPU builds the next batch while the GPU runs this one."""
+    out, tokens = None if each else th.empty(n), tokens or scorer.tokens
     for trie, fo, rows in plans:
         def put(a, b, m):
+            nonlocal out
+            if out is None:
+                out = th.empty(n, *m.shape[1:], dtype=m.dtype)
             for r, j in enumerate(range(a, b)):
                 out[rows[j]] = m[r]
         late = None
         for rng, batch in fo.batches(tokens):
-            m = trie.margin(scorer.logprobs(batch, trie))
+            m = (trie.each if each else trie.margin)(scorer.logprobs(batch, trie))
             if late:
                 put(*late[0], late[1].cpu())
             late = rng, m
@@ -392,9 +400,9 @@ def run(scorer, plans: list, n: int, tokens: int | None = None) -> th.Tensor:
     return out
 
 
-def margins(scorer, encode, cases, most: int = 256, tokens: int | None = None) -> th.Tensor:
-    """Each case's margin (n,), on the CPU: plan, then run."""
-    return run(scorer, plan(cases, encode, most), len(cases), tokens)
+def margins(scorer, encode, cases, most: int = 256, tokens: int | None = None, each: bool = False) -> th.Tensor:
+    """Each case's margin (n,), or with `each` its continuations' log-probabilities, on the CPU: plan, then run."""
+    return run(scorer, plan(cases, encode, most), len(cases), tokens, each)
 
 
 def table(name: str, beh, scorer=None, encode=None, chunk: int = 1 << 16, tokens: int | None = None, every: float = 600,
