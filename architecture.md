@@ -85,6 +85,8 @@ web/                    the site: static pages that open from disk, no build ste
   check.py              the site gate: headless Chrome, parity, speed, typed numbers; screenshots to web/_shots/
   build.py              writes data.js, the weights and the facts the story quotes, from az/ and results/
   explorer/             the sandbox: open index.html (three.js from a CDN); build.py writes its data.js
+blog/                   dated posts for readers outside the repo; findings and benchmarks.md stay canonical
+  figures.py            draws the posts' PNG figures from results/experiments/: python blog/figures.py
 parked/                 work outside the focus, whole, at its old paths; README.md says what and why, indexes it, and how to revive
 data/models.npz         all six models; data/checkpoints.npz: 5 seeds x 12 checkpoints (both committed)
 data/cache/             regenerable truth arrays and margin tables (gitignored)
