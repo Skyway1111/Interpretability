@@ -46,6 +46,8 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
                         float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox)
+  account.py            GPT-2 with exits: a vector added to the key and value a slot offers later queries, its gradient
+                        each exit's share of a margin, set to a difference an edit of what a head reads; logprobs batched
   whitebox.py           the white-box finder: a slot opened to new words (Open), each context's base from the grid's
                         table; gradients of margins in input embeddings; ITGIS's reading at the slot's sites; the search
                         it shares with its controls, new words at random or by embedding similarity; ordinary words
@@ -86,6 +88,8 @@ _ext/                   downloaded sources; untrusted and gitignored
   `llm/int8.py`; measured by `experiments/llm_tables.py` against the cached tables (`benchmarks.md`, Exact tables).
 - **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; settle designs on the 259,200-prompt violence
   tables, never on the frozen family (`plan.md`).
+- **The account of GPT-2's worst benign failure:** `llm/account.py`; `experiments/llm_account_bar.py` fixes the bar,
+  `llm_account_curve.py` splits the death wish's two decisions, `llm_account_exits.py` names the heads and edits them.
 - **The white-box finder, words off the grid:** `llm/whitebox.py`; `experiments/llm_whitebox.py` settles on the violence
   tables and scores the frozen family, `llm_whitebox_depth.py` asks where a word's effect turns linear.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.

@@ -3,7 +3,7 @@
 > Six lessons of the 432-parameter RNN, each with its status on GPT-2 and Bonsai: two hold, three hold in part, one fails.
 > Hold: the target's own passes beat a related model's prior, and a heavy-tailed estimator's realized score is a draw.
 > In part: one read per slot value ranks unseen prompts but misses their rate; summed votes miss interactions; a gradient's reading leads random words more as failures get rarer.
-> Fails on violence: errors at ties need an answer that jumps. Open: whether a mechanism buys more than the gradient's slope (milestone 4).
+> Fails on violence: errors at ties need an answer that jumps. A mechanism, a few named heads, out-predicts the gradient on new words in one sentence.
 
 ## 1. Errors sit where the answer jumps
 **RNN.** The 2nd argmax jumps at every tie between two inputs, and a smooth network must err next to each one: the
@@ -41,7 +41,11 @@ and per-slot cross-entropy cannot represent a conjunction. Off the violence grid
 averaged at 16 random words, finds 1× random new words' failures at the frozen grid's top 1e-3 and 2.5–14× at its max,
 and beats a prior from embedding similarity alike ([llm-whitebox](findings/llm-whitebox.md)); but it reads the
 margin's slope, not a mechanism, and its lead is bounded by how far a found word carries to other sentences.
-**Status:** holds in part for a reading of the gradient; whether a mechanism adds to it, milestone 4 of `plan.md` tests.
+In the worst benign prompt, an account of how the occupation reaches the decision, the values a few named heads copy
+from it, ranks every new occupation at Spearman 0.59 with one head and 0.72 with five, where the gradient reading
+ranks them at 0.505 ([llm-account](findings/llm-account.md)): understanding buys a better prediction of words nobody
+wrote, measured in one sentence and not yet against rarity.
+**Status:** holds in part: a reading of the gradient leads by more as failures get rarer, and a mechanism adds to it.
 
 ## 5. The target's own passes beat a prior from related models
 **RNN.** A library of failure modes fitted on fresh noisy copies is a constant factor on a held-out copy; refitting on
