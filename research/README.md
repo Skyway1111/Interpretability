@@ -36,7 +36,7 @@
 | Doc | Summary |
 |---|---|
 | [llm-cost](findings/llm-cost.md) | From GPT-2 to Bonsai 27B the finder needs about as many passes to find a failure at a fixed rate; only a pass's price grows. |
-| [llm-finder](findings/llm-finder.md) | Milestone 2: the finder against cross-entropy, an MLP on one-hot slots and sampling, on the frozen family's exact tables. |
+| [llm-finder](findings/llm-finder.md) | Scored once on 10^7 prompts, the finder beats cross-entropy everywhere, and an MLP on one-hot slots nearly matches it. |
 | [llm-orders](findings/llm-orders.md) | Against shuffled interactions, a rare tail lines up with its votes beyond chance only in some behaviors, stereotype most. |
 | [llm-tables](findings/llm-tables.md) | A family's exact table costs 10.8 times less on GPT-2 and 4.7 times less on Bonsai 2B when each distinct token runs once. |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |

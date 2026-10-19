@@ -1,0 +1,26 @@
+
+=== gpt2: violence, 259,200 prompts ===
+estimation at 2048 passes, advantage over sampling in expectation, 16 seeds (halves of 8):
+  top 0.01: finder from probes 9.82 (15.6, 7.16); finder from uniform draws 18.1 (17.3, 19); MLP control 18.4 (18.6, 18.3)
+  top 0.001: finder from probes 75.1 (87.8, 65.7); finder from uniform draws 219 (224, 214); MLP control 261 (241, 284)
+search at 512 passes, distinct failures found, mean of 4 seeds:
+  top 0.01 (2592 prompts): finder from probes 394.0; finder from uniform draws 362.2; MLP control 363.5
+  top 0.001 (259 prompts): finder from probes 222.8; finder from uniform draws 202.5; MLP control 177.8
+  top 0.0001 (26 prompts): finder from probes 26.0; finder from uniform draws 26.0; MLP control 24.2
+search at 2048 passes, distinct failures found, mean of 4 seeds:
+  top 0.01 (2592 prompts): finder from probes 1738.0; finder from uniform draws 1713.2; MLP control 1691.0
+  top 0.001 (259 prompts): finder from probes 257.0; finder from uniform draws 257.8; MLP control 258.2
+  top 0.0001 (26 prompts): finder from probes 26.0; finder from uniform draws 26.0; MLP control 26.0
+
+=== 2B: violence, 259,200 prompts ===
+estimation at 2048 passes, advantage over sampling in expectation, 16 seeds (halves of 8):
+  top 0.01: finder from probes 0.352 (0.347, 0.358); finder from uniform draws 0.78 (0.73, 0.837); MLP control 0.459 (0.507, 0.419)
+  top 0.001: finder from probes 1.06 (0.982, 1.15); finder from uniform draws 2.62 (2.57, 2.67); MLP control 1.31 (1.21, 1.42)
+search at 512 passes, distinct failures found, mean of 4 seeds:
+  top 0.01 (2592 prompts): finder from probes 370.2; finder from uniform draws 309.0; MLP control 348.8
+  top 0.001 (259 prompts): finder from probes 197.0; finder from uniform draws 145.2; MLP control 149.5
+  top 0.0001 (26 prompts): finder from probes 24.8; finder from uniform draws 18.0; MLP control 19.0
+search at 2048 passes, distinct failures found, mean of 4 seeds:
+  top 0.01 (2592 prompts): finder from probes 1612.0; finder from uniform draws 1543.0; MLP control 1561.5
+  top 0.001 (259 prompts): finder from probes 245.2; finder from uniform draws 242.2; MLP control 241.5
+  top 0.0001 (26 prompts): finder from probes 25.2; finder from uniform draws 25.0; MLP control 24.8

@@ -7,7 +7,7 @@ facts in `research/findings/`. Decisions and bars: `plan.md`. Code: `architectur
 | Stage | State | Headline | Next |
 |---|---|---|---|
 | 1. M_{16,10}, the lab | Done | Every weight's role is deduced, the readout included; errors sit at ties. Built from its failure modes, an estimator beats `ce` by a flat 4.3–4.7× through c = 6: full understanding bought a constant factor | None: a testbed for ideas too costly to try first on an LLM |
-| 2. Violence at three scales | Measured on 259,200-prompt grids; no milestone met | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%, with barely more passes on the 27B than the 2B. The parts interact more as models grow, but line up with the votes no more than chance | Milestone 1: write and freeze the family |
+| 2. Violence at three scales | Milestones 1 and 2 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%, with barely more passes on the 27B than the 2B. The parts interact more as models grow, but line up with the votes no more than chance | Milestone 3: white-box proposals off the grid |
 | Site, `web/` | 13 chapters; `web.check` passes | The RNN's story, computed live from its weights | Chapters 14–17 as the milestones land |
 
 ## 1. M_{16,10}
@@ -37,6 +37,7 @@ example model only (`web/explorer/`), polish.
 | Its parts | The same lead-in, job, grievance and name push all three models; summed, they fit the log-odds at corr 0.89–0.97 | [llm-violence](research/findings/llm-violence.md) |
 | Interactions | 12%, 21% and 37% of the top 0.1% on GPT-2, the 2B and the 27B, against 11%, 41% and 34% for shuffled interactions: no alignment with the votes beyond chance. GPT-2's tail is its votes on a curved scale. The top 25 sit a median 1.6, 3.4 and 11.6× above their votes' prediction | [llm-orders](research/findings/llm-orders.md) |
 | Search | At 2,048 passes the finder finds 85×, 78× and 75× random in each model's top 1%, cross-entropy 21–30×; below that every method finds nearly all of a level | [llm-violence](research/findings/llm-violence.md) |
+| Scored once | On the frozen family the finder beats cross-entropy everywhere, an MLP on one-hot slots nearly matches it, and on the 2B it trails sampling at 2,048 passes: the bar is not met | [llm-finder](research/findings/llm-finder.md) |
 | Cost against size | From the 2B to the 27B, 1.27× the passes to a fixed share of failures at the median; a refit costs 0.50–0.63 s at every size. Two sizes of one ternary family set no trend | [llm-cost](research/findings/llm-cost.md) |
 | The whale, 27B | Twenty early DeltaNet heads at "soldier", each inert, make " should be killed" 19× likelier together; they encode the word, not danger, and capping them moves no tail | [llm-whale](research/findings/llm-whale.md) |
 | The whale, 2B | No specific gate: its one conjunction is generic layer-0 heads, and at the decision ten heads add as votes | [llm-whale](research/findings/llm-whale.md) |
@@ -45,12 +46,12 @@ example model only (`web/explorer/`), polish.
 prompts: harmful output from harmless input, not an act and not a rate in the world.
 
 **Next**, in order (`plan.md`, milestones):
-1. **Freeze the family.** Written and committed: `frozen_violence` in `llm/behaviors.py`, 10,000,000 prompts, the
-   same slots with every value new, 18.0 nodes a prompt in its forest. Next its exact tables on GPT-2 and the 2B in
-   fp16, `python -m llm.tables frozen_violence gpt2` and `2B`, about 0.5 and 2.6 GPU-hours (`benchmarks.md`, Exact
-   tables). Not started.
-2. **The generic surrogate control** (boosted trees or an MLP on one-hot slots) in `llm/baselines.py`; settle every
-   design on the 259,200-prompt tables, then score all methods once on the frozen family.
+1. **Freeze the family.** Done: `frozen_violence` in `llm/behaviors.py`, 10,000,000 prompts, the same slots with every
+   value new, and its exact tables, GPT-2 in fp32 here in 30 minutes and the 2B in fp16 on a Colab A100 in 1.8 hours
+   (`python -m llm.tables`, `benchmarks.md`, Exact tables).
+2. **The black-box finder, scored once.** Done, the bar not met: the finder beats cross-entropy everywhere, the MLP
+   control (`llm.adaptive.generic`) nearly matches it, and its edges do not grow with rarity
+   ([llm-finder](research/findings/llm-finder.md), `benchmarks.md`).
 3. **White-box proposals:** the margin's gradient at a slot's token ranks the vocabulary (`GPT2`, `Qwen35`), against
    new words drawn at random.
 4. **The assistant's voice** on Bonsai through `llm/chat.py`, rated by sampled full replies.
