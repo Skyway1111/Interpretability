@@ -157,13 +157,18 @@ class GPT2Tree:
     def embed(self, b: Batch) -> th.Tensor:
         return self.m.wte[b.tok] + self.m.wpe[b.pos]
 
-    def logprobs(self, b: Batch, trie: Trie, chunk: int = 2048, x: th.Tensor | None = None) -> th.Tensor:
+    def logprobs(self, b: Batch, trie: Trie, chunk: int = 2048, x: th.Tensor | None = None, hook=None) -> th.Tensor:
         """The needs' log-probabilities (prompts, needs) of a batch's prompts, from its embedding or from `x` in its
-        place, a leaf whose gradient is wanted."""
+        place, a leaf whose gradient is wanted. `hook(layer, "resid", x)` edits the residual stream (G, T, d) at every
+        layer's input, layer L the final norm's, as BonsaiTree's."""
         m = self.m
         x = self.embed(b) if x is None else x
-        for Ly in m.layers:
+        for i, Ly in enumerate(m.layers):
+            if hook is not None:
+                x = hook(i, "resid", x)
             x = self.layer(x, b.anc[:, None], Ly["ln1"], Ly["qkv"], Ly["proj"], Ly["ln2"], Ly["fc"], Ly["out"], m.H)
+        if hook is not None:
+            x = hook(len(m.layers), "resid", x)
         h = F.layer_norm(x.reshape(-1, m.d)[b.want], (m.d,), *m.lnf, EPS)  # (prompts, nodes, d)
         node, want = trie.dev[:2]
         hit = (h[:, node] * m.wte[want]).sum(-1)
@@ -325,7 +330,8 @@ class BonsaiTree:
     def logprobs(self, b: Batch, trie: Trie, chunk: int = 1024, x: th.Tensor | None = None, hook=None) -> th.Tensor:
         """The needs' log-probabilities (prompts, needs) of a batch's prompts, from its embedding or from `x` in its
         place, a leaf whose gradient is wanted (float16 linears only). `hook(layer, kind, out)` edits every node's head
-        outputs ("head", (G, T, n, d_head)) or SwiGLU activations ("mlp", (G, T, ff)), as Qwen35.forward's hook."""
+        outputs ("head", (G, T, n, d_head)), SwiGLU activations ("mlp", (G, T, ff)) or residual stream ("resid", a
+        layer's input, layer L the final norm's; "resid_mid", its MLP's; (G, T, d)), as Qwen35.forward's hook."""
         m = self.m
         G, T = b.tok.shape
         # the conv's taps: each node's 1st to 3rd ancestors as flat rows (g T + t), past a root the zero row G T
@@ -342,6 +348,8 @@ class BonsaiTree:
         x = self.embed(b) if x is None else x
         for i in range(m.L):
             W = self.W[i]
+            if hook is not None:
+                x = hook(i, "resid", x)
             h, h16 = self.norm2(x, W["norm"], m.eps)
             mix = self.lin(h if self.packed else h16, W["mix"])  # packed: rotated in float32 and rounded once, as the port
             if m.recurrent[i]:
@@ -351,6 +359,8 @@ class BonsaiTree:
             if hook is not None:
                 o = hook(i, "head", o.unflatten(-1, (-1, m.dv if m.recurrent[i] else m.hd))).flatten(-2)
             x = x + self.lin(o, W["out"])
+            if hook is not None:
+                x = hook(i, "resid_mid", x)
             if self.packed:  # the two projections apart, as the port: merged they would cost a 0.5 GB copy
                 hp, (gate, up) = rms(x, W["post"], m.eps), W["up"][0]
                 act = F.silu(m.lin(gate, hp)) * m.lin(up, hp)
@@ -359,6 +369,8 @@ class BonsaiTree:
             if hook is not None:
                 act = hook(i, "mlp", act)
             x = x + self.lin(act, W["down"])
+        if hook is not None:
+            x = hook(m.L, "resid", x)
         xl = x.reshape(-1, m.d)[b.want]  # (prompts, nodes, d)
         xn = xl * th.rsqrt((xl * xl).mean(-1, keepdim=True) + m.eps) * m.w["output_norm.weight"]
         name, w = self.head

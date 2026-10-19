@@ -327,7 +327,7 @@ if "knee" in STAGES:
           "and every unit there through a depth, the shift in log P by alpha:")
     for depth in sorted({2, 8, model.L // 4, model.L // 2, model.L - 1}):
         def hook(layer, kind, out, depth=depth):
-            if layer <= depth:
+            if layer <= depth and kind in ("head", "mlp"):
                 f_, w_ = (r[layer][0 if kind == "head" else 1][at] for r in (src, tw))
                 out[:, at] = w_ + A.view(-1, *[1] * w_.dim()) * (f_ - w_)
             return out

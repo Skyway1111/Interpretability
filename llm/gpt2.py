@@ -201,6 +201,34 @@ class GPT2:
         x = x[th.arange(B, device=x.device), last].float()
         return F.layer_norm(x, (self.d,), self.lnf[0], self.lnf[1], EPS)
 
+    def reads(self, seqs: list[list[int]], ys: list[int], back: int = 0, batch: int = 32) -> th.Tensor:
+        """What each token's logit at the last position reads: its gradient (through the final LayerNorm, no softmax) in
+        the residual stream at every layer's input and at the final LayerNorm's, at the last position and `back`
+        positions before it, summed over the sequences: (len(ys), L + 1, 2, d), as Qwen35.reads."""
+        from llm.tables import gpt2_layer
+        F = th.nn.functional
+        Wy, G = self.wte[ys], th.zeros(len(ys), self.L + 1, 2, self.d)
+        for s in range(0, len(seqs), batch):
+            part = seqs[s:s + batch]
+            T = max(map(len, part))
+            tokens = th.tensor([q + [0] * (T - len(q)) for q in part], device=self.device)
+            last, rows = th.tensor([len(q) - 1 for q in part], device=self.device), th.arange(len(part), device=self.device)
+            mask = th.ones(T, T, dtype=th.bool, device=self.device).tril()[None, None]
+            with th.enable_grad():
+                xs = [(self.wte[tokens] + self.wpe[:T]).requires_grad_()]
+                for Ly in self.layers:
+                    xs.append(gpt2_layer(xs[-1], mask, Ly["ln1"], Ly["qkv"], Ly["proj"], Ly["ln2"], Ly["fc"], Ly["out"], self.H))
+                    xs[-1].retain_grad()
+                logit = F.layer_norm(xs[-1][rows, last], (self.d,), *self.lnf, EPS) @ Wy.T
+                for k in range(len(ys)):
+                    for h in xs:
+                        h.grad = None
+                    logit[:, k].sum().backward(retain_graph=k + 1 < len(ys))
+                    for L, h in enumerate(xs):
+                        G[k, L, 0] += h.grad[rows, last].sum(0).cpu()
+                        G[k, L, 1] += h.grad[rows, last - back].sum(0).cpu()
+        return G
+
     def last_logits(self, tokens: th.Tensor, last: th.Tensor) -> th.Tensor:
         """Logits (B, V) at position last[b] of each row, for margins over many prompts."""
         return self.last_hidden(tokens, last) @ self.wte.T

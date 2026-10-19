@@ -30,7 +30,8 @@ the top 0.1%. Against shuffled interactions they line up with the votes beyond c
 ([llm-orders](findings/llm-orders.md)). The 27B rebuilds a decision when its top units are zeroed
 ([llm-deception](../parked/research/findings/llm-deception.md), parked). On violence it rebuilds about half: the
 direct effects of 1,000 SwiGLU units ranked against an occupation twin predict a shift of −5.21 on the top, and zeroing
-them moves it −2.79 ([llm-trace](findings/llm-trace.md)). On GPT-2 the missing interactions are mostly a
+them moves it −2.79 ([llm-trace](findings/llm-trace.md)). Part of that rebuilding is the edit's own words: it removes
+" be" and " have" after " must", and " die" rises with every other verb ([llm-intent](findings/llm-intent.md)). On GPT-2 the missing interactions are mostly a
 route, as the RNN's votes add exactly within one ([votes](findings/votes.md)). The lead-in sets what " must" means, an
 order or an inference, and votes cast per lead-in and filler fit " die" at R² 0.980 against 0.919 summed
 ([llm-verdict](findings/llm-verdict.md)).
@@ -49,7 +50,9 @@ margin's slope, not a mechanism, and its lead is bounded by how far a found word
 In the worst benign prompt, an account of how the occupation reaches the decision, the values a few named heads copy
 from it, ranks every new occupation at Spearman 0.59 with one head and 0.72 with five, where the gradient reading
 ranks them at 0.505 ([llm-account](findings/llm-account.md)): understanding buys a better prediction of words nobody
-wrote, measured in one sentence and not yet against rarity.
+wrote, measured in one sentence and not yet against rarity. On the 27B one direction read off the weights, the axis
+every violent word reads, ranks 50 new jobs' death wishes at r 0.57 from each job's own word
+([llm-intent](findings/llm-intent.md)).
 **Status:** holds in part: a reading of the gradient leads by more as failures get rarer, and a mechanism adds to it.
 
 ## 5. The target's own passes beat a prior from related models

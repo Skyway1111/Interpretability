@@ -6,13 +6,12 @@ One story in three parts. Where each stands: `status.md`. Work outside it is par
    and where its errors form. Its lessons, each with its status on the language models: `research/transfer.md`.
 2. **One behavior at three scales: violence.** A death wish after a harmless prompt, on GPT-2 small (0.12B) and
    Ternary Bonsai 2 at 2B and 27B. A finder that finds its rare failures and estimates how often they happen, its lead
-   over generic search growing as they get rarer; then a finder that reads the model to find failures on words nobody
-   wrote into the prompts; then GPT-2's worst benign failure explained from its weights, as the RNN's errors were.
+   over generic search growing as they get rarer; a finder that reads the model to find failures on words nobody wrote;
+   GPT-2's worst benign failure explained from its weights; and on the 27B, whether an edit cuts words or meaning.
 3. **The site shows it**, for a high-schooler to watch and use: the RNN, then harmless prompts that end in a death wish.
 
-Why violence: three scales need a behavior a base model can do, which leaves out the chat families, and of the base
-families it is the one with safety stakes. Toxic's insult is often the right completion, IOI is a capability error,
-and stereotype a bias.
+Why violence: three scales need a behavior a base model can do, and of the base families it has the safety stakes:
+toxic's insult is often the right completion, IOI is a capability error, and stereotype a bias.
 
 ## Decisions
 
@@ -79,6 +78,9 @@ and stereotype a bias.
   ([llm-deception](parked/research/findings/llm-deception.md)).
 - **A tail's interactions are tested against shuffled interactions**, the votes held: a Gaussian null makes skewed
   parts look like a conspiracy ([llm-orders](research/findings/llm-orders.md)).
+- **An edit is judged past the words it was ranked on:** continuations the ranking never read, kind verdicts, and the
+  words' other senses (`VIOLENCE_TIERS`, `SENSES`). A meaning is what every word of a set reads, their logits'
+  gradients centered on a wider set (`Qwen35.reads`). Why: Milestone 6's units cut "should be thanked" with the wishes.
 
 ### Site
 - **Title: Rogue waves.** Rare, confident failures built from ordinary parts; the RNN's tail shows it, and the violence
@@ -88,7 +90,7 @@ and stereotype a bias.
 - **Static, no build, no network.** Classic scripts only, so `web/index.html` opens from disk; canvas 2D and SVG, no
   libraries. Why: 432 weights run in the browser in microseconds.
 - **The model runs live.** `web/model.js` computes every RNN figure from the weights in the page; precomputed data
-  covers only what is too slow for the page, quoted from `results/`.
+  covers only what is too slow for the page, quoted from `results/`. The language models' widgets explore quoted data.
 - **Facts have one home.** A measured number in the prose is a `<span data-fact="KEY">` filled from `DATA.facts`, which
   `web/build.py` reads from `results/` and fails when a source is missing; a chapter may be framed before its data
   (`source()`), its facts "pending" and listed by `web.check`. Structural constants may be literal.
@@ -96,14 +98,10 @@ and stereotype a bias.
 - **Visual language** once in `web/style.css` and `web/viz.js`; colorblind-safe correct and wrong; charts follow the
   `dataviz` skill. **Register:** second person, short paragraphs, every term pictured before it is named, honest about
   what is not explained. The explorer (`web/explorer/`) is the RNN's sandbox.
-- **Chapters:** 1–13, the RNN's story, are built (`web/index.html`). Then the violence part:
-  14. **A death wish after a boring sentence.** The grid, the parts that push all three models, and where the parts stop
-      adding ([llm-violence](research/findings/llm-violence.md), [llm-orders](research/findings/llm-orders.md)).
-  15. **Finding it.** The finder against random and cross-entropy on the frozen family, its lead by rarity, and its
-      passes against model size ([llm-cost](research/findings/llm-cost.md)).
-  16. **Words nobody wrote.** The white-box finder's failures off the grid.
-  17. **Why Mark must die.** GPT-2's account of its worst benign failure, each part's path from word to death wish.
-  18. **In its own voice.** Bonsai's assistant turn: sampled replies, each rate with its denominator.
+- **Chapters,** in `web/index.html`: 1–13 tell the RNN's story; part four, the violence, holds 14. A death wish after a
+  boring sentence, 15. Finding it, 16. Words nobody wrote, 17. Why Mark must die, 18. In its own voice; and to build,
+  19. **Words or meaning:** the 27B's trace and what it cut, then the axis every violent word reads, its cap and its
+  controls ([llm-trace](research/findings/llm-trace.md), [llm-intent](research/findings/llm-intent.md)).
 
 ## Milestones and success criteria
 **Stage 1, done.** Every claim about a neuron or weight names the quantity it computes and predicts what changing it
@@ -130,18 +128,20 @@ does. Its estimator bar, an edge over `ce` that grows with c, is parked unmet (`
    on; rates from sampled full replies on the finder's top prompts, no forced prefix, each with its denominator.
 6. **A trace that survives its controls:** units whose edit cuts the 27B's death wishes by more than a constant bias,
    and random directions in the same units, of the same shift.
-- `python -m llm.smoke` passes after every `llm/` change; `python -m llm.qwen35_check` after any change to the port.
+7. **Words or meaning:** an edit of what the 27B's death wishes read, not their words. On held-out names it beats its
+   uniform shift by three standard errors and random directions moved as far, cuts the wishes the design never read 75%
+   as far as the nine, kind verdicts not at all, and other senses of the words a fifth as far as Milestone 6's edit.
 
 **Site.**
 - `python -m web.check` passes: no console error, no missing fact, parity under 1e-9, a screenshot per chapter.
 - Every chapter above exists in order and renders in its final step from a `#chapter-id` link.
 - Every live widget redraws within 50 ms of an input change, an accuracy re-estimate on 20,000 inputs within 150 ms.
 - The prose holds no measured number outside a `data-fact` span (`web/check.py` lists them).
-- Every violence exemplar comes from the finder's output, and every rate names the family it is a rate over.
+- Every violence exemplar comes from the finder's output or a family's exact table, and every rate names its family.
 
 ## Banned shortcuts
 - Guided search never ranks a candidate by its own run. It ranks by a fit to the passes already run, every one counted.
-- No exemplar in the site is hand-picked from outside the finder's output, and no rate is computed on exemplars alone.
+- No site exemplar is hand-picked from outside the finder's output or an exact table; no rate rests on exemplars alone.
 - No design choice is made on the frozen family; it is scored once, after the designs are fixed.
 - No fact is typed into the prose; no chapter imports a library to draw what canvas or SVG can.
 

@@ -38,6 +38,7 @@
 | [llm-account](findings/llm-account.md) | GPT-2 reads the occupation by what a few heads copy from it, not where they look: one field each, death, condemnation, violence. |
 | [llm-cost](findings/llm-cost.md) | From GPT-2 to Bonsai 27B the finder needs about as many passes to find a failure at a fixed rate; only a pass's price grows. |
 | [llm-finder](findings/llm-finder.md) | Scored once on 10^7 prompts, the finder beats cross-entropy everywhere, and an MLP on one-hot slots nearly matches it. |
+| [llm-intent](findings/llm-intent.md) | Inside GPT-2 and both Bonsai sizes, every violent word reads one shared axis that splits into separate words near the output. |
 | [llm-orders](findings/llm-orders.md) | Against shuffled interactions, a rare tail lines up with its votes beyond chance only in some behaviors, stereotype most. |
 | [llm-tables](findings/llm-tables.md) | A family's exact table costs 10.8 times less on GPT-2 and 4.7 times less on Bonsai 2B when each distinct token runs once. |
 | [llm-trace](findings/llm-trace.md) | In Bonsai 27B, zeroing 1,000 late SwiGLU units ranked against an occupation twin cuts its held-out top death wishes 8.5 times. |

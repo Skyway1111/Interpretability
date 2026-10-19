@@ -14,7 +14,8 @@ az/                     the RNN's library
   docs.py               doc lint and the generated indexes of research/README.md and parked/README.md
   check.py              the gate: docs.lint, then gauss.py, osp.py and ce against closed forms and Monte Carlo
 llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packages beyond it, and one native program
-  gpt2.py               safetensors reader, byte-level BPE tokenizer, forward with injectable states, direct effects
+  gpt2.py               safetensors reader, byte-level BPE tokenizer, forward with injectable states, direct effects;
+                        reads, what a token's logit reads in the residual stream at every layer
   rounds.py             the cascade: rounds of layers retuning layers, settle depths
   smoke.py              the GPT-2 gate: weights, tokenizer, fixed point against a plain forward
   fetch.sh              GPT-2's public weights and tokenizer into _ext/gpt2; O*NET job titles and Census first names into
@@ -38,7 +39,9 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
   qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract;
                         every unit's direct effect, and weight edits that scale units (units, gaps, scale); a hook on
-                        every head output and SwiGLU activation for edits scale and patch cannot express; linears in
+                        every head output, SwiGLU activation and residual stream for edits scale and patch cannot
+                        express; gradients through the packed weights (forward's grad, _Folded) and reads, what a
+                        token's logit reads in the residual stream at every layer; linears in
                         float16; parts=False for batched patching, a continuation's logits from one forward; prefix
                         states (save, state, prefixes), so gaps runs a shared prefix once; a token budget a forward
                         sized by the model's widths (tokens); tokenizer, Bonsai's tokenizer in Python for ASCII text, no llama.cpp
@@ -49,7 +52,8 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
                         float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox);
                         BonsaiTree packed runs the port's own linears and head, which the 27B needs, and a hook edits
-                        every node's head outputs and SwiGLU activations, an edit at every position (llm_trace)
+                        every node's head outputs, SwiGLU activations and residual stream, an edit at every position
+                        (llm_trace, llm_intent); GPT2Tree's hook edits the residual stream
   account.py            GPT-2 with exits: a vector added to the key and value a slot offers later queries, its gradient
                         each exit's share of a margin, set to a difference an edit of what a head reads, read by chosen
                         positions only a path patch; logprobs batched. Last: the last position re-run alone on cached
@@ -108,6 +112,10 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **A trace on the 27B, an edit against its controls:** `experiments/llm_trace.py` ranks units by direct effect
   against one-slot twins, settles the edit on half the names and scores it once on the rest; an edit is a hook on
   `BonsaiTree` (packed) and on `Qwen35.forward`.
+- **What an edit cuts past its words, and the meaning the words share:** `experiments/llm_intent.py` measures the
+  27B's continuations past the margin's nine (`VIOLENCE_TIERS`), reads the violence axis from the gradients of
+  `VIOLENCE_READ`'s words (`Qwen35.reads`), edits it with a residual-stream hook and scores a cap once on held-out
+  names; `llm_intent_scales.py` reads the axis on GPT-2 and the 2B (`GPT2.reads`).
 - **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations,sampling`.
 - **The chat template:** `llm/chat.py`, then `python -m llm.chat`, which checks it against both GGUFs' templates.
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.

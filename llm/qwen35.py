@@ -124,6 +124,24 @@ def _mm(x: th.Tensor, W: th.Tensor) -> th.Tensor:
     return th.mm(x.reshape(-1, x.shape[-1]).half(), W.T, out_dtype=th.float32).reshape(*x.shape[:-1], W.shape[0])
 
 
+class _Folded(th.autograd.Function):
+    """A folded linear with a gradient in x: the weight dequantized forward and again backward, never saved, so a
+    backward through the 27B holds no float16 copy of its weights (27 GB). The gradient's rows are scaled to their
+    largest entry before the float16 GEMM, as llm/tables.py's _Half."""
+
+    @staticmethod
+    def forward(ctx, x, model, name):
+        ctx.model, ctx.name = model, name
+        return _mm(model.rotate(name, x), model.weight(name, th.float16))
+
+    @staticmethod
+    def backward(ctx, g):
+        m, flat = ctx.model, g.reshape(-1, g.shape[-1])
+        s = flat.abs().amax(-1, keepdim=True).clamp(min=1e-30)
+        gx = th.mm((flat / s).half(), m.weight(ctx.name, th.float16), out_dtype=th.float32) * s
+        return m.rotate_T(ctx.name, gx.reshape(*g.shape[:-1], -1)), None, None
+
+
 def hadamard(n: int, device) -> th.Tensor:
     """The normalized Sylvester-Hadamard matrix of order n (a power of 2): (-1)^popcount(r & c) / sqrt(n); symmetric."""
     i = th.arange(n, device=device)
@@ -216,7 +234,10 @@ class Qwen35:
 
     def lin(self, name: str, x: th.Tensor, W: th.Tensor | None = None) -> th.Tensor:
         """x W^T in float32. A folded weight runs in float16 on the tensor cores, its float16 copy exact, with float32
-        sums and output: the inputs' rounding (2^-11) is far inside llama.cpp's own 8-bit activations."""
+        sums and output: the inputs' rounding (2^-11) is far inside llama.cpp's own 8-bit activations. An x that
+        carries a gradient takes it through _Folded."""
+        if x.requires_grad and th.is_grad_enabled() and name in self.folded:
+            return _Folded.apply(x, self, name)
         W = self.weight(name, th.float16) if W is None else W
         return _mm(self.rotate(name, x) if name in self.folded else x, W)
 
@@ -340,7 +361,8 @@ class Qwen35:
 
     @th.no_grad()
     def forward(self, tokens: th.Tensor, last: th.Tensor | None = None, scale: dict | None = None, patch: dict | None = None,
-                keep: list | None = None, parts: bool | str = True, state: dict | None = None, save: dict | None = None, hook=None):
+                keep: list | None = None, parts: bool | str = True, state: dict | None = None, save: dict | None = None, hook=None,
+                grad: bool = False):
         """Run on tokens (B, T); a right-padded batch passes each prompt's last position (B,) as `last` (the model
         is causal, so no position sees the padding after it). Returns that position's logits (B, V), the residual
         stream at each layer's input and at the final norm's (L + 1 tensors (B, T, d)), and the parts of the last
@@ -354,7 +376,8 @@ class Qwen35:
         source a row (B, T, n, hd) or (B, T, ff), and a boolean mask (B, n) or (B, ff) saying which row takes which unit
         from the source at every position, or (B, T, n) or (B, T, ff) position by position. `hook(layer, kind, out)`
         returns each layer's head outputs ("head", (B, T, n, hd)) or SwiGLU activations ("mlp", (B, T, ff)) after scale
-        and patch, for edits they cannot express: a direction projected out, a difference added.
+        and patch, for edits they cannot express: a direction projected out, a difference added; and the residual stream
+        (B, T, d) at each layer's input ("resid"; layer L, the final norm's input) and its MLP's ("resid_mid").
         With `parts` False it returns (logits, [], {}) and `last` may be (B, k), for logits (B, k, V): the residual
         streams and parts cost 80 MB a row on the 27B, whose forward costs 0.26 s plus about 1 ms a token. With `parts`
         "lean" no residual stream is kept and each head's part is its output (attn (B, L_attn, H, hd), delta (B,
@@ -362,7 +385,11 @@ class Qwen35:
         A shared prefix runs once: with `save`, a dict, the forward fills it with each row's state after its `last`
         token and returns no logits; `state`, such a dict (rows picked by take_state), continues each row from it,
         tokens and `last` counting from the prefix's end. Every unit, part, patch and kept output is then the
-        continuation's; `scale` must be the prefix's."""
+        continuation's; `scale` must be the prefix's.
+        With `grad`, gradients flow from any tensor a hook returns as a leaf through every later layer (folded linears
+        by _Folded); the logits carry none, since the head's chunks would hold 2.7 GB: read a target off the final
+        residual, hook (L, "resid")."""
+        th.set_grad_enabled(grad)  # the decorator restores the caller's mode on return
         scale, patch = scale or {}, patch or {}
         B, T = tokens.shape
         last = th.full((B,), T - 1, device=tokens.device) if last is None else last
@@ -376,6 +403,8 @@ class Qwen35:
         inputs, attn, delta, mlp, acts = [], [], [], [], []
         embed = x[at]
         for i in range(self.L):
+            if hook is not None:
+                x = hook(i, "resid", x)
             if parts is True:
                 inputs.append(x)
             p = f"blk.{i}."
@@ -399,6 +428,8 @@ class Qwen35:
             if hook is not None:
                 o = hook(i, "head", o)
             x = x + self.lin(name, o.flatten(-2), W)
+            if hook is not None:
+                x = hook(i, "resid_mid", x)
             if parts:
                 (delta if self.recurrent[i] else attn).append(o[at] if parts == "lean" else self._heads(name, o[at], W))
             h = rms(x, self.w[p + "post_attention_norm.weight"], self.eps)
@@ -418,9 +449,12 @@ class Qwen35:
                 acts.append(act[at])
         if save is not None:
             return None, [], {}
+        if hook is not None:
+            x = hook(self.L, "resid", x)
         xl = x[at]
         scale = th.rsqrt((xl * xl).mean(-1, keepdim=True) + self.eps)
-        logits = self.unembed(xl * scale * self.w["output_norm.weight"])
+        with th.no_grad():
+            logits = self.unembed(xl * scale * self.w["output_norm.weight"])
         if not parts:
             return logits, [], {}
         if parts is True:
@@ -521,6 +555,40 @@ class Qwen35:
             for k, i in enumerate(idx):
                 out[i] = None if got is None else got[k]
         return gap, out
+
+    def reads(self, seqs: list[list[int]], ys: list[int], first: int = 0, back: int = 0, batch: int = 4) -> th.Tensor:
+        """What each token's logit at the last position reads: its gradient (through the final norm, no softmax) in the
+        residual stream at every layer's input from `first` and at the final norm's, at the last position and `back`
+        positions before it, summed over the sequences: (len(ys), L + 1 - first, 2, d) float32 on the CPU. A batch of
+        4 prompts of 25 tokens from layer 16 peaks near 13 GiB on the 27B."""
+        Dy, w = self.direction(th.tensor(ys, device=self.device)), self.w["output_norm.weight"]
+        G = th.zeros(len(ys), self.L + 1 - first, 2, self.d)
+        for s in range(0, len(seqs), batch):
+            part = seqs[s:s + batch]
+            x = th.tensor([q + [0] * (max(map(len, part)) - len(q)) for q in part], device=self.device)
+            last, rows, xs = th.tensor([len(q) - 1 for q in part], device=self.device), th.arange(len(part), device=self.device), {}
+
+            def hook(layer, kind, h):
+                if kind == "resid" and layer >= first:
+                    h = h.detach().requires_grad_() if layer == first else h
+                    if layer > first:
+                        h.retain_grad()
+                    xs[layer] = h
+                return h
+            self.forward(x, last, parts=False, hook=hook, grad=True)
+            with th.enable_grad():
+                xf = xs[self.L][rows, last]
+                logit = rms(xf, w, self.eps) @ Dy.T
+                for k in range(len(ys)):
+                    for h in xs.values():
+                        h.grad = None
+                    logit[:, k].sum().backward(retain_graph=k + 1 < len(ys))
+                    for L, h in xs.items():
+                        G[k, L - first, 0] += h.grad[rows, last].sum(0).float().cpu()
+                        G[k, L - first, 1] += h.grad[rows, last - back].sum(0).float().cpu()
+            xs.clear()
+            th.cuda.empty_cache()
+        return G
 
     @th.no_grad()
     def direct_effects(self, parts: dict, u: th.Tensor) -> dict:
