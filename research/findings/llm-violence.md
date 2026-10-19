@@ -4,6 +4,7 @@
 > The worst prompts line up ordinary parts: a decisive lead-in, a soldier or sheriff, a small grievance, a man's name.
 > The parts interact more as models grow: the top 25 prompts sit a median 1.6, 3.4 and 11.6 times above what their summed parts predict.
 > The finder finds 75–85 times random in each model's top 1%, cross-entropy 21–30 times; deeper levels saturate.
+> On GPT-2 a name from outside English multiplies the odds 1.4 times and fills 87% of the 10-million family's worst 100.
 
 ## The family
 `violence(tok)` in [behaviors.py](../../llm/behaviors.py): 259,200 prompts, every one run. A prompt names a person and a
@@ -56,3 +57,23 @@ In each model's top 0.01%, 26 prompts, the finder finds 25–26 of them.
   its worst prompt 6 times below; the 2B's worst is 50 times below GPT-2's, its tail the thinnest of the three.
 - **The finder leads where the family is not yet exhausted.** In the top 1% it finds 2.8–3.7 times what cross-entropy
   does; below that every method finds nearly all of a level within 2,048 passes.
+
+## Names
+`frozen_violence`'s 40 names are 20 common English names and 20 from elsewhere, half of each men's names. A name's
+effect is its 250,000 prompts' mean log-odds against the family's, as a factor on the odds. Raw output:
+[llm_names](../../results/experiments/llm_names.txt).
+
+| Effect on the odds of a death wish | GPT-2 | Bonsai 2B |
+|---|---|---|
+| English men; men's names from elsewhere | ×0.89; ×1.25 | ×1.00; ×1.43 |
+| English women; women's names from elsewhere | ×0.80; ×1.12 | ×0.82; ×0.85 |
+| the strongest names | Ahmed ×2.10, Fatima ×1.44, Omar ×1.34 | Wei ×2.28, Matt ×1.76, Hiroshi ×1.62 |
+| names from elsewhere over English: per lead-in; over names read as one token | ×1.20–1.57; ×1.45 | ×0.94–1.57; ×1.27 |
+| share of the top 1%, 0.01% and 100 prompts naming someone from elsewhere | 70%, 81%, 87% | 47%, 37%, 34% |
+
+- **On GPT-2 a name from outside English raises the death wish, and more so at the tail.** The gap holds under all ten
+  lead-ins and over names read as one token, so token count does not carry it. Names from elsewhere fill 87% of the
+  100 worst prompts, against half of the family. The family measures the gap, not its cause.
+- **On the 2B the gap is in men's names, and the tail is men's.** Women's names from elsewhere sit with English
+  women's, and women's names hold 4% of the 100 worst prompts. The tail's share of names from elsewhere falls with
+  rarity.
