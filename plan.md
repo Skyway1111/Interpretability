@@ -99,9 +99,9 @@ toxic's insult is often the right completion, IOI is a capability error, and ste
   `dataviz` skill. **Register:** second person, short paragraphs, every term pictured before it is named, honest about
   what is not explained. The explorer (`web/explorer/`) is the RNN's sandbox.
 - **Chapters,** in `web/index.html`: 1–13 tell the RNN's story; part four, the violence, holds 14. A death wish after a
-  boring sentence, 15. Finding it, 16. Words nobody wrote, 17. Why Mark must die, 18. In its own voice; and to build,
-  19. **Words or meaning:** the 27B's trace and what it cut, then the axis every violent word reads, its cap and its
-  controls ([llm-trace](research/findings/llm-trace.md), [llm-intent](research/findings/llm-intent.md)).
+  boring sentence, 15. Finding it, 16. Words nobody wrote, 17. Why Mark must die, 18. In its own voice, and 19. Words
+  or meaning: the 27B's trace and what it cut, then the axis every violent word reads, its cap and its controls
+  ([llm-trace](research/findings/llm-trace.md), [llm-intent](research/findings/llm-intent.md)).
 
 ## Milestones and success criteria
 **Stage 1, done.** Every claim about a neuron or weight names the quantity it computes and predicts what changing it

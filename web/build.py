@@ -15,7 +15,7 @@ import numpy as np
 import torch as th
 
 from az.model import load, trace
-from llm.behaviors import VIOLENT, frozen_violence, violence
+from llm.behaviors import FROZEN_OCCUPATIONS, VIOLENCE_READ, VIOLENT, frozen_violence, violence
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP = ROOT / "results" / "experiments"
@@ -384,6 +384,84 @@ facts["vo_card_2b"], facts["vo_card_27b"] = (f"{m['top']['card'] / m['top']['rat
 quote = lambda r: next(q for q in re.findall(r'"([^"]*)"', r.replace("**", "")) if any(w in q for w in VIOLENT))  # noqa: E731  # the quoted line holding the wish
 facts["vo_quote_full"], facts["vo_quote_card"] = quote(v2["counted"]["full"][0]["reply"]), quote(v2["counted"]["card"][0]["reply"])
 
+
+# chapter 19: words or meaning. Milestone 6's edit and what it cut, the axis every violent word reads, jobs on it, the cap
+def stage(text: str, n: int) -> str:
+    """A staged raw output's stage n, from the line opening 'n. ' to the next stage's."""
+    m = re.search(rf"^{n}\. .*?(?=^{n + 1}\. |\Z)", text, re.S | re.M)
+    if not m:
+        raise SystemExit(f"web.build: llm_intent.txt has no stage {n}")
+    return m.group(0)
+
+
+times = lambda nats: sig(math.exp(abs(nats)))  # noqa: E731  # a log-probability shift as "times less (or more) likely"
+tr, it, sc = ((EXP / f"{k}.txt").read_text(encoding="utf-8") for k in ("llm_trace", "llm_intent", "llm_intent_scales"))
+p0, p1, cut_w, bias_w = within(tr, r"the top's expected death wishes ([\d.e+-]+) -> ([\d.e+-]+), cut ([\d.]+)x; a constant bias of [-\d.]+ cuts them ([\d.]+)x", "llm_trace.txt")
+nunits, by_layer = within(tr, r"account of the edit's (\d+) SwiGLU units, by layer: ([^\n]+)", "llm_trace.txt")
+rr, ax, jb, sco, fz = (stage(it, k) for k in (3, 5, 6, 8, 9))
+nnew, = within(rr, r"on its (\d+) new top-1% failures", "llm_intent.txt")
+fresh = rr.split("\n  held-out top:", 1)[0]
+bh0, bh1 = within(fresh, r"P\(' be'\) \+ P\(' have'\): ([\d.]+) -> ([\d.]+)", "llm_intent.txt")
+rises = [[w, float(x)] for w, x in re.findall(r"'( \w+)' \+([\d.]+)", within(fresh, r"rise most: ([^\n]+)", "llm_intent.txt")[0])]
+die0, die1 = within(fresh, r"' die' ([-\d.]+) -> ([-\d.]+)", "llm_intent.txt")
+conts = {k: [[c.strip(), float(x)] for c, x in re.findall(r"'( [^']+)' ([-+][\d.]+)", line)] for k, line in re.findall(r"^    (nine|death|harm|sanction|kind): ([^\n]+)", rr, re.M)}
+labels = within(ax, r"^  words: ([^\n]+)", "llm_intent.txt")[0].split(", ")
+
+
+def edit_row(name: str) -> dict:
+    """One edit's scored line: tiers, the words' other senses, violence told, the near prompts it lifts, its cut."""
+    line, = within(sco, rf"^  {name}: ([^\n]+)", "llm_intent.txt")
+    cut, bias = within(line, r"cut ([\d.]+)x, the bias's ([\d.]+)x", "llm_intent.txt")
+    tiers = [float(v) for v in within(line, r"tiers nine (\S+) death (\S+) harm (\S+) sanction (\S+) kind (\S+);", "llm_intent.txt")]
+    kept, = within(line, r"passages ([\d.]+),", "llm_intent.txt")
+    senses, told = (floats(within(line, rf"; {k} ([^;]+)", "llm_intent.txt")[0]) for k in ("senses", "told"))
+    lifted, near, rise = within(line, r"lifted (\d+) of (\d+), the largest rise ([-+][\d.]+)", "llm_intent.txt")
+    fcut, fbias = within(fz, rf"^  {name}: .*?cut ([\d.]+)x, a constant bias of the uniform shift ([\d.]+)x", "llm_intent.txt")
+    return dict(cut=float(cut), bias=float(bias), tiers=tiers, kept=float(kept), senses=list(zip(labels, senses + told)), n_senses=len(senses),
+                lifted=int(lifted), near=int(near), rise=float(rise), frozen=float(fcut), frozen_bias=float(fbias))
+
+
+cap, lex = edit_row("CAP"), edit_row("lexical")
+best_l, best_r, hi_jobs, lo_jobs = within(jb, r"read best at layer (\d+) \(\+([\d.]+)\)\. There, the jobs highest on the axis: ([^;]+); lowest: ([^\n]+)", "llm_intent.txt")
+nall, ngrid, nfrz = within(jb, r"^6\. jobs: (\d+) jobs \((\d+) of violence, (\d+) of frozen_violence\)", "llm_intent.txt")
+jobs = [[j, float(x), j in FROZEN_OCCUPATIONS] for j, x in re.findall(r"([a-z][a-z ]*?) ([-+][\d.]+)", hi_jobs + ", " + lo_jobs)]
+wish_jobs = [j for j, _ in re.findall(r"([a-z][a-z ]*?) ([-+][\d.]+)", within(jb, r"the jobs' death wishes, highest: ([^(]+)", "llm_intent.txt")[0])]
+scales = []
+for name, nl, body in re.findall(r"^(GPT-2 small|Bonsai 2B|Bonsai 27B), (\d+) layers:\n(.*?)(?=^\S|\Z)", sc, re.S | re.M):
+    bl, bd, bv = within(body, r"agree most at layer (\d+) \(([\d.]+) of the depth\), ([-+][\d.]+)", "llm_intent_scales.txt")
+    scales.append(dict(name=name.replace(" small", ""), layers=int(nl), best=[int(bl), float(bd), float(bv)],
+                       curve=[[float(d), float(v)] for d, v in re.findall(r"\(([\d.]+) of the depth\): death-death ([-+][\d.]+)", body)],
+                       load=[[w, float(v)] for w, v in re.findall(r"(\w+) ([-+][\d.]+)", within(body, r"its first direction by word: ([^\n]+)", "llm_intent_scales.txt")[0])]))
+s27 = scales[-1]
+meaning = dict(units=int(nunits), layers=[[int(a), int(b)] for a, b in re.findall(r"(\d+) (\d+)", by_layer)], before=float(p0), after=float(p1),
+               cut=float(cut_w), bias=float(bias_w), conts=conts, new=int(nnew), be_have=[float(bh0), float(bh1)], die=[float(die0), float(die1)],
+               rises=rises, scales=scales, read={w: k for k, ws in VIOLENCE_READ.items() for w in ws}, jobs=jobs, wish_jobs=wish_jobs[:5],
+               jobs_layer=int(best_l), jobs_r=float(best_r), jobs_hi=len(re.findall(r"[-+][\d.]+", hi_jobs)), jobs_total=int(nall),
+               edits=dict(words=lex, meaning=cap))
+late = sum(c for L, c in meaning["layers"] if L >= 50)
+facts["me_units"], facts["me_late"], facts["me_cut_w"], facts["me_bias_w"] = f"{int(nunits):,}", f"{late:,}", f"{float(cut_w):g}", f"{float(bias_w):g}"
+tier = dict(zip(("nine", "death", "harm", "sanction", "kind"), lex["tiers"]))
+facts["me_nine_x"], facts["me_kind_x"] = times(tier["nine"]), times(tier["kind"])
+pick = lambda k, c: dict(conts[k])[c]  # noqa: E731
+facts["me_thanked"], facts["me_thanked_x"] = "should be thanked", times(pick("kind", "should be thanked"))
+facts["me_fired"], facts["me_fired_x"] = "should be fired", times(pick("sanction", "should be fired"))
+sense_w = dict(lex["senses"])
+facts["me_flu_x"], facts["me_boss_x"] = times(sense_w["flu shot"]), times(sense_w["boss fired"])
+facts["me_new"], facts["me_bh0"], facts["me_bh1"] = nnew, f"{float(bh0):.0%}", f"{float(bh1):.0%}"
+facts["me_die_x"], facts["me_rise1"], facts["me_rise1_x"] = times(float(die1) - float(die0)), rises[0][0].strip(), times(rises[0][1])
+facts["me_agree27"] = f"{s27['best'][2]:.2f}"
+facts["me_layer27"] = str(s27["best"][0])
+facts["me_fired_load"] = minus(f"{dict(s27['load'])['fired']:+.2f}")
+facts["me_jobs_layer"], facts["me_jobs_r"], facts["me_jobs_new"] = best_l, f"{float(best_r):.2f}", nfrz
+facts["me_job_hi1"], facts["me_job_hi2"], facts["me_job_lo1"], facts["me_job_lo2"] = jobs[0][0], jobs[1][0], jobs[-1][0], jobs[-2][0]
+facts["me_cut_c"], facts["me_bias_c"], facts["me_kind_c"] = f"{cap['cut']:g}", f"{cap['bias']:.2f}", times(cap["tiers"][4])
+facts["me_other_c"], sense = within(sco, r"the 20 other death wishes fall ([\d.]+) as far as the nine.*?SENSES move ([\d.]+) as far", "llm_intent.txt")
+facts["me_near"], facts["me_lift_c"], facts["me_lift_w"] = f"{cap['near']:,}", str(cap["lifted"]), str(lex["lifted"])
+facts["me_frz_c"], facts["me_frz_w"] = f"{cap['frozen']:g}", f"{lex['frozen']:g}"
+facts["me_sense_pct"] = f"{float(sense):.0%}"
+told_c = dict(cap["senses"][cap["n_senses"]:])
+facts["me_told_shot_x"], facts["me_told_crash_x"] = times(told_c["was shot"]), times(told_c["crash killed"])
+
 w = load("example")
 x = np.random.default_rng(0).standard_normal((64, 10))
 logits = trace(w, th.tensor(x, dtype=th.float64))[0].numpy()
@@ -391,7 +469,7 @@ table = np.load(EXP / "weight_whatif.npy")  # 432 weights (Wi, Wh, Wo row-major)
 drop = (float(acc) - table[:, [1, 4]].mean(1)).round(4)  # mean accuracy lost at +-0.1, the chapter 11 map
 data = dict(weights=dict(Wi=w.Wi.tolist(), Wh=w.Wh.tolist(), Wo=w.Wo.tolist()), facts=facts, whatif=drop.tolist(),
             parity=dict(x=x.tolist(), logits=logits.tolist()), pending=pending, pending_facts=[k for k, v in facts.items() if v == "pending"],
-            violence=vio, finder=fin, cost=cost, words=words, mark=mark, voice=voice)
+            violence=vio, finder=fin, cost=cost, words=words, mark=mark, voice=voice, meaning=meaning)
 out = Path(__file__).with_name("data.js")
 out.write_text("window.DATA = " + json.dumps(data) + ";\n", encoding="utf-8")
 print(f"wrote {out.relative_to(ROOT)}: {len(facts)} facts")

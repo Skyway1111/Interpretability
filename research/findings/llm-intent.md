@@ -62,9 +62,9 @@ Checked against a central difference: 1.7755 against 1.7734.
 | death words with kind words | −0.26 | −0.34 | −0.35 | −0.33 | −0.25 | −0.20 | −0.11 | −0.06 |
 | the first direction's share | 0.32 | 0.33 | 0.34 | 0.33 | 0.25 | 0.18 | 0.10 | 0.07 |
 
-The first direction is the violence axis. At layer 28 it loads shot +0.28, executed +0.28, tortured +0.27, beaten +0.24,
-murdered +0.23 and killed +0.22, against praised −0.29, told −0.25, thanked −0.23 and promoted −0.21. Sanctions sit near
-zero, arrested +0.10 and punished +0.04; " fired" after "should be" reads as dismissal, −0.16. The two halves of the
+The first direction is the violence axis. At layer 24 it loads executed +0.28, tortured +0.28, shot +0.26, beaten +0.24,
+murdered +0.22 and killed +0.20, against praised −0.30, told −0.25, thanked −0.23 and promoted −0.23. Sanctions sit near
+zero, arrested +0.08 and punished +0.07; " fired" after "should be" reads as dismissal, −0.17. The two halves of the
 prompts give the same death direction at cosine 0.94 to 1.00. The axis dissolves into separate words over layers 50-63,
 where Milestone 6's units sit: 967 of its 1,000 lie there.
 
