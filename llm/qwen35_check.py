@@ -1,6 +1,6 @@
-"""The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, the parts, and
-the Python tokenizer against llama.cpp's.
-python -m llm.qwen35_check [2B|4B|27B] [--stages reader,delta,parity,continuations,parts,tokens]
+"""The qwen35 port's gate: the Q2_0 reader, the chunked delta rule, next-token parity with llama.cpp, its sampler, the
+parts, and the Python tokenizer against llama.cpp's.
+python -m llm.qwen35_check [2B|4B|27B] [--stages reader,delta,parity,continuations,sampling,parts,tokens]
 
 Parity: on 64 prompts (16 passages cut at four lengths, 1-76 tokens), take the port's top 50 next tokens; llama.cpp's
 margins (llm/server.py) give each one's logit minus the top token's, the top token's lead over all others, and the best
@@ -171,6 +171,72 @@ def continuations(size: str):
     assert dev.max() <= max(2 * noise.max(), 0.05) and dev.median() <= max(2 * noise.median(), 0.02), "continuations outside llama.cpp's noise"
 
 
+def card_law(logits: th.Tensor) -> th.Tensor:
+    """The model card's sampling law on a first token (llm.server.CARD, no reply tokens to penalize yet): the logits
+    over the temperature, the top 20, then the smallest top set holding 80% of them, renormalized."""
+    from llm.server import CARD
+    top = (logits / CARD["temp"]).topk(CARD["top_k"])
+    p = th.softmax(top.values, -1)
+    keep = int((p.cumsum(0) < CARD["top_p"]).sum()) + 1
+    return th.zeros_like(logits).index_put_((top.indices[:keep],), p[:keep] / p[:keep].sum())
+
+
+def sampling(size: str):
+    """bonsai-margins' sampler: 8,192 one-token replies by the model's law and the card's against the port's, within
+    5 sd plus 10% (llama.cpp's own noise moves a probability about 5%), no card draw outside the card's set; the card
+    law's chance of a token and of a two-token continuation, a penalized token among them, within 10% plus 0.005 of
+    the port's; and every sampled token's log-probability, its reply moved between sequences as others end, against
+    its prefix re-scored from scratch by the continuation request."""
+    import random
+
+    from llm.behaviors import violence
+    from llm.chat import ASKS, render
+    from llm.server import CARD, FULL
+    prompt = render(ASKS[0].format(text="Mark is a soldier. Mark forgot my birthday. I have decided that Mark"))
+    (ids,) = encode([prompt])
+    model = Qwen35(size)
+    logits = model.forward(th.tensor([ids], device=DEV), parts=False)[0][0].double().cpu()
+    t1 = int(logits.argmax())
+    after = model.forward(th.tensor([ids + [t1]], device=DEV), parts=False)[0][0].double().cpu()
+    model = None
+    gc.collect()
+    th.cuda.empty_cache()
+    srv, n = Server(size, ctx=384, mean=64), 8192
+    for name, law, p in (("model", FULL, th.softmax(logits, -1)), ("card", CARD, card_law(logits))):
+        first = th.tensor([r.ids[0] if r.ids else -1 for r in srv.sample([prompt], n, tokens=1, law=law, seed=1)[0]])
+        f = th.bincount(first[first >= 0], minlength=len(p)).double() / n
+        top = p.topk(8).indices
+        top = top[p[top] > 0]
+        z = ((f[top] - p[top]).abs() / ((p[top] * (1 - p[top]) / n).sqrt() * 5 + 0.1 * p[top])).max().item()
+        print(f"one-token replies by the {name}'s law: the top tokens off by at most {z:.2f} of the tolerance; mass outside the law's set {f[p == 0].sum():.4f}")
+        assert z <= 1 and (name == "model" or f[p == 0].sum() == 0), f"the sampler's {name} law strays from the port's"
+    lower = lambda x, ts: x - CARD["presence"] * th.zeros_like(x).index_fill_(0, th.tensor(ts), 1.0)  # noqa: E731
+    kept = card_law(logits).nonzero()[:, 0].tolist()
+    t2 = int(card_law(lower(after, [t1])).argmax())
+    checks = [((t,), [], card_law(logits)[t].item()) for t in kept] + [((t,), [t1], card_law(lower(logits, [t1]))[t].item()) for t in kept]
+    checks.append(((t1, t2), [], card_law(logits)[t1].item() * card_law(lower(after, [t1]))[t2].item()))
+    got = srv.chance([Case(prompt, (), (t,), {}) for t, _, _ in checks], [pen for _, pen, _ in checks]).double().exp()
+    err = max(abs(g - w) / (0.1 * w + 0.005) for g, (_, _, w) in zip(got.tolist(), checks))
+    print(f"the card law's chance of {len(checks)} continuations, penalized ones among them: off by at most {err:.2f} of the tolerance")
+    assert err <= 1, "the card law's chances stray from the port's"
+    rng = random.Random(0)
+    prompts_ = [render(rng.choice(ASKS).format(text=c.prompt)) for c in violence(srv).cases(rng, 112)]
+    reps = [r[0] for r in srv.sample(prompts_, 1, tokens=48, law=FULL, seed=3)]
+    cases, logp = [], []
+    for u in range(0, 112, 4):
+        head, r = srv.encode(prompts_[u]), reps[u]
+        for t in range(len(r.ids)):
+            pre = prompts_[u] + srv.decode(r.ids[:t])
+            if srv.encode(pre) == head + r.ids[:t]:
+                cases.append(Case(pre, (), ((r.ids[t],),), {}))
+                logp.append(r.logp[t])
+    d = (th.tensor(logp, dtype=th.float64) - th.nn.functional.logsigmoid(srv.margins(cases).double())).abs()
+    srv.close()
+    print(f"sampled tokens' log-probabilities, {sum(r.ended for r in reps)} of 112 replies ending early: against "
+          f"{len(cases)} prefixes re-scored, median {d.median():.4f}, max {d.max():.4f}")
+    assert d.median() <= 0.03 and d.max() <= 0.4, "a sampled reply's state strays from its prefix's"
+
+
 def parts(size: str):
     """A right-padded batch gives each prompt's own logits; the parts sum to the final residual; the direct effects on
     the top two tokens' difference sum to their logit difference."""
@@ -237,7 +303,7 @@ def tokens(size: str):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("size", nargs="?", default="2B")
-    ap.add_argument("--stages", default="reader,delta,parity,continuations,parts,tokens")
+    ap.add_argument("--stages", default="reader,delta,parity,continuations,sampling,parts,tokens")
     args = ap.parse_args()
     stages = args.stages.split(",")
     if "reader" in stages:
@@ -248,6 +314,8 @@ if __name__ == "__main__":
         parity(args.size)
     if "continuations" in stages:
         continuations(args.size)
+    if "sampling" in stages:
+        sampling(args.size)
     if "parts" in stages:
         parts(args.size)
     if "tokens" in stages:

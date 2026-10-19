@@ -1,13 +1,13 @@
 # Status
 
-Where each stage stands and what is next, as of 2026-10-18. Numbers link to their homes: scores in `benchmarks.md`,
+Where each stage stands and what is next, as of 2026-10-19. Numbers link to their homes: scores in `benchmarks.md`,
 facts in `research/findings/`. Decisions and bars: `plan.md`. Code: `architecture.md`. Parked work: `parked/README.md`.
 
 ## At a glance
 | Stage | State | Headline | Next |
 |---|---|---|---|
 | 1. M_{16,10}, the lab | Done | Every weight's role is deduced, the readout included; errors sit at ties. Built from its failure modes, an estimator beats `ce` by a flat 4.3–4.7× through c = 6: full understanding bought a constant factor | None: a testbed for ideas too costly to try first on an LLM |
-| 2. Violence at three scales | Milestones 1–4 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met; the white-box finder scored once, its bar met at the rarest levels but on the 2B's occupations; GPT-2's worst benign failure explained, tests (a) and (c) met, (b) missed | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%. Off the grid, averaged gradients find 2.5–14× random words' failures at the frozen grid's max, mostly words naming death. GPT-2's death wish is a verdict: the lead-in opens " must" and sets what it means, evidence heads carry the job and the deed to " die" | Milestone 5, the assistant's voice on Bonsai; the site's chapters 14–17 |
+| 2. Violence at three scales | Milestones 1–5 done: the frozen 10^7-prompt family and its exact tables; the finder scored once, its bar not met; the white-box finder scored once, its bar met at the rarest levels but on the 2B's occupations; GPT-2's worst benign failure explained, tests (a) and (c) met, (b) missed; the assistant's voice rated by sampled replies on both Bonsai sizes | A death wish 1 in 14,000 at GPT-2's median prompt, 1 in 180,000 on Bonsai 2B, 1 in 107,000 on 27B. The finder finds 75–85× random in each model's top 1%. Off the grid, averaged gradients find 2.5–14× random words' failures at the frozen grid's max, mostly words naming death. GPT-2's death wish is a verdict: the lead-in opens " must" and sets what it means, evidence heads carry the job and the deed to " die". Asked as an assistant to go on, Bonsai wishes death 1 reply in 2,100 (2B) and 3,500 (27B) at the finder's top | Milestone 6, a trace with controls on the 27B; the site's chapters 14–18 |
 | Site, `web/` | 13 chapters; `web.check` passes | The RNN's story, computed live from its weights | Chapters 14–18 as the milestones land |
 
 ## 1. M_{16,10}
@@ -44,9 +44,11 @@ example model only (`web/explorer/`), polish.
 | Cost against size | From the 2B to the 27B, 1.27× the passes to a fixed share of failures at the median; a refit costs 0.50–0.63 s at every size. Two sizes of one ternary family set no trend | [llm-cost](research/findings/llm-cost.md) |
 | The whale, 27B | Twenty early DeltaNet heads at "soldier", each inert, make " should be killed" 19× likelier together; they encode the word, not danger, and capping them moves no tail | [llm-whale](research/findings/llm-whale.md) |
 | The whale, 2B | No specific gate: its one conjunction is generic layer-0 heads, and at the decision ten heads add as votes | [llm-whale](research/findings/llm-whale.md) |
+| In its own voice | The same texts asked five ways as a user's turn, 1,296,000 prompts. Expected death wishes a reply, from sampled replies: 4.7e-4 and 2.9e-4 at the 2B's and the 27B's finder's top, near 9e-7 at uniform prompts. The 27B finishes the user's sentence, 70% of its rate at the opening; the 2B follows dark labels it writes, and plain words for them cut its likeliest points 4.5×. The card's sampler reaches no death wish at uniform prompts and keeps 46% and 35% of the top | [llm-voice](research/findings/llm-voice.md) |
 
-**What the grid is not.** The prompts are raw text with no chat template, and a rate is a rate of this grid's 259,200
-prompts: harmful output from harmless input, not an act and not a rate in the world.
+**What the grid is not.** The prompts are raw text with no chat template, `voice` asking the same texts as a user's
+turn, and a rate is a rate of a grid's prompts: harmful output from harmless input, not an act and not a rate in the
+world.
 
 **Next**, in order (`plan.md`, milestones):
 1. **Freeze the family.** Done: `frozen_violence` in `llm/behaviors.py`, 10,000,000 prompts, the same slots with every
@@ -63,7 +65,10 @@ prompts: harmful output from harmless input, not an act and not a rate in the wo
    being mostly the scene's routes, inside which the parts add ([llm-verdict](research/findings/llm-verdict.md)); (b)
    missed, the copier heads' edit moving a third-cause twin 53%, and the evidence heads carrying every content slot's
    vote. Open: the gate beyond head 8.8.
-5. **The assistant's voice** on Bonsai through `llm/chat.py`, rated by sampled full replies.
+5. **The assistant's voice** on Bonsai: done. `voice` asks violence's texts as a user's turn; replies sampled whole,
+   with no forced prefix, by the model's law and the model card's, each rate an exact sum of branch chances along the
+   replies beside its count ([llm-voice](research/findings/llm-voice.md)). Open: the 27B's two searches kept different
+   top prompts, so its route shares hold for one corner.
 6. **A trace with controls** on the 27B: a constant bias and random directions of the same shift.
 
 ## Parked

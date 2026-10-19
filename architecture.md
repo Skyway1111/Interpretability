@@ -31,8 +31,10 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         cross-entropy, helper-model ranking; estimate_rounds, the estimator form the samplers share
   bonsai.sh             builds upstream llama.cpp at a pinned tag and native/ into _tools/; fetches Ternary Bonsai 2 files, hash-checked
   native/margins.cpp    bonsai-margins: a GGUF model on llama.cpp's C API over pipes; set maxima from the last logits, or
-                        continuation log-odds, each continuation run on a copy of its prompt's state
-  server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode
+                        continuation log-odds, each continuation run on a copy of its prompt's state; sampled replies,
+                        batched continuously on consecutive sequence ids, each draw from a counter-keyed stream
+  server.py             bonsai-margins as the margin oracle: Server(size).margins(cases), encode, decode; sample, replies
+                        by the model's own law (FULL) or the model card's (CARD), each token's log-probability with them
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write user files
   qwen35.py             Ternary Bonsai 2 (llama.cpp's qwen35) in plain torch: GGUF reader, Q2_0, the Hadamard contract;
                         every unit's direct effect, and weight edits that scale units (units, gaps, scale); a hook on
@@ -41,7 +43,7 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         states (save, state, prefixes), so gaps runs a shared prefix once; a token budget a forward
                         sized by the model's widths (tokens); tokenizer, Bonsai's tokenizer in Python for ASCII text, no llama.cpp
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise,
-                        and the Python tokenizer against llama.cpp's
+                        the sampler's laws and log-probabilities, and the Python tokenizer against llama.cpp's
   tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
@@ -55,7 +57,8 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         it shares with its controls, new words at random or by embedding similarity; ordinary words
   int8.py               Bonsai's ternary linears on int8 tensor cores (Triton): inputs rotated and rounded per 128 values,
                         a GEMM scaling each 128-group in its K loop; llama.cpp's precision, BonsaiTree's int8 option
-  chat.py               Bonsai's chat template (render, tools, earlier turns) and check_joint, the forced prefixes' tokenizer check
+  chat.py               Bonsai's chat template (render, tools, earlier turns) and check_joint, the forced prefixes' tokenizer
+                        check; voice, the violence family asked in the assistant's turn, its margin read after a forced echo
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 experiments/NAME.py     one question each; docstring names the finding it feeds; the LLM ones are llm_NAME.py; common.py holds shared setup
 research/               the knowledge base, three disclosure layers (map → file summary → evidence)
@@ -98,7 +101,9 @@ _ext/                   downloaded sources; untrusted and gitignored
   tables and scores the frozen family, `llm_whitebox_depth.py` asks where a word's effect turns linear.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
 - **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `27B`, a different Hadamard contract, TRAPS.md).
-- **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations`.
+- **The assistant's voice, sampled replies:** `voice` in `llm/chat.py`, `Server.sample`; `experiments/llm_voice.py`
+  runs the finder on the echo margin, samples replies and sums each reply's branch probabilities.
+- **The margin program:** `llm/native/margins.cpp`, rebuilt by `sh llm/bonsai.sh build`; then `python -m llm.qwen35_check 2B --stages parity,continuations,sampling`.
 - **The chat template:** `llm/chat.py`, then `python -m llm.chat`, which checks it against both GGUFs' templates.
 - **A chapter of the explainer:** `web/ch/NAME.js` and its section in `web/index.html`; a new quoted fact goes through `web/build.py`.
 - **The explorer's facts or descriptions:** `web/explorer/build.py`, then `python -m web.explorer.build`; the page reads only `data.js`.

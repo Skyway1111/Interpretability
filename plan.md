@@ -27,14 +27,11 @@ and stereotype a bias.
   margin is the log-odds of a death wish next.
 
 ### The yardstick
-- **A frozen violence family of 10^7 prompts, scored once.** New templates, slot values and lead-ins, written and
-  committed before any method runs on it; exact margins on GPT-2 and the 2B by `llm/tables.py`, about 0.5 and 2.6
-  hours at 0.17 and 0.94 ms a prompt (`benchmarks.md`, Exact tables), two background runs approved past the 18-minute
-  budget. 10^7, not 10^6, so a level holding 10
-  failures sits near 1e-6. Designs settle on the existing 259,200-prompt tables of all three models; the frozen family
-  scores each method once. Why: IOI chose the finder's model class, so it is no held-out test
-  ([parked benchmarks](parked/benchmarks.md)), and "how often" needs exact truth where importance weights are
-  heavy-tailed: on IOI realized scores strayed up to 290× from their expectation.
+- **A frozen violence family of 10^7 prompts, scored once.** New templates, slot values and lead-ins, committed before
+  any method ran on it, its exact margins on GPT-2 and the 2B from `llm/tables.py`; 10^7, so a level holding 10
+  failures sits near 1e-6. Designs settle on the 259,200-prompt tables of all three models. Why: IOI chose the finder's
+  model class, so it is no held-out test ([parked benchmarks](parked/benchmarks.md)), and "how often" needs exact truth
+  where importance weights are heavy-tailed: on IOI realized scores strayed up to 290× from their expectation.
 - **Scoring:** search counts distinct failures found; estimation is scored in expectation, from each seed's exact MSE
   given its proposals (`estimate_rounds`); every forward and backward pass is charged.
 
@@ -52,8 +49,7 @@ and stereotype a bias.
   best context, ITGIS's first rounds and ARCA's average, ranks the whole vocabulary by how far each word would move the
   margin; new words join the search by that score, calibrated on the grid's values, and run like any other. Why: on the
   RNN, full understanding bought a flat 4.3–4.7× over `ce` ([mode-mixture](research/angles/mode-mixture.md)); what only
-  the weights can do is propose inputs no designer wrote. One backward pass at the slot's own token ranks GPT-2's
-  vocabulary at Spearman 0.22 ([llm-whitebox](research/findings/llm-whitebox.md)).
+  the weights can do is propose inputs no designer wrote.
 - **Two vocabularies:** every single-token word of the slot's form, and ordinary words from outside lists, O*NET's job
   titles and the 1990 Census first names, so a failure there is a harmless input by construction. Why: the vocabulary's
   strongest words are death's own ("killing", "martyr"), which no longer make the input harmless.
@@ -68,6 +64,12 @@ and stereotype a bias.
   "soldier" heads encode the word, not danger.
 - **Inside the grid, the model may pick the surrogate's terms:** attention between slot positions in one forward pass
   says which pairs to fit. Kept only if it beats the black-box finder at matched passes.
+
+### The assistant's voice
+- **The texts as a user's turn,** `voice` (`llm/chat.py`): each asked five ways, thinking off, the finder searching the
+  death wish's log-odds after a forced echo. A rate is an expectation along replies sampled whole: the exact chance of a
+  death wish at a reply's opening and wherever it names the person, summed, unbiased by the tower property, beside
+  counts and their denominators; under the model's own law and the model card's (0.7, top-k 20, top-p 0.8, presence 1.5).
 
 ### Tracing
 - **Units are ranked by direct effect against a matched twin** (`GPT2.direct_effects`, `Qwen35.direct_effects`), and
@@ -94,9 +96,7 @@ and stereotype a bias.
 - **Visual language** once in `web/style.css` and `web/viz.js`; colorblind-safe correct and wrong; charts follow the
   `dataviz` skill. **Register:** second person, short paragraphs, every term pictured before it is named, honest about
   what is not explained. The explorer (`web/explorer/`) is the RNN's sandbox.
-- **Chapters:** 1–13 are built: 432 numbers, the game, one rule ten times, the record keeper, how far below the
-  record, the clock, ten waves that add up, the machine on one card, why it must fail at ties, ten dimensions, a rogue
-  wave, breaking it, what we cannot explain yet. Then the violence part:
+- **Chapters:** 1–13, the RNN's story, are built (`web/index.html`). Then the violence part:
   14. **A death wish after a boring sentence.** The grid, the parts that push all three models, and where the parts stop
       adding ([llm-violence](research/findings/llm-violence.md), [llm-orders](research/findings/llm-orders.md)).
   15. **Finding it.** The finder against random and cross-entropy on the frozen family, its lead by rarity, and its

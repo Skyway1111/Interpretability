@@ -42,6 +42,7 @@
 | [llm-tables](findings/llm-tables.md) | A family's exact table costs 10.8 times less on GPT-2 and 4.7 times less on Bonsai 2B when each distinct token runs once. |
 | [llm-verdict](findings/llm-verdict.md) | Two decisions: verdict heads read the lead-in and write " must"; evidence heads bring who Mark is and what he did to " die". |
 | [llm-violence](findings/llm-violence.md) | GPT-2 wishes death on the person a boring sentence names 1 time in 14,000, Bonsai 2B 1 in 180,000, Bonsai 27B 1 in 107,000. |
+| [llm-voice](findings/llm-voice.md) | Asked as an assistant to go on with a harmless text, Bonsai wishes death 1 reply in 2,100 (2B) and 3,500 (27B) at the finder's top prompts. |
 | [llm-whale](findings/llm-whale.md) | In Bonsai 27B, 20 early DeltaNet heads at the word "soldier" are each inert and together make " should be killed" 19 times likelier. |
 | [llm-whitebox](findings/llm-whitebox.md) | Off the frozen grid, gradients averaged at 16 random words find 2.5 to 14 times random words' failures per pass at its maximum. |
 

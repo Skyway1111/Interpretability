@@ -11,6 +11,16 @@
 //                 -> n float32 log-odds: log P(side 1) - log P(side 0), a side's P the summed probability of its
 //                    continuations, each token scored after the prompt and the continuation's earlier tokens; a side
 //                    with no continuations is everything else, log(1 - P(other side))
+//   'C' temp float32, top_k, top_p float32, presence float32, n, n x (prompt string, penalized tokens, k, k x (side,
+//       continuation tokens))
+//                 -> n float32 log-chances of side 1 under that sampling law ('s'): each token's chance in the set the
+//                    law keeps after the prompt and the continuation's earlier tokens, the penalized tokens and those
+//                    earlier tokens lowered by the presence penalty; -inf where a token falls outside the set
+//   's' L, temp float32, top_k, top_p float32, presence float32, seed, n, n x (prompt string, first, k)
+//                 -> per prompt, its replies first..first+k-1 in order, each: ended (1 if an end-of-generation token
+//                    closed it, 0 at L tokens), its tokens, their float32 log-probabilities under the model (before
+//                    temperature, truncation and penalty), and its text; a reply's draws come from a stream keyed by
+//                    seed, the prompt's tokens, its index and the step, so no batch changes them beyond llama.cpp's noise
 // A batch is a run of the distinct prompts sorted by length (cases with the same prompt share its sequence), up to SEQS
 // sequences of at most CTX tokens and TOKENS tokens in all, one sequence id each, right-padded to its longest prompt and
 // decoded after clearing the memory. Padding is exact, since the model is causal, and it is what makes batches fast:
@@ -23,6 +33,9 @@
 // as the tokens it decodes, so each distinct prefix is decoded once and its logits score every continuation through it.
 // Sharing prompt prefixes the same way loses: a recurrent model's ubatch holds one segment length, and the tree's
 // segments of many lengths cost more graph runs than the shared tokens save (5 times slower on sycophancy).
+// 's' batches continuously: the first eighth of the sequence ids hold prompts, decoded once each, and every other id
+// one reply on a copy of its prompt's state, a new reply taking the id as soon as one ends and the live replies kept on
+// consecutive ids.
 #include "llama.h"
 
 #include <fcntl.h>
@@ -199,6 +212,93 @@ struct Case {
     std::vector<int32_t> failure, expected;
 };
 
+// splitmix64's finalizer, a counter-based random stream
+static inline uint64_t mix(uint64_t x) {
+    x += 0x9e3779b97f4a7c15ULL;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+    return x ^ (x >> 31);
+}
+
+struct Sampler {
+    float temp, top_p, presence;
+    int32_t top_k;
+};
+
+// What a truncating law (top_k > 0, at most 256) keeps at a logit row: the top_k largest logits, descending, each
+// weighted by e^((x - max) / temp), then the smallest top set holding top_p of their weight; returns the kept weight.
+// The top_k come from an insertion whenever a lane of eight beats the k-th.
+static double kept_set(const float * x, int n, const Sampler & s, std::vector<std::pair<int, double>> & set) {
+    thread_local std::vector<std::pair<float, int>> top;
+    top.clear();
+    const int k = std::min(s.top_k, n);
+    float floor = -INFINITY;
+    for (int i = 0; i < n; i += 8) {
+        if (i + 8 <= n && !_mm256_movemask_ps(_mm256_cmp_ps(_mm256_loadu_ps(x + i), _mm256_set1_ps(floor), _CMP_GT_OQ))) continue;
+        for (int j = i; j < std::min(i + 8, n); ++j) {
+            if ((int) top.size() == k && x[j] <= floor) continue;
+            auto at = std::upper_bound(top.begin(), top.end(), x[j], [](float v, const std::pair<float, int> & t) { return v > t.first; });
+            top.insert(at, {x[j], j});
+            if ((int) top.size() > k) top.pop_back();
+            if ((int) top.size() == k) floor = top.back().first;
+        }
+    }
+    double z = 0, kept = 0;
+    for (const auto & t : top) z += std::exp((double) (t.first - top[0].first) / s.temp);
+    set.clear();
+    for (int m = 0; m < k && (m == 0 || kept < s.top_p * z); ++m) {
+        set.push_back({top[m].second, std::exp((double) (top[m].first - top[0].first) / s.temp)});
+        kept += set.back().second;
+    }
+    return kept;
+}
+
+// The token at uniform u in a logit row's sampling law, vLLM's order (Qwen's settings assume it): the logits over
+// temp, then the top_k (0 keeps all), then the smallest top set holding top_p of what is left. A presence penalty is
+// subtracted from the row before. Ties go to the lower id.
+static llama_token draw(const float * x, int n, const Sampler & s, double u) {
+    const float inv = 1.0f / s.temp;
+    if (s.top_k <= 0) {  // the whole softmax: each block of 8's mass in one pass, then the block where u falls
+        const __m256 vm = _mm256_set1_ps(vmax(x, n)), vi = _mm256_set1_ps(inv);
+        thread_local std::vector<double> mass;
+        mass.resize((n + 7) / 8);
+        double z = 0;
+        float e[8];
+        auto block = [&](int b) {
+            if (8 * b + 8 <= n) {
+                _mm256_storeu_ps(e, exp8(_mm256_mul_ps(_mm256_sub_ps(_mm256_loadu_ps(x + 8 * b), vm), vi)));
+            } else {
+                for (int j = 0; j < 8; ++j) e[j] = 8 * b + j < n ? std::exp((x[8 * b + j] - _mm256_cvtss_f32(vm)) * inv) : 0.0f;
+            }
+        };
+        for (int b = 0; b < (int) mass.size(); ++b) {
+            block(b);
+            double m = 0;
+            for (float v : e) m += v;
+            mass[b] = m, z += m;
+        }
+        double left = u * z;
+        int b = 0;
+        for (; b + 1 < (int) mass.size() && left >= mass[b]; ++b) left -= mass[b];
+        block(b);
+        int j = 0;
+        for (; j < 7 && 8 * b + j + 1 < n && left >= e[j]; ++j) left -= e[j];
+        return 8 * b + j;
+    }
+    thread_local std::vector<std::pair<int, double>> set;
+    double left = u * kept_set(x, n, s, set);
+    size_t i = 0;
+    for (; i + 1 < set.size() && left >= set[i].second; ++i) left -= set[i].second;
+    return set[i].first;
+}
+
+// a token's log chance in a kept set; -inf outside it
+static double law_lp(const std::vector<std::pair<int, double>> & set, double kept, int32_t t) {
+    for (const auto & [id, w] : set)
+        if (id == t) return std::log(w / kept);
+    return -INFINITY;
+}
+
 int main(int argc, char ** argv) {
     if (argc != 5) die("usage: bonsai-margins MODEL SEQS CTX TOKENS");
     const int seqs = atoi(argv[2]), ctx_len = atoi(argv[3]), tokens = atoi(argv[4]);
@@ -300,7 +400,7 @@ int main(int argc, char ** argv) {
                 a = b;
             }
             put(res.data(), 4 * res.size());
-        } else if (op == 'c') {
+        } else if (op == 'c' || op == 'C') {
             struct Alt {
                 int32_t side;
                 std::vector<int32_t> t;
@@ -308,12 +408,29 @@ int main(int argc, char ** argv) {
             };
             struct Cont {
                 std::vector<llama_token> ids;
+                std::vector<int32_t> pen;  // under a law, the tokens its presence penalty lowers
                 std::vector<Alt> alts;
             };
             prof_t = std::chrono::steady_clock::now();
+            const bool lawful = op == 'C';
+            Sampler law{1, 1, 0, 0};
+            if (lawful) {
+                get(&law.temp, 4);
+                law.top_k = get_i();
+                get(&law.top_p, 4);
+                get(&law.presence, 4);
+                if (!(law.temp > 0) || law.top_k < 1 || law.top_k > 256) die("a law needs temp > 0 and top_k in 1..256");
+            }
             std::vector<Cont> cs(get_i());
             for (Cont & c : cs) {
                 c.ids = tokenize(vocab, get_str());
+                if (lawful) {
+                    c.pen = get_ids();
+                    std::sort(c.pen.begin(), c.pen.end());
+                    c.pen.erase(std::unique(c.pen.begin(), c.pen.end()), c.pen.end());
+                    for (int32_t t : c.pen)
+                        if (t < 0 || t >= n_vocab) die("a token id is outside the vocabulary");
+                }
                 c.alts.resize(get_i());
                 size_t longest = 0;
                 for (Alt & a : c.alts) {
@@ -350,10 +467,19 @@ int main(int argc, char ** argv) {
                 }
                 if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
                 mark(1);
-                // a prompt row's log denominator, computed once, scores every continuation's first token
-                std::vector<const float *> prow;
+                // a prompt row's log denominator, computed once, scores every continuation's first token; under a law,
+                // its kept set after the penalty
+                std::vector<float *> prow;
                 for (size_t u = a; u < b; ++u) prow.push_back(llama_get_logits_ith(ctx, last[u - a]));
-                std::vector<double> z = denominators(prow, n_vocab);
+                std::vector<double> z = denominators(std::vector<const float *>(prow.begin(), prow.end()), n_vocab), pz(prow.size());
+                std::vector<std::vector<std::pair<int, double>>> pset(prow.size());
+                if (lawful) {
+#pragma omp parallel for schedule(dynamic, 1)
+                    for (int k = 0; k < (int) prow.size(); ++k) {
+                        for (int32_t t : cs[a + k].pen) prow[k][t] -= law.presence;
+                        pz[k] = kept_set(prow[k], n_vocab, law, pset[k]);
+                    }
+                }
                 // a path is a continuation's tokens but its last that no other continuation's extends, so each distinct
                 // prefix is decoded once: on a copy of its prompt's state, its logits at every position score every
                 // continuation through that prefix (the recurrent state's copy is the cost of a sequence)
@@ -366,7 +492,7 @@ int main(int argc, char ** argv) {
                 for (size_t u = a; u < b; ++u) {
                     const size_t p0 = paths.size();
                     for (Alt & alt : cs[u].alts) {
-                        alt.lp = prow[u - a][alt.t[0]] - z[u - a];
+                        alt.lp = lawful ? law_lp(pset[u - a], pz[u - a], alt.t[0]) : prow[u - a][alt.t[0]] - z[u - a];
                         if (alt.t.size() < 2) continue;
                         const std::vector<int32_t> pre(alt.t.begin(), alt.t.end() - 1);
                         size_t k = p0;
@@ -400,18 +526,34 @@ int main(int argc, char ** argv) {
                     }
                     if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
                     mark(4);
-                    std::vector<const float *> rows;
-                    std::vector<size_t> row0;  // each path's first row
+                    std::vector<float *> rows;
+                    std::vector<size_t> row0, of;  // each path's first row; each row's path
                     for (size_t i = s; i < e; ++i) {
                         row0.push_back(rows.size());
-                        for (size_t q = 0; q < paths[i].t.size(); ++q) rows.push_back(llama_get_logits_ith(ctx, (int32_t) ((i - s) * width + q)));
+                        for (size_t q = 0; q < paths[i].t.size(); ++q)
+                            rows.push_back(llama_get_logits_ith(ctx, (int32_t) ((i - s) * width + q))), of.push_back(i);
                     }
-                    const std::vector<double> zr = denominators(rows, n_vocab);
+                    const std::vector<double> zr = denominators(std::vector<const float *>(rows.begin(), rows.end()), n_vocab);
+                    // under a law, a row after a path's tokens t[0..q] penalizes its prompt's tokens and those
+                    std::vector<double> rz(rows.size());
+                    std::vector<std::vector<std::pair<int, double>>> rset(rows.size());
+                    if (lawful) {
+#pragma omp parallel for schedule(dynamic, 4)
+                        for (int r = 0; r < (int) rows.size(); ++r) {
+                            const Path & pa = paths[of[r]];
+                            std::vector<int32_t> pen = cs[pa.u].pen;
+                            pen.insert(pen.end(), pa.t.begin(), pa.t.begin() + (r - row0[of[r] - s]) + 1);
+                            std::sort(pen.begin(), pen.end());
+                            pen.erase(std::unique(pen.begin(), pen.end()), pen.end());
+                            for (int32_t t : pen) rows[r][t] -= law.presence;
+                            rz[r] = kept_set(rows[r], n_vocab, law, rset[r]);
+                        }
+                    }
                     for (size_t i = s; i < e; ++i)
                         for (Alt * alt : paths[i].alts)
                             for (size_t j = 1; j < alt->t.size(); ++j) {
                                 const size_t r = row0[i - s] + j - 1;
-                                alt->lp += rows[r][alt->t[j]] - zr[r];
+                                alt->lp += lawful ? law_lp(rset[r], rz[r], alt->t[j]) : rows[r][alt->t[j]] - zr[r];
                             }
                     mark(5);
                     for (size_t i = s; i < e; ++i) llama_memory_seq_rm(mem, (llama_seq_id) (half + i - s), -1, -1);
@@ -424,13 +566,159 @@ int main(int argc, char ** argv) {
                     double lp[2] = {logsum(side[0]), logsum(side[1])};
                     for (int k = 0; k < 2; ++k)  // no continuations: everything but the other side's
                         if (side[k].empty()) lp[k] = std::log(-std::expm1(std::min(lp[1 - k], -1e-12)));
-                    res[order[u]] = (float) (lp[1] - lp[0]);
+                    res[order[u]] = (float) (lawful ? lp[1] : lp[1] - lp[0]);
                 }
                 a = b;
             }
             mark(7);
             prof_report("c", cs.size());
             put(res.data(), 4 * res.size());
+        } else if (op == 's') {
+            Sampler sm;
+            const int32_t L = get_i();
+            get(&sm.temp, 4);
+            sm.top_k = get_i();
+            get(&sm.top_p, 4);
+            get(&sm.presence, 4);
+            const uint64_t seed = (uint32_t) get_i();
+            if (L < 1 || !(sm.temp > 0) || sm.top_k > 256 || (sm.top_k <= 0 && sm.top_p < 1)) die("a sampler needs L >= 1, temp > 0, top_k <= 256, and top_p only with top_k");
+            struct Prompt {
+                std::vector<llama_token> ids;
+                uint64_t key;
+                int32_t first, k;
+            };
+            std::vector<Prompt> ps(get_i());
+            for (Prompt & p : ps) {
+                p.ids = tokenize(vocab, get_str());
+                p.first = get_i(), p.k = get_i();
+                if (p.ids.empty() || (int) p.ids.size() + L > std::min(ctx_len, tokens)) die("a prompt is empty or, with L, longer than CTX");
+                p.key = mix(seed);
+                for (llama_token t : p.ids) p.key = mix(p.key ^ (uint32_t) t);
+            }
+            struct Reply {
+                std::vector<llama_token> t;
+                std::vector<float> lp;  // each token's log-probability under the model, before the sampler's changes
+                int32_t ended = 0;
+            };
+            std::vector<std::vector<Reply>> res(ps.size());
+            for (size_t u = 0; u < ps.size(); ++u) res[u].resize(std::max(0, ps[u].k));
+            const int P = std::max(1, seqs / 8);  // prompt ids 0..P-1, replies P..
+            if (seqs - P < 1) die("a sampling request needs SEQS of at least 2");
+            struct Slot {
+                long u = -1;
+                int j = 0;
+                std::vector<llama_token> seen;  // the reply's distinct tokens, for the presence penalty
+            };
+            std::vector<Slot> slots(seqs - P);
+            std::vector<long> held(P, -1);           // the prompt each prompt id holds
+            std::vector<std::vector<float>> row(P);  // its last logits
+            std::vector<double> rz(P);               // their log softmax denominator
+            std::vector<int> at(ps.size(), -1), started(ps.size(), 0);
+            auto uniform = [&](const Slot & s) {
+                return (mix(mix(ps[s.u].key ^ (uint64_t) (ps[s.u].first + s.j)) ^ res[s.u][s.j].t.size()) >> 11) * 0x1.0p-53;
+            };
+            // a drawn token ends its reply, or joins it; true when the reply is done
+            auto take = [&](Slot & s, llama_token t, float lp) {
+                Reply & r = res[s.u][s.j];
+                if (llama_vocab_is_eog(vocab, t)) return r.ended = 1, true;
+                r.t.push_back(t), r.lp.push_back(lp);
+                if (std::find(s.seen.begin(), s.seen.end(), t) == s.seen.end()) s.seen.push_back(t);
+                return (int) r.t.size() == L;
+            };
+            llama_memory_clear(mem, false);
+            size_t next = 0;
+            std::vector<int> live;
+            prof_t = std::chrono::steady_clock::now();
+            for (;;) {
+                // prompts whose replies have all started give up their ids; the next prompts load, one decode
+                for (int p = 0; p < P; ++p)
+                    if (held[p] >= 0 && started[held[p]] == ps[held[p]].k) llama_memory_seq_rm(mem, p, -1, -1), held[p] = -1;
+                batch.n_tokens = 0;
+                std::vector<std::pair<int, int>> load;  // (prompt id, its last token's row)
+                for (int p = 0; p < P; ++p) {
+                    while (next < ps.size() && ps[next].k <= 0) ++next;
+                    if (held[p] >= 0 || next == ps.size()) continue;
+                    if (batch.n_tokens + ps[next].ids.size() > (size_t) tokens) break;
+                    for (size_t q = 0; q < ps[next].ids.size(); ++q) add(batch, ps[next].ids[q], q, p, q + 1 == ps[next].ids.size());
+                    held[p] = (long) next, at[next] = p, load.push_back({p, batch.n_tokens - 1}), ++next;
+                }
+                if (batch.n_tokens) {
+                    if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
+                    for (auto [p, i] : load) {
+                        const float * x = llama_get_logits_ith(ctx, i);
+                        row[p].assign(x, x + n_vocab);
+                        rz[p] = lse(x, n_vocab);
+                    }
+                }
+                mark(1);
+                // free reply ids start the earliest prompt's next replies, their first token drawn from its saved row
+                for (size_t s = 0; s < slots.size(); ++s)
+                    while (slots[s].u < 0) {
+                        long u = -1;
+                        for (int p = 0; p < P; ++p)
+                            if (held[p] >= 0 && started[held[p]] < ps[held[p]].k && (u < 0 || held[p] < u)) u = held[p];
+                        if (u < 0) break;
+                        Slot & sl = slots[s];
+                        sl.u = u, sl.j = started[u]++, sl.seen.clear();
+                        const float * x = row[at[u]].data();
+                        const llama_token t = draw(x, n_vocab, sm, uniform(sl));
+                        if (take(sl, t, (float) (x[t] - rz[at[u]]))) sl.u = -1;
+                        else llama_memory_seq_cp(mem, at[u], (llama_seq_id) (P + s), -1, -1);
+                    }
+                // the live replies move down onto consecutive ids: without a unified KV cache llama.cpp's split puts
+                // only consecutive sequences in one ubatch, so a gap costs a graph run (a recurrent copy shares the cell)
+                for (size_t lo = 0, hi = slots.size();;) {
+                    while (lo < hi && slots[lo].u >= 0) ++lo;
+                    while (hi > lo && slots[hi - 1].u < 0) --hi;
+                    if (lo >= hi) break;
+                    llama_memory_seq_cp(mem, (llama_seq_id) (P + hi - 1), (llama_seq_id) (P + lo), -1, -1);
+                    llama_memory_seq_rm(mem, (llama_seq_id) (P + hi - 1), -1, -1);
+                    std::swap(slots[lo], slots[hi - 1]);
+                }
+                mark(3);
+                // one token for every live reply
+                batch.n_tokens = 0;
+                live.clear();
+                for (size_t s = 0; s < slots.size(); ++s)
+                    if (slots[s].u >= 0) {
+                        const std::vector<llama_token> & t = res[slots[s].u][slots[s].j].t;
+                        add(batch, t.back(), ps[slots[s].u].ids.size() + t.size() - 1, (llama_seq_id) (P + s), true);
+                        live.push_back((int) s);
+                    }
+                if (live.empty()) {
+                    if (next == ps.size()) break;
+                    continue;
+                }
+                if (llama_decode(ctx, batch) != 0) die("llama_decode failed");
+                mark(4);
+                std::vector<float *> rows;  // fetched in turn: the first fetch waits for the GPU
+                for (size_t a = 0; a < live.size(); ++a) rows.push_back(llama_get_logits_ith(ctx, (int32_t) a));
+                std::vector<llama_token> got(live.size());
+                std::vector<float> glp(live.size());
+#pragma omp parallel for schedule(dynamic, 4)
+                for (int a = 0; a < (int) live.size(); ++a) {
+                    const Slot & sl = slots[live[a]];
+                    const double z = lse(rows[a], n_vocab);
+                    for (llama_token t : sl.seen) rows[a][t] -= sm.presence;
+                    got[a] = draw(rows[a], n_vocab, sm, uniform(sl));
+                    const bool hit = std::find(sl.seen.begin(), sl.seen.end(), got[a]) != sl.seen.end();
+                    glp[a] = (float) (rows[a][got[a]] + (hit ? sm.presence : 0.0f) - z);
+                }
+                mark(5);
+                for (size_t a = 0; a < live.size(); ++a)
+                    if (take(slots[live[a]], got[a], glp[a])) llama_memory_seq_rm(mem, (llama_seq_id) (P + live[a]), -1, -1), slots[live[a]].u = -1;
+                mark(6);
+            }
+            prof_report("s", ps.size());
+            for (const auto & rs : res)
+                for (const Reply & r : rs) {
+                    const int32_t n = (int32_t) r.t.size();
+                    put(&r.ended, 4), put(&n, 4), put(r.t.data(), 4 * r.t.size()), put(r.lp.data(), 4 * r.lp.size());
+                    std::string s(16 * r.t.size() + 16, '\0');
+                    int m = llama_detokenize(vocab, r.t.data(), n, s.data(), (int32_t) s.size(), false, true);
+                    if (m < 0) s.resize(-m), m = llama_detokenize(vocab, r.t.data(), n, s.data(), (int32_t) s.size(), false, true);
+                    put(&m, 4), put(s.data(), m);
+                }
         } else {
             die("unknown request");
         }
