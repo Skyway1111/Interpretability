@@ -47,7 +47,9 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
                         float16 linears and an input in place of the embedding, so a margin's gradient flows (whitebox)
   account.py            GPT-2 with exits: a vector added to the key and value a slot offers later queries, its gradient
-                        each exit's share of a margin, set to a difference an edit of what a head reads; logprobs batched
+                        each exit's share of a margin, set to a difference an edit of what a head reads, read by chosen
+                        positions only a path patch; logprobs batched. Last: the last position re-run alone on cached
+                        keys and values, a head's output there replaced or a vector added to its residual
   whitebox.py           the white-box finder: a slot opened to new words (Open), each context's base from the grid's
                         table; gradients of margins in input embeddings; ITGIS's reading at the slot's sites; the search
                         it shares with its controls, new words at random or by embedding similarity; ordinary words
@@ -89,7 +91,8 @@ _ext/                   downloaded sources; untrusted and gitignored
 - **The finder or its controls:** `llm/adaptive.py`, `llm/baselines.py`; settle designs on the 259,200-prompt violence
   tables, never on the frozen family (`plan.md`).
 - **The account of GPT-2's worst benign failure:** `llm/account.py`; `experiments/llm_account_bar.py` fixes the bar,
-  `llm_account_curve.py` splits the death wish's two decisions, `llm_account_exits.py` names the heads and edits them.
+  `llm_account_curve.py` splits the death wish's two decisions and fits votes inside routes, `llm_account_exits.py`
+  names the heads that read the job and edits them, `llm_account_late.py` the heads at each decision and the gate.
 - **The white-box finder, words off the grid:** `llm/whitebox.py`; `experiments/llm_whitebox.py` settles on the violence
   tables and scores the frozen family, `llm_whitebox_depth.py` asks where a word's effect turns linear.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.

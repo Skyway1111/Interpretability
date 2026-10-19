@@ -28,7 +28,10 @@ stays about 40% off: a value read where it does not act can mislead ([llm-predic
 **Language models.** Summed slot votes fit violence's log-odds at corr 0.89–0.97, and the interactions take 12–37% of
 the top 0.1%. Against shuffled interactions they line up with the votes beyond chance in stereotype, not in violence
 ([llm-orders](findings/llm-orders.md)). The 27B rebuilds a decision when its top units are zeroed
-([llm-deception](../parked/research/findings/llm-deception.md), parked).
+([llm-deception](../parked/research/findings/llm-deception.md), parked). On GPT-2 the missing interactions are mostly a
+route, as the RNN's votes add exactly within one ([votes](findings/votes.md)). The lead-in sets what " must" means, an
+order or an inference, and votes cast per lead-in and filler fit " die" at R² 0.980 against 0.919 summed
+([llm-verdict](findings/llm-verdict.md)).
 **Status:** holds in part.
 
 ## 4. A proposal built from the mechanism beats a generic one by more as events get rarer

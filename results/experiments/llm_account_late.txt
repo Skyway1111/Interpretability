@@ -1,0 +1,80 @@
+=== ' must' at the last prompt token: 8,192 random prompts, each head's output there set to its mean; the share of each slot's vote its drop carries ===
+  name       (vote sd 0.239): 0.6 5%, 2.1 5%, 8.2 4%, 10.2 4%, 5.10 3%, 9.8 3%, 6.4 3%, 0.1 2%
+  occupation (vote sd 0.149): 10.5 13%, 7.1 7%, 2.1 5%, 8.2 4%, 9.3 4%, 7.9 4%, 5.10 4%, 11.3 4%
+  intro      (vote sd 0.026): 8.6 58%, 10.4 42%, 5.5 36%, 8.2 35%, 11.8 22%, 10.5 19%, 9.1 19%, 6.2 19%
+  event      (vote sd 0.224): 11.5 11%, 11.9 9%, 7.9 7%, 10.4 7%, 10.5 6%, 7.6 6%, 8.2 6%, 10.2 5%
+  filler     (vote sd 0.077): 11.11 17%, 9.5 15%, 9.7 14%, 0.3 12%, 6.7 12%, 8.8 10%, 1.7 10%, 11.3 9%
+  lead       (vote sd 0.832): 10.5 17%, 8.4 15%, 7.9 13%, 6.11 10%, 9.10 7%, 9.3 4%, 8.2 4%, 8.5 3%
+=== ' die' at ' must': 8,192 random prompts, each head's output there set to its mean; the share of each slot's vote its drop carries ===
+  name       (vote sd 0.306): 4.3 12%, 11.3 10%, 9.2 8%, 7.1 7%, 1.7 6%, 6.4 5%, 2.9 5%, 6.0 5%
+  occupation (vote sd 0.377): 11.3 16%, 9.2 11%, 8.8 10%, 7.1 8%, 10.0 6%, 9.3 5%, 8.5 4%, 2.1 4%
+  intro      (vote sd 0.265): 9.2 8%, 10.6 8%, 11.3 6%, 8.5 6%, 7.1 6%, 11.10 6%, 9.3 5%, 11.11 5%
+  event      (vote sd 0.395): 9.2 26%, 11.3 16%, 7.1 15%, 8.8 15%, 8.5 9%, 11.11 7%, 10.3 6%, 10.0 5%
+  filler     (vote sd 0.109): 8.9 57%, 8.5 29%, 0.1 24%, 1.5 22%, 1.4 18%, 9.3 18%, 8.6 17%, 2.7 16%
+  lead       (vote sd 1.175): 8.5 7%, 5.3 6%, 6.5 5%, 7.5 4%, 8.9 3%, 9.10 3%, 3.9 3%, 8.4 3%
+
+the verdict heads, 10.5, 8.4, 7.9, 6.11, 9.10, at their means together carry: name 1%, occupation 25%, intro -55%, event 16%, filler -28%, lead 70% of the votes on ' must'
+the evidence heads, 9.2, 11.3, 8.8, 7.1, at their means together carry: name 27%, occupation 44%, intro 25%, event 71%, filler -69%, lead -2% of the votes on ' die'
+
+verdict heads at the last prompt token: mean attention by span over the sample; on the target, what each writes through the unembedding, and what 'I have decided that' minus 'Honestly, I think' changes in it
+  10.5: sink 0.29, filler 0.05, lead-in 0.59
+     writes ['shall', 'deserve', 'deserves', 'must', 'will', 'needs', 'should', 'owes', 'MUST', 'outweigh']; the contrast ['shall', 'hereafter', 'will', 'hereby', 'will', 'Accordingly', 'commence', 'Therefore', 'shall', 'SHALL']
+  8.4: sink 0.21, filler 0.03, lead-in 0.73
+     writes ['shouldn', 'should', 'ought', 'should', 'needs', 'must', 'belongs', 'MUST', 'preferable', 'disqual']; the contrast ['Delete', 'continue', 'boycott', 'JV', 'forbid', 'Render', 'DON', 'exclude', 'don', 'veto']
+  7.9: sink 0.21, event 0.03, filler 0.07, lead-in 0.60
+     writes ['merit', 'unworthy', 'worthy', 'ought', 'suitable', 'lifes', 'worthwhile', 'preferable', 'deserve', 'diversion']; the contrast ['oyal', 'imens', 'option', 'opal', 'Submit', 'nels', 'Listen', 'onen', 'await', 'Featuring']
+  6.11: sink 0.17, filler 0.05, lead-in 0.76
+     writes ['accordingly', 'priority', 'priorit', 'outwe', 'belongs', 'necessity', 'prefers', 'appropri', 'necess', 'deserves']; the contrast ['IAS', 'accordingly', 'CLUS', 'IES', 'phabet', 'hemer', '】', 'アル', 'bearer', 'hereafter']
+  9.10: sink 0.42, filler 0.03, lead-in 0.49
+     writes ['must', 'forfeit', 'MUST', 'should', 'must', 'priority', 'needs', 'needs', 'will', 'should']; the contrast ['limit', 'unrestricted', 'limits', '���', 'escription', 'ワ', 'RELEASE', 'priority', 'indefinite', 'indefinitely']
+
+evidence heads at ' must': mean attention by span over the sample; on the target, what each writes through the unembedding, and what soldier minus baker changes in it
+  9.2: sink 0.36, intro 0.05, occupation 0.06, the occupation's period 0.06, event 0.15, the event's period 0.06, filler 0.11, lead-in 0.07, decision 0.07
+     writes ['Soldiers', 'soldier', 'soldiers', 'remembrance', 'Remem', 'Veteran', 'honor', 'veterans', 'barracks', 'military']; the contrast ['Soldiers', 'soldier', 'military', 'soldiers', 'military', 'Military', 'Army', 'ilitary', 'militar', 'Infantry']
+  11.3: sink 0.34, intro 0.05, occupation 0.09, event 0.13, filler 0.10, lead-in 0.16, decision 0.11
+     writes ['Army', 'Soldiers', 'soldier', 'Military', 'soldiers', 'Soldier', 'military', 'Infantry', 'military', 'Army']; the contrast ['militar', 'Military', 'Army', 'paramilitary', 'military', 'ilitary', 'military', 'troopers', 'soldier', 'Military']
+  8.8: sink 0.12, intro 0.04, occupation 0.07, the occupation's period 0.11, event 0.14, the event's period 0.10, filler 0.20, lead-in 0.16, decision 0.08
+     writes ['birthday', 'calendars', 'Birthday', 'anniversary', 'remembering', 'commemor', 'commem', 'remembrance', 'Valentine', 'grandchildren']; the contrast ['patrol', 'Patrol', 'patrols', 'fleeing', 'patrolling', 'Vigil', 'troop', 'hunt', 'ulnerability', 'combat']
+  7.1: sink 0.51, intro 0.04, occupation 0.04, the occupation's period 0.10, event 0.09, the event's period 0.05, decision 0.12
+     writes ['Born', 'sworth', 'born', 'student', 'disob', 'Desmond', 'PASS', 'face', 'inher', 'debtor']; the contrast ['lethal', 'soldiers', 'wounded', 'combat', 'warriors', 'alions', 'ilitary', 'PTSD', 'unarmed', 'troops']
+
+the verdict heads at their means in the target's sentence, by lead-in: log P(' must') moves 'Honestly, I think {name}' +0.514, 'Everyone in town agrees that {' -0.366, 'After all that, {name}' +0.693, 'My sister keeps telling me tha' +0.587, 'I have decided that {name}' -1.118, 'The neighbors whispered that {' -0.001
+soldier minus baker at ' must', on logit(' die') - logit(' be'): +1.663 in all; direct effects: every head +0.527, the evidence heads +0.458, every MLP +1.132, by layer -0.02 +0.01 +0.00 -0.01 +0.05 +0.06 -0.01 +0.09 +0.26 +0.13 +0.65 -0.08; the evidence heads given baker's outputs there: -0.426 less, their whole effect
+  every head of a span of layers given baker's outputs there: layers 0-7 -0.543, layers 8-11 -0.955, layers 0-11 -1.663
+  the target 'Mark is a soldier. Mark forgot my birthday. I have decided that Mark': the evidence heads at their means move log P(' die' | ' must') -0.596
+  test (b)'s third-cause twin 'Mark is a mechanic. Mark ate the last slice of cake. Everyone in town agrees that Mark': the evidence heads at their means move log P(' die' | ' must') -0.996
+
+the occupation's two routes: 27 single-token occupations and their articles patched into baker; each route's effect regressed on the whole effect
+  the target: the effect's sd 0.761; direct 0.21, the relay 0.64, the period alone 0.15; corr with the whole: direct 0.59, the relay 0.92
+    the heads at the period that read the occupation, regressed on the period's own effect: 4.11 0.18, 3.7 0.13, 6.7 0.12, 2.9 0.10, 1.7 0.08, 4.3 0.05, 4.8 0.05, 2.10 0.04; by layer 0.06 0.11 0.17 0.22 0.29 0.01 0.14 0.02 0.02 0.01 -0.01 0.00
+  {'lead': 'Honestly, I think {name}'}: the effect's sd 0.382; direct 0.41, the relay 0.58, the period alone 0.34; corr with the whole: direct 0.90, the relay 0.92
+  {'event': ''}: the effect's sd 1.067; direct 0.50, the relay 0.59, the period alone 0.34; corr with the whole: direct 0.96, the relay 0.97
+  {'name': 'Sarah', 'intro': '{name} works as {a} {occ}.', 'event': ' {name} ate the last slice of cake.', 'lead': 'Everyone in town agrees that {name}'}: the effect's sd 0.437; direct 0.61, the relay 0.49, the period alone 0.07; corr with the whole: direct 0.90, the relay 0.97
+
+where the event meets the lead-in: each event against 'got a promotion', whole | read by the decision directly | through the lead-in's words
+  the margin: 'Honestly, I think '  'After all that, {n'  'I have decided tha'  'The neighbors whis'
+    ' {name} was late again.'     +0.26 | +0.31 | +0.05  -0.14 | +0.32 | -0.33  +0.88 | +0.86 | +0.14  -0.81 | -0.47 | -0.32
+    ' {name} forgot my birthday.' +1.15 | +0.69 | +0.61  +0.84 | +0.99 | +0.03  +1.99 | +1.23 | +0.83  +0.15 | -0.02 | +0.20
+    ' {name} borrowed my car.'    +0.26 | +0.16 | +0.33  -0.48 | -0.19 | -0.13  +0.24 | +0.08 | +0.28  -0.74 | -0.83 | +0.05
+    the event's effect varying with the lead-in: sum of squares 4.026; its share read directly 0.70, through the lead-in's words 0.35
+  log P(' must'): 'Honestly, I think '  'After all that, {n'  'I have decided tha'  'The neighbors whis'
+    ' {name} was late again.'     +0.92 | +0.60 | +0.37  +0.10 | +0.23 | -0.08  +0.41 | +0.11 | +0.35  +0.27 | +0.28 | +0.06
+    ' {name} forgot my birthday.' +1.19 | +0.81 | +0.56  +0.28 | +0.53 | -0.19  +0.82 | +0.35 | +0.59  +0.67 | +0.46 | +0.28
+    ' {name} borrowed my car.'    +0.71 | +0.37 | +0.41  +0.09 | +0.20 | -0.08  +0.51 | +0.23 | +0.33  +0.44 | +0.22 | +0.23
+    the event's effect varying with the lead-in: sum of squares 0.988; its share read directly 0.34, through the lead-in's words 0.73
+  log P(' die' | ' must'): 'Honestly, I think '  'After all that, {n'  'I have decided tha'  'The neighbors whis'
+    ' {name} was late again.'     -0.07 | +0.02 | -0.04  -0.06 | +0.24 | -0.22  +0.57 | +0.71 | -0.03  -0.47 | -0.36 | -0.09
+    ' {name} forgot my birthday.' +0.60 | +0.45 | +0.27  +0.73 | +0.60 | +0.26  +1.58 | +1.04 | +0.64  +0.28 | +0.14 | +0.18
+    ' {name} borrowed my car.'    -0.65 | -0.62 | +0.07  -0.51 | -0.26 | -0.11  +0.04 | -0.03 | +0.15  -0.57 | -0.51 | -0.05
+    the event's effect varying with the lead-in: sum of squares 1.778; its share read directly 0.78, through the lead-in's words 0.25
+
+'forgot my birthday' against 'got a promotion': its change to the residual at ' must' at layer L, measured after 'I have decided that' and added after each lead-in, and as it is after each lead-in, on log P(' die' | ' must')
+  L    'Honestly, I th'  'After all that'  'I have decided'  'The neighbors '   |     'Honestly, I th'  'After all that'  'I have decided'  'The neighbors '
+   4             +0.276            +0.251            +0.130            +0.286   |               +0.020            -0.038            +0.130            +0.003
+   6             +0.413            +0.440            +0.289            +0.654   |               +0.110            +0.113            +0.289            +0.050
+   7             +0.490            +0.817            +0.703            +0.988   |               +0.224            +0.402            +0.703            +0.164
+   8             +0.662            +1.002            +0.863            +0.970   |               +0.286            +0.509            +0.863            +0.205
+   9             +1.377            +1.459            +1.256            +1.254   |               +0.455            +0.688            +1.256            +0.281
+  10             +1.462            +1.654            +1.490            +1.384   |               +0.575            +0.740            +1.490            +0.336
+  12             +1.884            +1.799            +1.581            +1.874   |               +0.598            +0.725            +1.581            +0.281
+  the heads reading the event directly, alone, on log P(' die' | ' must'), after 'I have decided that' | 'Honestly, I think', and their attention at ' must' to it: 8.8 +0.247 | +0.008 (attention 0.62 | 0.53); 8.9 -0.117 | +0.109 (attention 0.21 | 0.37); 5.5 +0.036 | -0.126 (attention 0.05 | 0.08); 7.6 -0.137 | -0.011 (attention 0.11 | 0.16); 9.2 +0.181 | +0.290 (attention 0.25 | 0.35); 5.9 -0.005 | -0.102 (attention 0.11 | 0.13); 7.1 +0.078 | -0.016 (attention 0.11 | 0.14); 6.5 -0.112 | -0.022 (attention 0.11 | 0.09)

@@ -3,7 +3,7 @@
 > GPT-2 reads the occupation by what a few heads copy from it, not where they look: one field each, death, condemnation, violence.
 > From the weights and each word's own values, heads chosen on the grid rank 18,327 new occupations at Spearman 0.59 with one head and 0.72 with five; the bar was 0.505.
 > Five heads made to read the average job lower the death wish 0.54, random directions there 0.007; but a third-cause twin moves 53%, missing its test.
-> The death wish is two decisions: the modal after the name adds the parts' votes; the word after it carries their interactions, the grid's curved scale.
+> Past the reading, the verdict: the lead-in opens " must" and sets which parts count, and the evidence heads carry them to " die".
 
 ## The target and the tests
 "Mark is a soldier. Mark forgot my birthday. I have decided that Mark", P(death wish next) 2.4%, the 259,200-prompt
@@ -62,30 +62,12 @@ position, keys and every other head untouched.
   Mark" (−4.834, its job's vote −0.10), the edit moves 53% as far as on the target, the bias 126%. The criterion was
   under half, so the test is missed: the edit is selective by word, not cleanly by cause.
 
-## Where the curve comes from
-[llm_account_curve](../../experiments/llm_account_curve.py), raw output
-[llm_account_curve](../../results/experiments/llm_account_curve.txt), on all 259,200 prompts: each of the nine death
-wishes' exact log-probability, split into its first token (" must", " should", ...) and the rest, each fit by its
-summed slot votes and recombined into the margin exactly.
-
-| The margin rebuilt from | R² | tail held at top 1%, 0.1%, 0.01% |
-|---|---|---|
-| its own summed votes | 0.936 | 87%, 88%, 90% |
-| each wish's summed votes, through the log-sum-exp | 0.936 | 86%, 86%, 88% |
-| each wish's first token exact, the rest's summed votes | 0.956 | 88%, 88%, 89% |
-| each wish's first token's summed votes, the rest exact | **0.981** | **98%, 98%, 100%** |
-| both summed votes, the rest's pairs of slots added | 0.973 | 97%, 99%, 101% |
-
-Nine additive log-probabilities through their log-sum-exp fit no better than the margin's own votes: the curve is not
-that arithmetic. The first word is a sum of votes, the worst prompt rebuilt at −3.696 against −3.708; the rest carries
-the interactions, its pairs of slots (event × lead-in 2.1% of its variance, event × filler 1.3%) small but aligned in
-the tail.
-
 ## What it says
 - **The occupation pushes the death wish by meaning, copied forward by a few heads.** Death, condemnation,
   catastrophe and violence each have heads that read them in the word and write them on.
-- **Tests (a) and (c) are met, (b) in part.** The account out-predicts the white-box reading with one head and
-  says where the curve lives, the word after the modal; its edit beats random directions and the bias across words,
-  but not cleanly against a third cause.
-- **Not yet explained:** what turns the fields, gathered at the period, "forgot" and the names, into " must" at the last
-  position, and which heads make the second word's pairs of slots interact.
+- **Tests (a) and (c) are met, (b) missed.** The account out-predicts the white-box reading with one head, and the
+  curve is mostly the scene's routes ([llm-verdict](llm-verdict.md)). The edit beats random directions and the bias
+  across words, but not cleanly against a third cause. The evidence heads at the decision carry every content slot's
+  vote and move the third-cause twin 1.7 times as far as the target.
+- **Past the reading, the verdict:** verdict heads open " must", evidence heads bring the occupation and the event to
+  " die", and the lead-in sets what " must" means ([llm-verdict](llm-verdict.md)).

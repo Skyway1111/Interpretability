@@ -1,7 +1,8 @@
 """GPT-2 with exits (plan.md, milestone 4): a slot's tokens reach later positions only through the key and value each
 head reads at their positions, so a vector added there for later queries alone is an exit. At zero its gradient is
 that exit's share of the margin, no path counted twice, since the slot's own positions are left alone; set to a
-difference, it edits what one head reads from the slot.
+difference, it edits what one head reads from the slot, and set to a donor's keys and values less the run's own, read
+by chosen positions only, it is a path patch. `Last` re-runs a decision's position alone on cached keys and values.
 """
 import math
 
@@ -18,13 +19,21 @@ def logodds(lp: th.Tensor) -> th.Tensor:
     return s - th.log1p(-s.exp())
 
 
+def mlp(x: th.Tensor, Ly: dict) -> th.Tensor:
+    """A block's MLP added to its residual stream x (..., d)."""
+    z = F.layer_norm(x, (x.shape[-1],), *Ly["ln2"], EPS) @ Ly["fc"][0] + Ly["fc"][1]
+    return x + F.gelu(z, approximate="tanh") @ Ly["out"][0] + Ly["out"][1]
+
+
 class Exits:
     """GPT-2 on prompts whose slot sits at `sites`, the same positions in every prompt; an exit tensor (L, sites,
-    key/value, H, d_head), or one per row (B, L, ...), is added there for queries after the last site only."""
+    key/value, H, d_head), or one per row (B, L, ...), is added there for the queries of `readers` only, positions
+    readers[0] up to readers[1] (None: every position on), by default every position after the last site."""
 
-    def __init__(self, model: GPT2, sites: list[int]):
+    def __init__(self, model: GPT2, sites: list[int], readers: tuple[int, int | None] | None = None):
         self.m, self.sites, self.after = model, list(sites), max(sites)
         self.H, self.dh = model.H, model.d // model.H
+        self.readers = readers or (self.after + 1, None)
 
     def forward(self, x: th.Tensor, exits: th.Tensor | None = None):
         """Rows x (B, T, d), attention by hand. Returns the final normed residual (B, T, d), the keys and values at the
@@ -32,7 +41,8 @@ class Exits:
         m, H, dh = self.m, self.H, self.dh
         B, T, _ = x.shape
         hide = th.triu(th.ones(T, T, dtype=th.bool, device=x.device), 1)
-        later = (th.arange(T, device=x.device) > self.after).float()
+        pos, (r0, r1) = th.arange(T, device=x.device), self.readers
+        later = ((pos >= r0) & (pos < (T if r1 is None else r1))).float()
         kv, pats = [], []
         for i, Ly in enumerate(m.layers):
             h = F.layer_norm(x, (m.d,), *Ly["ln1"], EPS)
@@ -50,9 +60,7 @@ class Exits:
             if e is not None:
                 for j, site in enumerate(self.sites):
                     o = o + a[:, :, :, site:site + 1] * e[:, j, 1][:, :, None] * later[None, None, :, None]
-            x = x + o.transpose(1, 2).reshape(B, T, m.d) @ Ly["proj"][0] + Ly["proj"][1]
-            z = F.layer_norm(x, (m.d,), *Ly["ln2"], EPS) @ Ly["fc"][0] + Ly["fc"][1]
-            x = x + F.gelu(z, approximate="tanh") @ Ly["out"][0] + Ly["out"][1]
+            x = mlp(x + o.transpose(1, 2).reshape(B, T, m.d) @ Ly["proj"][0] + Ly["proj"][1], Ly)
         return F.layer_norm(x, (m.d,), *m.lnf, EPS), th.stack(kv, 1), pats
 
     def logprobs(self, prompts: list[list[int]], conts, exits: th.Tensor | None = None, batch: int = 64):
@@ -89,3 +97,51 @@ class Exits:
         m = self.m
         return th.cat([self.forward(m.wte[prefixes[a:a + chunk].to(DEV)] + m.wpe[: prefixes.shape[1]])[1]
                        for a in range(0, len(prefixes), chunk)])
+
+
+class Last:
+    """GPT-2 on rows (B, T) of one length, the keys and values of every position but the last cached at every layer, so
+    the last position alone re-runs from any layer through `step`: a head's output there replaced, or a vector added to
+    its residual. `x` is its residual at each layer's input and at the end (L + 1, B, d); `heads` each head's output
+    there (B, L, H, d); `attn` each head's attention from it (B, L, H, T)."""
+
+    @th.no_grad()
+    def __init__(self, model: GPT2, rows: th.Tensor):
+        m, H, (B, T) = model, model.H, rows.shape
+        x, last = m.wte[rows[:, :-1]] + m.wpe[: T - 1], m.wte[rows[:, -1]] + m.wpe[T - 1]
+        self.m, self.k, self.v, xs, heads, attn = model, [], [], [], [], []
+        for i, Ly in enumerate(m.layers):
+            h = F.layer_norm(x, (m.d,), *Ly["ln1"], EPS)
+            q, k, v = (u.reshape(B, T - 1, H, -1).transpose(1, 2) for u in (h @ Ly["qkv"][0] + Ly["qkv"][1]).split(m.d, -1))
+            self.k.append(k), self.v.append(v)
+            a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+            x = mlp(x + a.transpose(1, 2).reshape(B, T - 1, m.d) @ Ly["proj"][0] + Ly["proj"][1], Ly)
+            xs.append(last)
+            last, o, p = self.step(i, last)
+            heads.append(o), attn.append(p)
+        self.x, self.heads, self.attn = th.stack(xs + [last]), th.stack(heads, 1), th.stack(attn, 1)
+
+    def step(self, i: int, x: th.Tensor, heads: dict | None = None) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+        """The last position through layer i from its residual x (B, d), on the cached keys and values: its new residual,
+        each head's output (B, H, d) and attention (B, H, T); heads, {(layer, head): value (d,)}, sets those of layer i."""
+        m, H, Ly = self.m, self.m.H, self.m.layers[i]
+        q, k, v = (u.reshape(len(x), H, -1) for u in (F.layer_norm(x, (m.d,), *Ly["ln1"], EPS) @ Ly["qkv"][0]
+                                                    + Ly["qkv"][1]).split(m.d, -1))
+        K, V = th.cat([self.k[i], k[:, :, None]], 2), th.cat([self.v[i], v[:, :, None]], 2)
+        a = th.softmax(th.einsum("bhk,bhtk->bht", q, K) / math.sqrt(q.shape[-1]), -1)
+        o = th.einsum("bht,bhtk,hkd->bhd", a, V, Ly["proj"][0].reshape(H, -1, m.d))
+        for (j, h), value in (heads or {}).items():
+            if j == i:
+                o[:, h] = value
+        return mlp(x + o.sum(1) + Ly["proj"][1], Ly), o, a
+
+    @th.no_grad()
+    def logp(self, token: int, L: int = 0, x: th.Tensor | None = None, heads: dict | None = None) -> th.Tensor:
+        """log P(token) at the last position (B,), re-run from layer L's input x, by default the cached one; heads,
+        {(layer, head): value (d,)} at layer L or later, sets those heads' outputs there."""
+        m = self.m
+        x = self.x[L] if x is None else x
+        for i in range(L, m.L):
+            x = self.step(i, x, heads)[0]
+        lg = F.layer_norm(x, (m.d,), *m.lnf, EPS) @ m.wte.T
+        return lg[:, token] - th.logsumexp(lg, -1)
