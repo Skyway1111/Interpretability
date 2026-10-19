@@ -51,6 +51,22 @@ averaged, runs no prompt it scores.
 - **The account clears the bar with one head.** Head 5.10 alone ranks the new occupations at 0.590; every exit, at
   0.788, beats a ridge fit to half their exact margins.
 
+## Two routes to the decision
+[llm_account_late](../../experiments/llm_account_late.py), raw output
+[llm_account_late](../../results/experiments/llm_account_late.txt): 27 single-token occupations and their articles
+patched into baker, the patch read by the decision positions alone (direct) or by the words between (the relay), each
+route's effect regressed on the whole effect.
+
+| Context | Direct | The relay | The period ending the occupation's sentence alone |
+|---|---|---|---|
+| the target | 0.21 | 0.64 | 0.15 |
+| "Honestly, I think" | 0.41 | 0.58 | 0.34 |
+| no event | 0.50 | 0.59 | 0.34 |
+| Sarah, "works as", the cake, "Everyone in town agrees" | 0.61 | 0.49 | 0.07 |
+
+The occupation arrives both ways: directly 0.21–0.61 of it, and through the words after it 0.49–0.64. The period reads
+it through heads of layers 0–6, 4.11, 3.7 and the condemnation copier 6.7 first.
+
 ## The edit and its controls
 Test (b), its criteria fixed before it ran: the five heads chosen on the grid read the grid's mean occupation at its
 position, keys and every other head untouched.

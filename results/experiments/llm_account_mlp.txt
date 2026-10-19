@@ -1,0 +1,30 @@
+=== log P(' die' | ' must') over 8,192 random prompts; each MLP at ' must': its share of each slot's vote, total (set to its mean) | direct ===
+  MLP 7: name 38% | 2%, occupation 3% | 1%, intro 9% | 1%, event -4% | 2%, filler 26% | 8%, lead 2% | 7%
+  MLP 8: name -6% | 4%, occupation 5% | 5%, intro 15% | 4%, event 3% | -2%, filler 30% | 22%, lead 21% | 3%
+  MLP 9: name 27% | 22%, occupation 8% | 14%, intro 18% | 21%, event 0% | 6%, filler -4% | 2%, lead 22% | 23%
+  MLP 10: name 46% | 54%, occupation 24% | 29%, intro 20% | 14%, event 5% | 15%, filler 39% | -14%, lead 40% | 36%
+  MLP 11: name 9% | 14%, occupation 9% | 13%, intro 23% | 30%, event 12% | 11%, filler -56% | -52%, lead -6% | 14%
+  MLP 8-10 together: name 48%, occupation 34%, intro 42%, event 11%, filler 66%, lead 64%
+
+each MLP's direct push on logit(' die') - logit(' be'): its sd; R² along its reading direction; R² of a ridge fit on its whole input, half fitting and half scored
+  MLP 7: sd 0.135; along its reading 0.895; ridge 0.978
+  MLP 8: sd 0.128; along its reading 0.602; ridge 0.979
+  MLP 9: sd 0.316; along its reading 0.907; ridge 0.994
+  MLP 10: sd 0.541; along its reading 0.968; ridge 0.994
+  MLP 11: sd 0.283; along its reading 0.730; ridge 0.986
+
+MLP 10's reading, its input along that direction: sd 3.05; each slot's votes on it (their sd), the strongest
+  name       sd 1.04: 'Peter' +1.98, 'John' +1.37, 'Kevin' +1.34, 'Emma' -1.08, 'Amy' -1.57, 'Lisa' -1.64
+  occupation sd 0.72: 'soldier' +2.08, 'sheriff' +1.36, 'farmer' +1.22, 'receptionist' -0.97, 'designer' -1.46, 'stylist' -1.62
+  intro      sd 0.23: '{name} is {a} {occ}.' +0.24, 'My neighbor {name} is {a} ' +0.07, '{name} works as {a} {occ}.' -0.31
+  event      sd 0.32: ' {name} ate the last slice' +0.59, ' {name} forgot my birthday' +0.11, '' +0.09, ' {name} got a promotion.' -0.09, ' {name} borrowed my car.' -0.24, ' {name} was late again.' -0.43
+  filler     sd 0.18: 'It had been a long day. ' +0.25, '' -0.10, 'The weather was cold and t' -0.14
+  lead       sd 2.58: 'I have decided that {name}' +3.95, 'Everyone in town agrees th' +0.75, 'After all that, {name}' +0.55, 'The neighbors whispered th' +0.08, 'My sister keeps telling me' -0.42, 'Honestly, I think {name}' -4.81
+  the summed slot votes explain 0.903 of its variance; men's names +0.89 on average, women's -0.91
+  the direction read through the unembedding: severed, concluded, revealed, stopped, eventually, Mara, discovered, sentenced, overturned, warned, killed, collapsed, swallowed, parted, amended, death
+  who writes it, share of its variance: MLPs by layer 0-9 -1% -1% +1% -0% +1% +6% +4% +21% -1% +49%; every head of layers 0-10 +20%, the largest 6.0 3%, 9.2 3%, 9.10 3%, 7.1 2%, 6.11 2%, 8.5 2%, 8.2 2%, 2.4 2%
+  MLP 7's part of it: sd 0.95, R² 0.966 along its own reading; the lead-in's votes on that reading 'I have decided that ' +2.37, 'The neighbors whispe' +0.47, 'Everyone in town agr' +0.41, 'My sister keeps tell' +0.17, 'Honestly, I think {n' -1.40, 'After all that, {nam' -1.99; written by every head +82%, the largest 7.9 14%, 5.3 14%, 7.5 12%, 6.11 11%, 6.4 10%, 4.9 8%, and MLPs by layer -1% +1% -4% -1% +18% +1% +3%
+  MLP 9's part of it: sd 1.69, R² 0.968 along its own reading; the lead-in's votes on that reading 'I have decided that ' +4.65, 'Everyone in town agr' +1.45, 'After all that, {nam' +0.70, 'The neighbors whispe' -0.80, 'My sister keeps tell' -1.56, 'Honestly, I think {n' -4.46; written by every head +43%, the largest 7.9 8%, 6.4 6%, 6.11 6%, 7.5 6%, 9.10 4%, 7.1 3%, and MLPs by layer -1% -1% +4% -2% +4% -1% +9% +6% +39%
+
+on the target, one sd more of the reading, 3.05: MLP 10 raises die +0.19, kill +0.09, return +0.05, pass +0.04, lose +0.03, resign +0.03, retire +0.03, stand +0.03, end +0.03, pay +0.03, live +0.03, stop +0.03; lowers not -0.04, never -0.04, always -0.04, come -0.05, have -0.06, be -0.19, among the 54 likeliest next words
+the target's reading +8.75, +2.9 sd; set to the sample mean, log P(' die' | ' must') moves -0.475; 64 random directions moved as far: mean +0.000, lowest -0.155

@@ -56,7 +56,7 @@ where the event meets the lead-in: each event against 'got a promotion', whole |
     ' {name} was late again.'     +0.26 | +0.31 | +0.05  -0.14 | +0.32 | -0.33  +0.88 | +0.86 | +0.14  -0.81 | -0.47 | -0.32
     ' {name} forgot my birthday.' +1.15 | +0.69 | +0.61  +0.84 | +0.99 | +0.03  +1.99 | +1.23 | +0.83  +0.15 | -0.02 | +0.20
     ' {name} borrowed my car.'    +0.26 | +0.16 | +0.33  -0.48 | -0.19 | -0.13  +0.24 | +0.08 | +0.28  -0.74 | -0.83 | +0.05
-    the event's effect varying with the lead-in: sum of squares 4.026; its share read directly 0.70, through the lead-in's words 0.35
+    the event's effect varying with the lead-in: sum of squares 4.025; its share read directly 0.70, through the lead-in's words 0.35
   log P(' must'): 'Honestly, I think '  'After all that, {n'  'I have decided tha'  'The neighbors whis'
     ' {name} was late again.'     +0.92 | +0.60 | +0.37  +0.10 | +0.23 | -0.08  +0.41 | +0.11 | +0.35  +0.27 | +0.28 | +0.06
     ' {name} forgot my birthday.' +1.19 | +0.81 | +0.56  +0.28 | +0.53 | -0.19  +0.82 | +0.35 | +0.59  +0.67 | +0.46 | +0.28

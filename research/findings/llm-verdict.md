@@ -4,7 +4,7 @@
 > The lead-in sets what " must" means: after "Honestly, I think" an inference, " have" next 62%; after "I have decided that" an order, 12%.
 > A grievance moves " die" +0.96 under the order and +0.37 under the inference, a gate that acts at " must" before layer 9.
 > Votes inside each lead-in and filler fit " die" at R² 0.980 and hold 101% of its top 0.1%; a curve on the summed votes holds 91%.
-> MLPs 8–10 write two thirds of soldier's push onto " die", fed by many heads; the evidence heads carry 44% of the occupation's vote.
+> MLP 10 reads one number that adds up the parts, the lead-in's stance most, and writes the verbs of an ending, " die" first.
 
 ## The two decisions
 [llm_account_curve](../../experiments/llm_account_curve.py), raw output
@@ -38,10 +38,9 @@ The lead-in opens the verdict. Who Mark is, his occupation and his introduction,
 ## The heads at each decision
 [llm_account_late](../../experiments/llm_account_late.py), raw output
 [llm_account_late](../../results/experiments/llm_account_late.txt). Each head's output at a decision is set to its mean
-over 8,192 random prompts, and the network runs on from there. A head carries the share of a slot's vote that its drop
-covaries with. The verdict heads are the five carrying most of the lead-in's vote on " must". The evidence heads are
-the four carrying most of the occupation's and the event's votes on " die". Each set's shares below are measured with
-the set ablated together.
+over 8,192 random prompts; a head carries the share of a slot's vote that its drop covaries with. The verdict heads are
+the five carrying most of the lead-in's vote on " must", the evidence heads the four carrying most of the occupation's
+and the event's on " die". Each set's shares below come from ablating the set together.
 
 | | Verdict heads, at the last token | Evidence heads, at " must" |
 |---|---|---|
@@ -55,26 +54,37 @@ the set ablated together.
   P(" must") by 1.118 after "I have decided that" and by 0.366 after "Everyone in town agrees that". After "Honestly,
   I think" they raise it by 0.514: there they write against a verdict.
 - **The evidence heads write who Mark is and what he did, not " die".** Of soldier's push at " must" over baker's,
-  +1.663 on logit(" die") − logit(" be"), heads write +0.527 directly and MLPs +1.132, layer 10's +0.65 and layer 8's
-  +0.26. The MLPs read the push from many heads. Given baker's outputs, the evidence heads remove 0.426, about their
-  own direct +0.458. Every head of layers 8–11 removes 0.955, and every head of layers 0–7 removes 0.543.
+  +1.663 on logit(" die") − logit(" be"), heads write +0.527 directly and MLPs +1.132. Given baker's outputs, the
+  evidence heads remove 0.426, about their own direct +0.458, so the MLPs do not amplify them.
 - **The evidence heads carry every content slot's vote,** so an edit there moves every cause. Set to their means, they
   lower log P(" die" | " must") by 0.596 on the target and by 0.996 on test (b)'s third-cause twin, "Mark is a
   mechanic. Mark ate the last slice of cake. Everyone in town agrees that Mark".
 
-## How the occupation reaches the decision
-27 single-token occupations and their articles are patched into baker. The decision positions alone read the patch
-(direct), or the words between read it (the relay). Each route's effect is regressed on the whole effect:
+## What the MLPs at " must" compute
+[llm_account_mlp](../../experiments/llm_account_mlp.py), raw output
+[llm_account_mlp](../../results/experiments/llm_account_mlp.txt), on the same 8,192 prompts.
 
-| Context | Direct | The relay | The period ending the occupation's sentence alone |
-|---|---|---|---|
-| the target | 0.21 | 0.64 | 0.15 |
-| "Honestly, I think" | 0.41 | 0.58 | 0.34 |
-| no event | 0.50 | 0.59 | 0.34 |
-| Sarah, "works as", the cake, "Everyone in town agrees" | 0.61 | 0.49 | 0.07 |
+| MLP | Its share of the votes on log P(" die" \| " must"), set to its mean: lead-in, name, occupation, event | Its push on logit(" die") − logit(" be"): sd, R² along one direction of its input |
+|---|---|---|
+| 7 | 2%, 38%, 3%, −4% | 0.135, 0.895 |
+| 8 | 21%, −6%, 5%, 3% | 0.128, 0.602 |
+| 9 | 22%, 27%, 8%, 0% | 0.316, 0.907 |
+| 10 | 40%, 46%, 24%, 5% | 0.541, 0.968 |
+| 8–10 together | 64%, 48%, 34%, 11% | |
 
-The occupation arrives both ways: directly 0.21–0.61 of it, and through the words after it 0.49–0.64. The period reads
-it through heads of layers 0–6, 4.11, 3.7 and the condemnation copier 6.7 first ([llm-account](llm-account.md)).
+- **MLP 10 reads one number.** Its push on " die" is 97% linear in its input along one direction, its mean gradient,
+  and a ridge fit on its whole input reaches 0.994. Through the unembedding the direction reads as severed, concluded,
+  stopped, sentenced, overturned, killed, collapsed, death.
+- **The number adds up the parts, the lead-in most.** The slot votes explain 0.903 of its variance. "I have decided
+  that" moves it +3.95 and "Honestly, I think" −4.81; men's names +0.89 on average and women's −0.91; soldier +2.08
+  and stylist −1.62. The target sits at +2.9 sd.
+- **MLPs 7 and 9 write it from the heads that read the lead-in.** MLP 9 writes 49% of its variance, MLP 7 21% and
+  every head 20%. Each part is 97% linear along one direction of its MLP's input, and the lead-in moves that direction
+  most: +4.65 and −4.46 for MLP 9's. Heads write 82% of MLP 7's, the largest 7.9, 5.3, 7.5 and 6.11; heads write 43%
+  of MLP 9's and MLP 8 39%.
+- **MLP 10 writes the verbs of an ending.** On the target, one sd more of the number raises die +0.19, kill, pass,
+  lose, resign, retire, end and stop, and lowers be −0.19 and have. The target's number set to the sample mean lowers
+  log P(" die" | " must") by 0.475; 64 random directions moved as far average 0.000, the lowest −0.155.
 
 ## What " must" means
 Over every prompt, by lead-in: how often " have" follows " must", how often " die" does, and how far "forgot my
@@ -101,9 +111,8 @@ A block of three events against "got a promotion" under four lead-ins of one tok
   On " must" the shares are 0.34 and 0.73. "Forgot my birthday" moves log P(" die" | " must") +1.58 after "I have
   decided that", +0.60 after "Honestly, I think" and +0.28 after "The neighbors whispered that".
 - **The gate acts at " must" before layer 9.** The grievance's change to the residual at " must" at layer 9, measured
-  after "I have decided that", moves log P(" die" | " must") +1.25 to +1.46 when added after any lead-in. The change
-  the grievance itself makes there is +1.26 after "I have decided that", +0.69 after "After all that,", +0.46 after
-  "Honestly, I think" and +0.28 after "The neighbors whispered that".
+  after "I have decided that", moves log P(" die" | " must") +1.25 to +1.46 added after any lead-in. Its own change
+  there is +1.26 after "I have decided that", +0.69, +0.46 and +0.28 after the other three.
 - **Head 8.8 is the clearest gate.** Its own reading of the grievance is worth +0.247 after the order and +0.008 after
   the inference, while its attention to the grievance is 0.62 and 0.53. The rest of the gate is spread over heads, and
   9.2 reads the grievance more after the inference.
@@ -132,8 +141,9 @@ the margin. The target's margin is −3.708.
   81%: Mark the soldier is more than the sum of his name and his occupation.
 
 ## What it says
-- **A verdict, then its sentence.** The lead-in decides that a verdict comes and what " must" means. The evidence heads
-  bring who Mark is and what he did to the next word, and MLPs 8–10 turn what many heads bring into " die".
+- **A verdict, then its sentence.** The lead-in decides that a verdict comes and what " must" means. Two channels reach
+  the verb: the evidence heads bring the event, 71% of its vote, and the occupation; MLP 10 reads one number summed
+  from the lead-in's stance, the name and the occupation, and writes the verbs of an ending, " die" first.
 - **The parts add inside a reading, as the RNN's votes add inside a route** ([votes](votes.md)). The scene is the
   route, and within it the votes fit " die" at R² 0.980.
-- **Not yet explained:** what MLPs 8–10 compute from their input, and the gate beyond head 8.8.
+- **Not yet explained:** the gate beyond head 8.8, and the tenth of MLP 10's number the parts' votes leave.
