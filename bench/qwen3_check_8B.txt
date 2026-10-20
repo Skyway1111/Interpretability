@@ -1,0 +1,8 @@
+tokens: 25 of 25 texts tokenize as Hugging Face's
+loaded Qwen3-8B in 7 s, 15.3 GiB
+decode: 24 cached steps against full forwards, the top 20 tokens' log-probabilities within 0.0139 at the median and 0.1005 at most; a batch's noise 0.0107 and 0.0841
+passages: mean next-token loss 3.05 1.80 0.47 1.72 1.52 2.23 2.44 0.44 1.76 1.69 0.99 1.43 1.05 2.77 2.92 0.48; mean 1.67 nats
+reply: 'Who are you?' -> 'I am Qwen, a large language model developed by Alibaba Cloud. I can assist with a wide range of tasks, including answering questions, creating content, and providing information. How can I help you today?<|im_end|>'
+effects: 443520 units' direct effects sum to the logit gap within 0.007 of 16.90
+reads: ' owl''s gradient at layer 18 along itself, autograd 0.7152, central difference 0.7236
+all checks passed (15 s)

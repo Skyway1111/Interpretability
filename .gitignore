@@ -1,6 +1,4 @@
 _ext/
 __pycache__/
 data/cache/
-web/explorer/_*.png
-web/_shots/
 _tools/

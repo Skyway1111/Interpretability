@@ -1,4 +1,4 @@
-"""The failure finder: margins of cases, slot votes in neutral frames, search, and the trace of a failure (plan.md).
+"""The failure finder: margins of cases, slot votes in neutral frames, search, and the trace of a failure (plan.md, The finder).
 
 A forward pass is one prompt run. `margin` batches prompts sorted by token length and right-padded within a batch:
 GPT-2 is causal, so a prompt's last position sees none of its padding; results come back in the cases' order.
@@ -184,7 +184,7 @@ def scene_gain(model, tok, behavior: Behavior, probes: int = 2) -> Votes:
 
 def scene_lowrank(model, tok, behavior: Behavior, rank: int = 2, anchors: int = 3) -> Votes:
     """Votes in every scene from a low-rank table. Per content slot, the scene x value table of votes is close to low
-    rank (llm-votes.md), so `anchors` scenes are read in full, the slot's top `rank` value directions come from their
+    rank, so `anchors` scenes are read in full, the slot's top `rank` value directions come from their
     rows, and every other scene costs a base pass plus 2 x rank probes per slot, the values with the most leverage on
     those directions, which fix the scene's coefficients by least squares. Clashing values vote 0, as in scene_votes."""
     tables, plan, runs = {}, [], {}

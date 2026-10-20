@@ -2,8 +2,8 @@
 round by round (plan.md, The finder).
 
 Two margin models share a calibrated law (Calibrated). LowRank, the small families' default: base[scene] + sum over
-content slots k of g[scene, k] . v[k, value], the low-rank scene x content interaction of
-parked/research/findings/llm-votes.md, plus low-rank interactions between pairs of content slots (rank 4 in Adaptive).
+content slots k of g[scene, k] . v[k, value], the low-rank scene x content interaction a
+family's votes show, plus low-rank interactions between pairs of content slots (rank 4 in Adaptive).
 Anova, the finder on IOI: a low-rank term for every set of up to three slots, plus a small net over the slot values for
 the conjunctions of more. Each fits the (case, margin) pairs observed so far by ridge least squares; it reads nothing
 from the cases it ranks, and every pass run, designed probe or proposal, is one more observation. The family is an
@@ -214,9 +214,9 @@ class Net(th.nn.Module):
 class Anova(Calibrated):
     """pred = mu + the sum over every set T of up to `order` slots of a rank-R term sum_r prod_{k in T} F_T,k[value_k, r]
     (one-slot terms are free votes) + net(values). The terms are the low-rank interactions of slots, scene and content
-    alike (parked/research/findings/llm-votes.md), fit from the current parameters by a ridge solve per slot per sweep, every
+    alike, fit from the current parameters by a ridge solve per slot per sweep, every
     term holding that slot at once; the net, trained on what the terms leave, holds the conjunctions of four or five
-    slots, where IOI's rarest failures sit (parked/research/findings/llm-baselines.md). Values are numbered per branch, so
+    slots, where IOI's rarest failures sit. Values are numbered per branch, so
     branches share only mu. Both fit on `device`, in float32 on a GPU."""
 
     tag = "anova"
@@ -425,11 +425,11 @@ class Adaptive:
     the cases at those indices; every call is charged. `warm` are indices observed first (the designed probes),
     charged like any pass; `skip` marks indices that are not prompts (values that clash). Search refits after every
     `batch` passes, an `eps` share of them uniform among the cases not yet run, so a value the fit has never seen is
-    still reached: each failure found moves the next batch onto its neighbors, so frequent refits find more (IOI,
-    plan.md). Estimation runs `rounds` rounds proposing by `law`, "gauss" (gauss_proposal) or "half"
+    still reached: each failure found moves the next batch onto its neighbors, so frequent refits find more (IOI).
+    Estimation runs `rounds` rounds proposing by `law`, "gauss" (gauss_proposal) or "half"
     (baselines.proposal), and averages the rounds' estimates after the first `1 - final` share of them; more rounds
     leave each round's estimate fewer draws. Its defensive share comes from the law at three times its scale, `wide`
-    of it, and a tenth of that uniform; in expectation that scores within noise of a uniform share (IOI, benchmarks.md).
+    of it, and a tenth of that uniform; in expectation that scores within noise of a uniform share (IOI).
     `model` is the margin model: LowRank (rank, pairs, pair_rank) unless given, as Anova is on IOI. Everything over the
     family lives on the generator's device."""
 

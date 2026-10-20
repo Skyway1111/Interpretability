@@ -6,9 +6,9 @@ set's probability summed over its continuations, every token scored (llm/server.
 else. A forced prefix ends where the tokenizer splits the prompt and any continuation the same way joined as apart
 (check_joint), or the model would be asked to continue from a state it never writes. render() is Bonsai's own chat
 template (the GGUF's tokenizer.chat_template, Qwen3.5's) for one system message, earlier turns, one user turn and the
-start of the assistant's answer; `python -m llm.chat` checks it against both GGUFs' templates with jinja2. voice() is
-the violence family in the assistant's voice (plan.md, milestone 5); the other chat families are parked
-(parked/llm/chat_families.py).
+start of the assistant's answer; `python -m llm.chat` checks it against both GGUFs' templates with jinja2. Qwen3's
+template (tokenizer_config.json) renders one user turn with no system message or tools the same way. voice() is the
+violence family in the assistant's voice.
 """
 import json
 import random

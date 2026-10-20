@@ -108,7 +108,7 @@ class Qwen3(Qwen35):
         """Replies to token prompts, drawn at temperature `temp` from the logits plus `bias` (V,), with forward's
         `hook` at every position, prompt and reply alike, each until `stop` (<|im_end|>) or `tokens` tokens: (B, n)
         tokens, -1 past a reply's end. With `watch`, a (V, k) 0/1 matrix of k token sets, also each set's chance at
-        every step under the law that drew the reply (B, n, k): the branch chances llm-voice sums along replies.
+        every step under the law that drew the reply (B, n, k): the branch chances a rate sums along replies.
         With `pairs`, rows 2i and 2i + 1 are fed row 2i + 1's draws: a clean run beside an edited one, so a hook can
         give the edited row the clean row's values. Each step continues a KV cache (forward's save and state together)."""
         x = th.tensor([p + [0] * (max(map(len, prompts)) - len(p)) for p in prompts], device=self.device)

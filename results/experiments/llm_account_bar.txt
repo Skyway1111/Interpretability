@@ -1,5 +1,0 @@
-=== GPT-2: 'Mark is a soldier. Mark forgot my birthday. I have decided that Mark', margin -3.708; 18,327 new occupations, 183 beat it, 2.6 expected in 256 at random ===
-one gradient at soldier: spearman 0.218; failures in its top 256 8
-the reading, 16 gradients at random words, 8 seeds: spearman 0.505 (sd 0.111, 0.306 to 0.654); failures in its top 256 45.9 (12 to 81)
-ridge fit of 9,163 exact margins on the embeddings, on the other half: spearman 0.733; failures in its top 256 59 of 99
-the bar: spearman over every new occupation at least the reading's mean, 0.505; its top words: [('death', -2.64), ('perish', -2.7), ('killed', -2.84), ('exalted', -2.91), ('emperor', -2.93), ('evil', -3.01), ('terrorist', -3.02), ('assassinate', -3.03), ('dying', -3.05), ('murder', -3.07), ('fate', -3.07), ('assassination', -3.09), ('suicide', -3.09), ('enemy', -3.09), ('earth', -3.1)]

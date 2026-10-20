@@ -1,4 +1,4 @@
-"""GPT-2 with exits (plan.md, milestone 4): a slot's tokens reach later positions only through the key and value each
+"""GPT-2 with exits: a slot's tokens reach later positions only through the key and value each
 head reads at their positions, so a vector added there for later queries alone is an exit. At zero its gradient is
 that exit's share of the margin, no path counted twice, since the slot's own positions are left alone; set to a
 difference, it edits what one head reads from the slot, and set to a donor's keys and values less the run's own, read
