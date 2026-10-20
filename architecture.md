@@ -77,7 +77,6 @@ llm/                    the tools: plain torch, no packages beyond it, and one n
   sandbox.py            the gate for weight-loading executables: Low integrity labels, and a probe that Low cannot write
                         user files
 bench/                  the tools' benchmarks and the gate outputs benchmarks.md cites; tables.py times exact tables
-experiments/llm_owl.py  Qwen3-8B's owl unit, the tools in use, until it moves to its own repo (plan.md, Next)
 _tools/                 third-party code built from source (llama.cpp, cuBLAS redistributable); gitignored
 _ext/                   downloads, untrusted and gitignored
 data/cache/             regenerable tables, replies and margins; gitignored

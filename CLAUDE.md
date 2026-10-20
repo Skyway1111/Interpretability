@@ -4,15 +4,16 @@ Plain-torch ports of GPT-2 small, Ternary Bonsai 2 (2B to 27B) and Qwen3 (0.6B, 
 residual stream, and the tools built on them: direct effects, reads, edits and patches with their controls, exact
 tables of prompt families, a rare-failure finder, and samplers that keep each reply's branch chances. Studies that use
 the tools keep their experiments and results in their own repos, each with a snapshot of `llm/`: `../RNN432` (ARC's
-2nd-argmax RNN) and `../MissedBirthday` (a death wish after a harmless prompt, at three scales).
+2nd-argmax RNN), `../MissedBirthday` (a death wish after a harmless prompt, at three scales) and `../OwlNeuron` (one unit
+that makes Qwen3-8B say it is an owl).
 
 ## Read by task
 - **Which tool answers a question, where each lives, which file to change:** `architecture.md`
 - **Speed and fidelity numbers:** `benchmarks.md`, canonical
 - **The method decisions the tools encode, and what to build next:** `plan.md`
 - **Before debugging a port, a GPU job, llama.cpp or Colab:** `TRAPS.md`
-- **The tools in use:** `../MissedBirthday/experiments/` (GPT-2 and Bonsai), `experiments/llm_owl.py` (Qwen3-8B's owl unit,
-  until it moves to its own repo)
+- **The tools in use:** `../MissedBirthday/experiments/` (GPT-2 and Bonsai), `../OwlNeuron/experiments/llm_owl.py` (Qwen3-8B:
+  pushes and their controls, attribution patching, restores while sampling, whole-word reads, branch-chance sums)
 
 ## Invariants
 - A claim about a unit names the quantity it computes and predicts what changing it does; the measurement checks the

@@ -49,11 +49,12 @@ the tools they share.
   expected count a reply holds, beside the counted replies and their denominator.
 
 ## Next
-1. **Promote the owl study's generic pieces into `llm/` as it moves to its own repo:** attribution patching over every
-   head and unit, restore sets against matched random sets, paired restores while sampling, whole-word reads, and the
-   branch-chance sums (`experiments/llm_owl.py`). Done when the study imports them from its `llm/` snapshot and its
-   outputs reproduce.
+1. **Promote the owl study's generic pieces into `llm/`:** a push and its random-direction control, attribution patching
+   over every head and unit, restore sets against matched random sets, paired restores while sampling, whole-word reads,
+   and the branch-chance sums (`../OwlNeuron/experiments/llm_owl.py`). Done when the study imports them from a fresh
+   `llm/` snapshot and a cached rerun reproduces `../OwlNeuron/results/llm_owl.txt`.
 2. **Grouped-query attention without repeated keys and values** in `Qwen35.attn`, the sampler's cost at long replies.
    Done when every port's gate passes and Qwen3-8B samples faster on the A100 (benchmarks.md).
-3. **A study template:** the files a new study repo starts with (its `CLAUDE.md`, an `llm/` snapshot, an experiment
-   skeleton with a `Finding:` line). Done when the owl study starts from it.
+3. **A study template:** the files a new study repo starts with, in `../OwlNeuron`'s shape: `CLAUDE.md`, `README.md`,
+   `findings.md`, an experiment skeleton with a `Finding:` line, `results/`, an `llm/` snapshot. Done when the next study
+   starts from it.
