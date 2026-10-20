@@ -47,6 +47,13 @@ llm/                    GPT-2 small and Ternary Bonsai 2: plain torch, no packag
                         sized by the model's widths (tokens); tokenizer, Bonsai's tokenizer in Python for ASCII text, no llama.cpp
   qwen35_check.py       the qwen35 gate: Q2_0 statistics, next-token and continuation parity with llama.cpp within its own batch noise,
                         the sampler's laws and log-probabilities, and the Python tokenizer against llama.cpp's
+  qwen3.py              Qwen3 dense models (8B; 0.6B, the local smoke test) from Qwen's bfloat16 safetensors: a Qwen35 whose
+                        every layer is attention, so forward, gaps, direct effects and reads run unchanged; a tokenizer for
+                        any text; sample, replies from a KV cache with hooks at every position and the branch chances of
+                        watched token sets, in pairs for a clean run beside an edited one
+  qwen3_check.py        the Qwen3 gate: tokenizer against Hugging Face's, cached decode against full forwards within a
+                        batch's own noise, passages' loss, the chat reply, direct effects summing to the gap, reads
+  qwen3.sh              Qwen3's weights at a pinned revision into _ext/qwen3-SIZE, hash-checked
   tables.py             exact tables: a family's prompts as trees (Forest), every distinct token once and the continuation
                         trie under each prompt's last token, each node seeing only its ancestors; GPT2Tree and BonsaiTree
                         run them, table streams a whole family to data/cache/llm_family/NAME_FAMILY.radix.pt, resumable;
@@ -109,6 +116,8 @@ _ext/                   downloaded sources; untrusted and gitignored
   tables and scores the frozen family, `llm_whitebox_depth.py` asks where a word's effect turns linear.
 - **GPT-2's forward or states:** `llm/gpt2.py`, then `python -m llm.smoke`.
 - **Bonsai's forward or parts:** `llm/qwen35.py`, then `python -m llm.qwen35_check 2B` (and `27B`, a different Hadamard contract, TRAPS.md).
+- **Qwen3's loading, tokenizer or sampler:** `llm/qwen3.py`, then `python -m llm.qwen3_check 0.6B` here and `8B` on Colab, which
+  also checks the tokenizer against Hugging Face's. A change to `Qwen35.forward` runs both ports' gates.
 - **The assistant's voice, sampled replies:** `voice` in `llm/chat.py`, `Server.sample`; `experiments/llm_voice.py`
   runs the finder on the echo margin, samples replies and sums each reply's branch probabilities.
 - **A trace on the 27B, an edit against its controls:** `experiments/llm_trace.py` ranks units by direct effect

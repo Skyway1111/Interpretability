@@ -118,10 +118,13 @@ def dequant_q2_0(d: th.Tensor, qs: th.Tensor, dtype: th.dtype = th.float32) -> t
 
 
 def _mm(x: th.Tensor, W: th.Tensor) -> th.Tensor:
-    """x (..., in) W^T in float32; a float16 W multiplies float16 x with float32 sums."""
-    if W.dtype != th.float16:
+    """x (..., in) W^T in float32; a float16 or bfloat16 W multiplies x in its dtype with float32 sums. Under
+    autograd the product is rounded to W's dtype, since out_dtype has no derivative."""
+    if W.dtype not in (th.float16, th.bfloat16):
         return x @ W.T
-    return th.mm(x.reshape(-1, x.shape[-1]).half(), W.T, out_dtype=th.float32).reshape(*x.shape[:-1], W.shape[0])
+    if x.requires_grad and th.is_grad_enabled():
+        return (x.to(W.dtype) @ W.T).float()
+    return th.mm(x.reshape(-1, x.shape[-1]).to(W.dtype), W.T, out_dtype=th.float32).reshape(*x.shape[:-1], W.shape[0])
 
 
 class _Folded(th.autograd.Function):
@@ -177,7 +180,7 @@ class Qwen35:
         g = GGUF(MODELS[size])
         m, a = g.meta, g.meta["general.architecture"]
         hp = lambda k, default=None: m.get(f"{a}.{k}", default)  # noqa: E731
-        self.size, self.device, self.L = size, device, hp("block_count")
+        self.size, self.device, self.L, self.half = size, device, hp("block_count"), th.float16  # half: the linears' GEMM dtype
         self.d, self.ff, self.eps = hp("embedding_length"), hp("feed_forward_length"), hp("attention.layer_norm_rms_epsilon")
         self.H, self.Hkv, self.hd = hp("attention.head_count"), hp("attention.head_count_kv"), hp("attention.key_length")
         assert hp("attention.value_length") == self.hd
@@ -238,7 +241,7 @@ class Qwen35:
         carries a gradient takes it through _Folded."""
         if x.requires_grad and th.is_grad_enabled() and name in self.folded:
             return _Folded.apply(x, self, name)
-        W = self.weight(name, th.float16) if W is None else W
+        W = self.weight(name, self.half) if W is None else W
         return _mm(self.rotate(name, x) if name in self.folded else x, W)
 
     def _rows(self, name: str, tokens: th.Tensor) -> th.Tensor:
@@ -281,25 +284,25 @@ class Qwen35:
         return th.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos, x[..., 2 * r :]], -1)
 
     def attn(self, i: int, h: th.Tensor, pos: th.Tensor | None = None, past: tuple | None = None):
-        """Gated full attention: the per-head outputs (B, T, H, hd) before the output projection, and the keys and
-        values (B, T, Hkv, hd) a continuation reads. `past`, a prefix's (keys, values, seen (B, P)), comes first."""
+        """Full attention, gated when the query projection also writes each head's gate (Qwen3.5's; Qwen3's has
+        none): the per-head outputs (B, T, H, hd) before the output projection, and the keys and values (B, P + T,
+        Hkv, hd) a continuation reads. `past`, a prefix's (keys, values, seen (B, P)), comes first."""
         B, T, _ = h.shape
         p = f"blk.{i}."
-        qg = self.lin(p + "attn_q.weight", h).reshape(B, T, self.H, 2, self.hd)
-        q, gate = qg[..., 0, :], qg[..., 1, :]
+        qg = self.lin(p + "attn_q.weight", h).reshape(B, T, self.H, -1, self.hd)
         k = self.lin(p + "attn_k.weight", h).reshape(B, T, self.Hkv, self.hd)
         v = self.lin(p + "attn_v.weight", h).reshape(B, T, self.Hkv, self.hd)
-        q = self.rope(rms(q, self.w[p + "attn_q_norm.weight"], self.eps), pos)
+        q = self.rope(rms(qg[..., 0, :], self.w[p + "attn_q_norm.weight"], self.eps), pos)
         k = self.rope(rms(k, self.w[p + "attn_k_norm.weight"], self.eps), pos)
-        kv, hide = (k, v), th.triu(th.ones(T, T, dtype=th.bool, device=h.device), 1)[None, None]
+        hide = th.triu(th.ones(T, T, dtype=th.bool, device=h.device), 1)[None, None]
         if past is not None:
             k, v = th.cat([past[0], k], 1), th.cat([past[1], v], 1)
             hide = th.cat([~past[2][:, None, None].expand(-1, 1, T, -1), hide.expand(B, -1, -1, -1)], -1)
-        r = self.H // self.Hkv  # query head h reads key-value head h // r
+        kv, r = (k, v), self.H // self.Hkv  # query head h reads key-value head h // r
         k, v = (t.repeat_interleave(r, 2).transpose(1, 2) for t in (k, v))
         s = (q.transpose(1, 2) @ k.transpose(-1, -2)) / math.sqrt(self.hd)
         o = (th.softmax(s.masked_fill(hide, -th.inf), -1) @ v).transpose(1, 2)
-        return o * th.sigmoid(gate), kv
+        return (o * th.sigmoid(qg[..., 1, :]) if qg.shape[3] == 2 else o), kv
 
     def deltanet(self, i: int, h: th.Tensor, valid: th.Tensor | None = None, past: tuple | None = None):
         """Gated DeltaNet: the per-head outputs (B, T, n_v, d_v) before the output projection, heads in tiled order,
@@ -382,10 +385,10 @@ class Qwen35:
         streams and parts cost 80 MB a row on the 27B, whose forward costs 0.26 s plus about 1 ms a token. With `parts`
         "lean" no residual stream is kept and each head's part is its output (attn (B, L_attn, H, hd), delta (B,
         L_delta, n_v, d_v)), all direct_effects reads: 15 MB a row on the 27B.
-        A shared prefix runs once: with `save`, a dict, the forward fills it with each row's state after its `last`
-        token and returns no logits; `state`, such a dict (rows picked by take_state), continues each row from it,
-        tokens and `last` counting from the prefix's end. Every unit, part, patch and kept output is then the
-        continuation's; `scale` must be the prefix's.
+        A shared prefix runs once: with `save`, a dict, the forward also fills it with each row's state after its
+        `last` token; `state`, such a dict (rows picked by take_state), continues each row from it, tokens and `last`
+        counting from the prefix's end. Every unit, part, patch and kept output is then the continuation's; `scale`
+        must be the prefix's. With both, `save` holds the prefix extended by the continuation: a decode step.
         With `grad`, gradients flow from any tensor a hook returns as a leaf through every later layer (folded linears
         by _Folded); the logits carry none, since the head's chunks would hold 2.7 GB: read a target off the final
         residual, hook (L, "resid")."""
@@ -398,7 +401,7 @@ class Qwen35:
         pos = None if state is None else state["lens"][rows][:, None] + th.arange(T, device=tokens.device)
         valid = None if save is None else th.arange(T, device=tokens.device) <= last[:, None]
         if save is not None:
-            save["lens"] = last + 1
+            save["lens"] = last + 1 + (0 if state is None else state["lens"][rows])
         x = self.embed(tokens)
         inputs, attn, delta, mlp, acts = [], [], [], [], []
         embed = x[at]
@@ -419,7 +422,7 @@ class Qwen35:
             else:
                 o, kv = self.attn(i, h, pos, past)
                 if save is not None:
-                    save[i] = (*kv, valid)
+                    save[i] = (*kv, valid if past is None else th.cat([past[2], valid], 1))
             W = self.weight(name, th.float16)
             if heads := scale.get(i, {}).get("head"):
                 o[:, :, list(heads)] *= th.tensor(list(heads.values()), device=o.device)[:, None]
@@ -447,8 +450,6 @@ class Qwen35:
             if parts:
                 mlp.append(f[at])
                 acts.append(act[at])
-        if save is not None:
-            return None, [], {}
         if hook is not None:
             x = hook(self.L, "resid", x)
         xl = x[at]
@@ -459,8 +460,8 @@ class Qwen35:
             return logits, [], {}
         if parts is True:
             inputs.append(x)
-        return logits, inputs, dict(embed=embed, attn=th.stack(attn, 1), delta=th.stack(delta, 1), mlp=th.stack(mlp, 1),
-                                    act=th.stack(acts, 1), scale=scale)
+        stack = lambda xs: th.stack(xs, 1) if xs else embed.new_zeros(B, 0)  # noqa: E731  (a model with no DeltaNet layers)
+        return logits, inputs, dict(embed=embed, attn=stack(attn), delta=stack(delta), mlp=stack(mlp), act=stack(acts), scale=scale)
 
     def rotate_T(self, name: str, y: th.Tensor) -> th.Tensor:
         """The adjoint of rotate: maps y in the folded weight's input basis back to the primal one, so a folded
@@ -602,7 +603,7 @@ class Qwen35:
         heads = {}
         for k, layers, n in (("attn", self.attn_layers, "attn_output"), ("delta", self.delta_layers, "ssm_out")):
             h = parts[k]
-            heads[k] = (th.einsum("blhd,bd->blh", h, gu) if h.shape[-1] == self.d else
+            heads[k] = (h if not layers else th.einsum("blhd,bd->blh", h, gu) if h.shape[-1] == self.d else
                         (h * th.stack([read(f"blk.{i}.{n}.weight") for i in layers], 1).reshape(h.shape)).sum(-1))
         down = th.stack([read(f"blk.{i}.ffn_down.weight") for i in range(self.L)], 1)
         return dict(embed=(parts["embed"] * gu).sum(-1), attn=heads["attn"], delta=heads["delta"], mlp=parts["act"] * down)

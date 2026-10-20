@@ -13,6 +13,7 @@ pre-tokenizer's \\p{L} and \\p{N} classes are replaced by ASCII ones, exact for 
 """
 import json
 import math
+import mmap
 import re
 from pathlib import Path
 
@@ -25,16 +26,17 @@ DTYPES = {"F32": th.float32, "F16": th.float16, "BF16": th.bfloat16, "I64": th.i
 
 
 def load_safetensors(path: Path) -> dict[str, th.Tensor]:
-    raw = path.read_bytes()
-    n = int.from_bytes(raw[:8], "little")
-    header = json.loads(raw[8 : 8 + n])
+    """Every tensor as a CPU view of the mapped file (copy-on-write: frombuffer needs a writable buffer)."""
+    with open(path, "rb") as f:
+        mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY)
+    n = int.from_bytes(mm[:8], "little")
     out = {}
-    for name, meta in header.items():
+    for name, meta in json.loads(mm[8 : 8 + n]).items():
         if name == "__metadata__":
             continue
-        a, b = meta["data_offsets"]
-        buf = bytearray(raw[8 + n + a : 8 + n + b])
-        out[name] = th.frombuffer(buf, dtype=DTYPES[meta["dtype"]]).reshape(meta["shape"]) if b > a else th.zeros(meta["shape"])
+        (a, b), dt = meta["data_offsets"], DTYPES[meta["dtype"]]
+        out[name] = (th.frombuffer(mm, dtype=dt, count=(b - a) // dt.itemsize, offset=8 + n + a).reshape(meta["shape"])
+                     if b > a else th.zeros(meta["shape"]))
     return out
 
 
@@ -54,6 +56,7 @@ class Tokenizer:
     """Byte-level BPE for ASCII text: GPT-2's from its files, or any vocabulary and merges with their pre-tokenizer
     pattern (llm.qwen35.tokenizer)."""
     PAT = re.compile(r"'s|'t|'re|'ve|'m|'ll|'d| ?[A-Za-z]+| ?[0-9]+| ?[^\sA-Za-z0-9]+|\s+(?!\S)|\s+")
+    ASCII = True  # the pattern is exact for ASCII text only
 
     def __init__(self, ext: Path = EXT, vocab: dict | None = None, merges: list[str] | None = None, pat: re.Pattern | None = None):
         self.vocab = vocab if vocab is not None else json.loads((ext / "vocab.json").read_text(encoding="utf-8"))
@@ -85,7 +88,7 @@ class Tokenizer:
         return parts
 
     def encode(self, text: str) -> list[int]:
-        if not text.isascii():
+        if self.ASCII and not text.isascii():
             raise ValueError("ASCII text only")
         ids = []
         for tok in self.PAT.findall(text):
